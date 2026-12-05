@@ -322,6 +322,14 @@
     if (h.board.length || h.street === 'done') playDiff(start, st);
   }
 
+  /* Iso panos on yli puolet aloituspinosta. Iso korotus heitetään
+     hidastettuna, iso maksu samalla kaarella täydellä nopeudella. */
+  function betFx(st, la) {
+    const stack = st.config && st.config.stack;
+    if (!stack || la.amount <= stack / 2) return null;
+    return la.type === 'raise' ? 'slow' : 'arc';
+  }
+
   function playDiff(a, b) {
     const ha = a.hand, hb = b.hand;
     const la = hb.lastAction;
@@ -331,7 +339,7 @@
         if (la.type !== 'fold') C3.peek(la.seatId, null, false);
       }
       if (la.type === 'fold') C3.fold(la.seatId);
-      else if (la.type === 'call' || la.type === 'raise') C3.bet(la.seatId, la.to);
+      else if (la.type === 'call' || la.type === 'raise') C3.bet(la.seatId, la.to, betFx(b, la));
       C3.enqueue((next) => { flashAction(la); next(); });
     }
     const grew = hb.board.length > ha.board.length;
@@ -531,8 +539,9 @@
         timer.classList.toggle('low', left < 10000);
       }
     });
+    const pl = C3.potLabelScreen();
+    if (pl && potEl) { potEl.style.left = pl.x + 'px'; potEl.style.top = pl.y + 'px'; potEl.classList.toggle('below', pl.below); }
     const q = C3.potScreen();
-    if (q && potEl) { potEl.style.left = q.x + 'px'; potEl.style.top = q.y + 'px'; }
     /* Käden tulos potin kohdalla: potti on silloin jo jaettu, ja ylärivin
        kortit jäävät näkyviin. */
     if (q) { $('resultBanner').style.left = q.x + 'px'; $('resultBanner').style.top = q.y + 'px'; }
@@ -571,6 +580,8 @@
     }
     $('callBtn').textContent = o.canCheck ? 'SÖKÖ' : (o.toCall >= mine.chips ? `ALL-IN ${o.toCall}` : `MAKSA ${o.toCall}`);
     $('raiseRow').style.display = o.canRaise ? '' : 'none';
+    $('quickRow').style.display = o.canRaise ? '' : 'none';
+    if (o.canRaise) renderQuick(st, o);
     $('raiseBtn').style.display = o.canRaise ? '' : 'none';
     if (o.canRaise) {
       const sl = $('raiseSlider');
@@ -607,11 +618,45 @@
       row.appendChild(b);
     });
   }
+  /* Pikakorotukset: yksi painallus korottaa heti. Kiinteät summat ovat
+     5 ja 10 isoa blindiä; potin osuudet rajataan sallittuun väliin. */
+  function quickAmounts(st, o) {
+    const h = st.hand, potAfterCall = h.pot + o.toCall;
+    const clamp = v => Math.max(o.minRaiseTo, Math.min(o.maxRaiseTo, v));
+    return {
+      bb5: h.bb * 5, bb10: h.bb * 10,
+      half: clamp(h.currentBet + Math.round(potAfterCall / 2)), pot: clamp(h.currentBet + potAfterCall),
+      all: o.maxRaiseTo,
+    };
+  }
+  function renderQuick(st, o) {
+    const v = quickAmounts(st, o);
+    const word = o.opening ? 'panosta' : 'korota';
+    document.querySelectorAll('#quickRow [data-quick]').forEach((b) => {
+      const k = b.dataset.quick, to = v[k];
+      const label = to >= o.maxRaiseTo ? 'all-in' : { bb5: word, bb10: word, half: '½ potti', pot: 'potti' }[k];
+      // Muut napit eivät toista all-iniä: siihen on oma nappinsa.
+      if (k !== 'all' && to >= o.maxRaiseTo) { b.innerHTML = `<small>${label}</small>${to}`; b.dataset.to = to; b.disabled = true; return; }
+      b.innerHTML = `<small>${label}</small>${to}`;
+      b.dataset.to = to;
+      b.disabled = to < o.minRaiseTo || to > o.maxRaiseTo;
+    });
+    /* Pikanapit pienimmästä suurimpaan: liukusäätimen nappi alkaa
+       pienimmästä korotuksesta ja on ensin, all-in viimeisenä. */
+    const order = ['bb5', 'bb10', 'half', 'pot'];
+    order.slice().sort((a, b) => v[a] - v[b] || order.indexOf(a) - order.indexOf(b))
+      .forEach((k, i) => { document.querySelector(`#quickRow [data-quick="${k}"]`).style.order = i + 1; });
+    document.querySelector('#quickRow [data-quick="all"]').style.order = order.length + 1;
+  }
+  document.querySelectorAll('#quickRow [data-quick]').forEach((b) => b.addEventListener('click', () => {
+    const o = state && state.options; if (!o || b.disabled) return;
+    act('raise', +b.dataset.to);
+  }));
   function syncRaise(o) {
     o = o || state.options;
     if (!o) return;
-    const word = o.opening ? 'PANOSTA' : 'KOROTA';
-    $('raiseBtn').textContent = raiseTo >= o.maxRaiseTo ? `ALL-IN ${raiseTo}` : `${word} ${raiseTo}`;
+    const word = o.opening ? 'panosta' : 'korota';
+    $('raiseBtn').innerHTML = `<small>${raiseTo >= o.maxRaiseTo ? 'all-in' : word}</small>${raiseTo}`;
   }
   function roundTo(v, step) { return Math.round(v / step) * step; }
   $('raiseSlider').addEventListener('input', (e) => {
@@ -622,15 +667,6 @@
     raiseTo = v;
     syncRaise(o);
   });
-  document.querySelectorAll('#raiseRow [data-preset]').forEach((b) => b.addEventListener('click', () => {
-    const o = state.options; if (!o) return;
-    const h = state.hand;
-    const potAfterCall = h.pot + o.toCall;
-    const want = { min: o.minRaiseTo, half: h.currentBet + Math.round(potAfterCall / 2), pot: h.currentBet + potAfterCall, all: o.maxRaiseTo }[b.dataset.preset];
-    raiseTo = Math.max(o.minRaiseTo, Math.min(o.maxRaiseTo, want));
-    $('raiseSlider').value = raiseTo;
-    syncRaise(o);
-  }));
   let acting = false;
   /* Toiminnon jälkeen napit pysyvät piilossa, kunnes tila muuttuu, ettei
      tuplanapautus lähetä samaa vuoroa kahdesti. */
