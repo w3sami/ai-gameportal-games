@@ -166,6 +166,8 @@
     if (!tableReady) {
       C3.init($('tableWrap'));
       C3.onFrame(positionHud);
+      /* Pöydän mitat muuttuivat: paikat siirtyivät, joten tila piirretään uudelleen. */
+      C3.onRelayout(() => { if (shown && shown.hand && shown.status !== 'open') C3.reset(snapshot(shown)); });
       C3.onIdle(() => { maybeAnnounce(); if (state) renderActions(state); });
       tableReady = true;
     }
@@ -276,7 +278,7 @@
     return {
       board: h.board,
       pot: h.street === 'done' ? 0 : Math.max(0, h.pot - bets),
-      seats: st.players.map(p => ({ seatId: p.seatId, cards: p.dealt ? p.cards : 0, faces: visibleHole(st, p.seatId), folded: p.folded, bet: p.bet })),
+      seats: st.players.map(p => ({ seatId: p.seatId, cards: p.dealt ? p.cards : 0, faces: visibleHole(st, p.seatId), folded: p.folded, bet: p.bet, chips: p.chips })),
     };
   }
   function animate(st, force) {
@@ -298,6 +300,8 @@
     const h = st.hand;
     C3.enqueue((next) => { clearHandNames(); peekOpen.clear(); next(); });
     C3.clear();
+    /* Pinot käden alussa: nykyiset pelimerkit ja blindeihin menneet. */
+    C3.stacks(Object.fromEntries(st.players.map(p => [p.seatId, p.chips + p.bet])));
     Object.entries(h.blinds || {}).forEach(([seatId, amount]) => C3.bet(seatId, amount));
     const order = [];
     const ps = st.players;
@@ -481,11 +485,19 @@
   }
 
   /* Joka ruudulla: laatikot 3D-paikkojen kohdalle ja vuoron ajastin. */
+  const TOP_BAR = 48; // pyöreät napit ja käden tiedot pöydän yläreunassa
   function positionHud() {
     if (!state || !state.hand) return;
+    const wrapW = $('tableWrap').clientWidth, wrapH = $('tableWrap').clientHeight;
     seatEls.forEach((el, seatId) => {
       const p = C3.seatScreen(seatId), b = C3.chipsScreen(seatId);
-      if (p) { el.box.style.left = p.x + 'px'; el.box.style.top = p.y + 'px'; }
+      if (p) {
+        /* Laatikko on reunuksen päällä; ruudun reunalla se siirtyy sisään. */
+        /* Laatikko pysyy kokonaan ruudulla ja yläreunan nappirivin alla. */
+        const hw = el.box.offsetWidth / 2 + 4, hh = el.box.offsetHeight / 2 + 4;
+        el.box.style.left = Math.max(hw, Math.min(wrapW - hw, p.x)) + 'px';
+        el.box.style.top = Math.max(hh + TOP_BAR, Math.min(wrapH - hh, p.y)) + 'px';
+      }
       if (b) { el.bet.style.left = b.x + 'px'; el.bet.style.top = b.y + 'px'; }
       const timer = el.box.querySelector('.timer');
       const h = state.hand;
@@ -509,7 +521,7 @@
   /* Napit tulevat näkyviin vasta, kun pöytä on piirtänyt tilanteen
      (jako, pöytäkortit), ettei päätöstä tehdä ennen kuin kortit näkyvät. */
   function renderActions(st) {
-    const o = st.status === 'playing' && !(tableReady && C3.busy()) ? st.options : null;
+    const o = st.status === 'playing' && !(tableReady && C3.busy()) && !(st.hand && st.hand.seq === actedSeq) ? st.options : null;
     $('actionButtons').style.display = o ? '' : 'none';
     $('actionWait').style.display = o ? 'none' : '';
     if (!o) {
@@ -566,11 +578,17 @@
     syncRaise(o);
   }));
   let acting = false;
+  /* Toiminnon jälkeen napit pysyvät piilossa, kunnes tila muuttuu, ettei
+     tuplanapautus lähetä samaa vuoroa kahdesti. */
+  let actedSeq = null;
   async function act(type, to) {
     if (acting) return;
     acting = true;
+    actedSeq = state && state.hand ? state.hand.seq : null;
+    renderActions(state);
     const res = await emit('poker:act', { type, to });
     acting = false;
+    if (!res || !res.ok) { actedSeq = null; renderActions(state); }
     fail(res);
   }
   $('foldBtn').addEventListener('click', () => {
