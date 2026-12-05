@@ -95,10 +95,14 @@
     <div class="hmShowRow" id="resultsRow" style="display:none"><button type="button" class="hmAct hmCall" id="resultsBtn">TULOKSET JA UUSI PELI</button></div>
     <div id="actionButtons" style="display:none">
       <div id="actionWho" class="hmDim" style="display:none"></div>
+      <div class="hmQuickRow" id="quickRow">
+        <button type="button" class="hmQuick" data-quick="bb5"></button>
+        <button type="button" class="hmQuick" data-quick="bb10"></button>
+        <button type="button" class="hmQuick" data-quick="half"></button>
+        <button type="button" class="hmQuick" data-quick="pot"></button>
+      </div>
       <div class="hmRaiseRow" id="raiseRow">
         <button type="button" data-preset="min">Min</button>
-        <button type="button" data-preset="half">½ potti</button>
-        <button type="button" data-preset="pot">Potti</button>
         <button type="button" data-preset="all">All-in</button>
         <input type="range" id="raiseSlider" min="0" max="100" step="1">
       </div>
