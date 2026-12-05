@@ -70,7 +70,7 @@ window.Cards3D = (function () {
   let cards = [];  // { mesh, face, faceMat, owner: seatId|'board'|'muck', index, flying }
   let chips = [];  // { mesh, body|null, owner: 'pile:<seatId>'|seatId|'pot'|'won:<seatId>', v, herd, tilt }
   const texCache = new Map();
-  let backTex, edgeMat, cardGeo, chipGeo;
+  let backTex, blankTex, edgeMat, cardGeo, chipGeo;
   const chipMats = new Map();
   let last = performance.now();
   let lostAt = 0;
@@ -101,6 +101,19 @@ window.Cards3D = (function () {
     const t = new THREE.CanvasTexture(c);
     t.anisotropy = 4;
     texCache.set(card, t);
+    return t;
+  }
+  /* Tuntemattoman kortin kuvapuoli: tyhjä valkoinen. Kädessä pidetyn
+     kortin kuvapuoli näkyy kameraan alapuolen paikoilta, eikä siinä
+     kuulu näkyä selkäkuviota. */
+  function blankTexture() {
+    const W = 256, H = 358;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fbf8f0'; roundRect(g, 0, 0, W, H, 22); g.fill();
+    g.strokeStyle = '#d8cfbd'; g.lineWidth = 4; roundRect(g, 2, 2, W - 4, H - 4, 20); g.stroke();
+    const t = new THREE.CanvasTexture(c);
+    t.anisotropy = 4;
     return t;
   }
   function backTexture() {
@@ -190,6 +203,7 @@ window.Cards3D = (function () {
     fill.position.set(-5, 6, -4); scene.add(fill);
 
     backTex = backTexture();
+    blankTex = blankTexture();
     edgeMat = new THREE.MeshStandardMaterial({ color: 0xf2ece0, roughness: .6 });
 
     world = new CANNON.World();
@@ -401,7 +415,7 @@ window.Cards3D = (function () {
     if (!cardGeo) cardGeo = cardGeometry();
     /* Tekstuurin pyöristettyjen kulmien ulkopuoli on läpinäkyvä: alphaTest
        leikkaa sen pois, jottei kortti näytä suorakulmaiselta pahvilta. */
-    const faceMat = new THREE.MeshStandardMaterial({ map: face ? faceTexture(face) : backTex, roughness: .5, alphaTest: .5 });
+    const faceMat = new THREE.MeshStandardMaterial({ map: face ? faceTexture(face) : blankTex, roughness: .5, alphaTest: .5 });
     const backMat = new THREE.MeshStandardMaterial({ map: backTex, roughness: .5, alphaTest: .5 });
     const mesh = new THREE.Mesh(cardGeo, [backMat, edgeMat, faceMat]);
     mesh.castShadow = true; mesh.receiveShadow = true;
@@ -418,7 +432,7 @@ window.Cards3D = (function () {
   function setFace(card, face) {
     if (card.face === (face || null)) return;
     card.face = face || null;
-    card.faceMat.map = face ? faceTexture(face) : backTex;
+    card.faceMat.map = face ? faceTexture(face) : blankTex;
     card.faceMat.needsUpdate = true;
   }
   function removeCard(card) {
