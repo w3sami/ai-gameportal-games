@@ -49,6 +49,9 @@
       <label class="hmLabel">Aloituspino
         <select id="stackInput"><option value="500">500</option><option value="1000" selected>1000</option><option value="2000">2000</option><option value="5000">5000</option></select>
       </label>
+      <label class="hmLabel">Aloitusblindit
+        <select id="sbInput"><option value="5">5/10</option><option value="10" selected>10/20</option><option value="25">25/50</option><option value="50">50/100</option><option value="100">100/200</option></select>
+      </label>
       <label class="hmLabel">Blindit nousevat
         <select id="levelInput"><option value="6">6 käden välein</option><option value="10" selected>10 käden välein</option><option value="20">20 käden välein</option><option value="0">eivät nouse</option></select>
       </label>
@@ -64,6 +67,7 @@
   <div id="tableWrap">
     <div id="hud"></div>
     <div id="handInfo"></div>
+    <button id="doubleBtn" type="button" class="hmPill" style="display:none" title="Tuplaa blindit seuraavasta kädestä">×2 blindit</button>
     <button id="peopleBtn" class="hmRound" title="Pöydän ihmiset">👥</button>
     <button id="fsBtn" class="hmRound fsToggle" title="Koko näyttö">⛶</button>
     <button id="soundBtn" class="hmRound" title="Äänet">🔊</button>

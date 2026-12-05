@@ -23,6 +23,10 @@ body.holdem #roomView #peopleBtn { right:142px; }
   padding:4px 12px; font-size:.8rem; color:var(--gold-bright); backdrop-filter:blur(3px);
 }
 #handInfo:empty { display:none; }
+.hmPill {
+  position:absolute; top:44px; left:10px; z-index:5; padding:4px 12px; border-radius:20px; cursor:pointer;
+  background:rgba(0,0,0,.45); border:1px solid rgba(224,169,61,.6); color:var(--gold); font-size:.78rem; font-weight:700;
+}
 
 /* Paikan tietolaatikko 3D-paikan kohdalla. */
 .hmSeat {
