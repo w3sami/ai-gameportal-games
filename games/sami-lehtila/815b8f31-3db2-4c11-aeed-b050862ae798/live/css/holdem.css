@@ -87,11 +87,14 @@ body.holdem #roomView #peopleBtn { right:142px; }
 .hmLabel { display:flex !important; flex-direction:column; gap:4px; text-transform:none !important; letter-spacing:0 !important; }
 
 /* Toimintopalkki. */
+/* Kiinteä korkeus: pöydän alue ei muutu, kun napit tulevat ja menevät,
+   joten kamera ei sovita pöytää uudelleen joka vuorolla. */
 #actionBar {
-  flex:0 0 auto; padding:8px 10px calc(8px + env(safe-area-inset-bottom)); background:var(--bg2);
-  border-top:1px solid var(--wood-light); min-height:56px;
+  flex:0 0 auto; box-sizing:border-box; height:calc(128px + env(safe-area-inset-bottom));
+  padding:8px 10px calc(8px + env(safe-area-inset-bottom)); background:var(--bg2);
+  border-top:1px solid var(--wood-light); display:flex; flex-direction:column; justify-content:flex-end; overflow:hidden;
 }
-#actionWait { text-align:center; padding:10px 0; }
+#actionWait { text-align:center; padding:10px 0; margin:auto 0; }
 .hmMainRow { display:flex; gap:8px; }
 .hmAct {
   flex:1; padding:13px 6px; border-radius:10px; border:none; font-weight:900; font-size:.95rem;
@@ -101,12 +104,12 @@ body.holdem #roomView #peopleBtn { right:142px; }
 .hmFold { background:#3a1a14; color:#ffb3a8; border:1px solid #a8483a; }
 .hmCall { background:linear-gradient(180deg,#9fe0af,#7fc98f); color:#14301c; }
 .hmRaise { background:linear-gradient(180deg,var(--gold-bright),var(--gold)); color:#241a08; }
-.hmRaiseRow { display:flex; gap:6px; align-items:center; margin-bottom:8px; flex-wrap:wrap; }
+.hmRaiseRow { display:flex; gap:6px; align-items:center; margin-bottom:8px; }
 .hmRaiseRow button {
   padding:6px 9px; border-radius:8px; border:1px solid var(--wood-light); background:#1c150e;
   color:var(--text); font-size:.78rem; cursor:pointer;
 }
-.hmRaiseRow input[type=range] { flex:1 1 120px; accent-color:var(--gold); }
+.hmRaiseRow input[type=range] { flex:1 1 40px; min-width:40px; accent-color:var(--gold); }
 .hmLbBtn { width:100%; margin-top:10px; padding:9px; }
 .hmLb { margin-top:10px; text-align:left; }
 .hmLb .lbRow { display:grid; grid-template-columns:2em 1fr auto; gap:4px 10px; padding:6px 4px; border-bottom:1px solid rgba(255,255,255,.07); }
