@@ -137,3 +137,41 @@
   background:#171009;color:var(--text);border:1px solid var(--wood-light); }
 #offlineView .bigBtn { margin-top:12px; }
 .modeTab { font-family:inherit;background:none;cursor:pointer; }
+
+/* ---------- Uusinnat (js/replay.js) ----------
+   Soitin peittää pelipöydän. Kun pöydällä alkaa heitto, soitin liukuu
+   leveällä pöydällä viereen (rpSide) ja kapealla alle (rpBelow), ja pöytä
+   kutistuu jäljelle jäävään tilaan. */
+#canvasWrap > canvas:not(#fx) { transition:width .3s ease, height .3s ease; }
+#canvasWrap.rpSide > canvas:not(#fx) { width:50%; }
+#canvasWrap.rpBelow > canvas:not(#fx) { height:50%; }
+#canvasWrap.rpSide #quickPicks, #canvasWrap.rpSide #hint { right:50%; }
+#canvasWrap.rpBelow #quickPicks { bottom:calc(50% + 6px); }
+#canvasWrap.rpBelow #hint { bottom:calc(50% + 8px); }
+#canvasWrap #turnBadge, #canvasWrap #gearBtn, #canvasWrap #fsBtn, #canvasWrap #peopleBtn, #canvasWrap #leaveRoomBtn { z-index:6; }
+#replayPane {
+  position:absolute;left:0;top:0;right:0;bottom:0;z-index:4;display:none;flex-direction:column;
+  background:radial-gradient(ellipse at 50% 30%, #2a2015 0%, var(--bg) 75%);
+  transition:left .3s ease, top .3s ease;
+}
+#replayPane.show { display:flex; }
+#canvasWrap.rpSide #replayPane { left:50%;border-left:1px solid rgba(224,169,61,.4); }
+#canvasWrap.rpBelow #replayPane { top:50%;border-top:1px solid rgba(224,169,61,.4); }
+#replayPane .rpView { position:relative;flex:1;min-height:0; }
+#replayPane .rpLbl {
+  position:absolute;left:10px;bottom:4px;font-size:.78rem;color:var(--gold);pointer-events:none;
+  text-shadow:0 1px 2px #000;
+}
+#replayPane .rpBar { display:flex;align-items:center;gap:8px;padding:4px 8px 6px; }
+#replayPane .rpBtn {
+  flex:0 0 auto;width:32px;height:32px;border-radius:50%;background:rgba(0,0,0,.45);
+  border:1px solid rgba(224,169,61,.4);color:var(--gold);font-size:.95rem;cursor:pointer;padding:0;line-height:1;
+}
+#replayPane .rpTrack { position:relative;flex:1;min-width:0;display:flex;align-items:center; }
+#replayPane .rpScrub { width:100%;accent-color:var(--gold); }
+#replayPane .rpTicks { position:absolute;left:8px;right:8px;top:50%;height:14px;margin-top:-7px;pointer-events:none; }
+#replayPane .rpTicks i { position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--gold-bright);opacity:.7; }
+#replayPane .rpCount { flex:0 0 auto;font-size:.78rem;color:var(--dim);font-variant-numeric:tabular-nums;min-width:2.2em;text-align:center; }
+td.rp, .ug.rp { cursor:pointer; }
+.rpMark { font-size:.58em;color:var(--gold);margin-left:3px;vertical-align:middle; }
+.mpPlayerChip .rpMark { font-size:.8em;margin-left:2px; }

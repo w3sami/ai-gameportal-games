@@ -601,6 +601,7 @@
       const hideUsed = window.MpSettings ? window.MpSettings.settings.hideUsed : false;
       const ownCols = window.MpSettings ? window.MpSettings.settings.ownCols : false;
       const onPick = (categoryId, col, el) => {
+        if (window.MpGame.myRollActive()) return; // oma heitto kesken, tila on edellisen heiton
         if (state.variant.fiveK) {
           window.MpGame.bank((res) => { if (!res.ok) window.MpUI.dialog({ title: 'Ei onnistunut', text: res.error }); });
           return;

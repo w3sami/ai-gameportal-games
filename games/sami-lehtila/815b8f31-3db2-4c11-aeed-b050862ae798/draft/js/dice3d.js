@@ -204,6 +204,7 @@ window.Dice3D = (function () {
        jälkeen) palautettu konteksti on jäänyt tyhjäksi. Tuore renderöijä
        lataa kaiken GPU:lle alusta, joten se toimii aina. */
     r.domElement.addEventListener('webglcontextrestored', () => { if (r === renderer) rebuildRenderer(); });
+    if (window.ResizeObserver) new ResizeObserver(() => { if (r === renderer) resize(); }).observe(r.domElement);
     return r;
   }
   function rebuildRenderer() {
@@ -219,16 +220,11 @@ window.Dice3D = (function () {
     if (now - lostAt > LOST_REBUILD_MS) rebuildRenderer();
   }
 
-  function init(wrapEl) {
-    wrap = wrapEl;
-    renderer = makeRenderer();
-    wrap.insertBefore(renderer.domElement, wrap.firstChild);
-
-    scene = new THREE.Scene();
-    camera = new THREE.PerspectiveCamera(46, 1, .1, 100);
-    camera.position.copy(CAM_POS);
-    camera.lookAt(CAM_TARGET);
-
+  /* Pöytä, valot ja MAX_DICE noppaa renkaineen ilman fysiikkaa. Pelin
+     näkymä lisää nopille rungot; uusinnan näkymä (createView) käyttää
+     pelkkää kohtausta. */
+  function buildScene() {
+    const scene = new THREE.Scene();
     scene.add(new THREE.AmbientLight(0xfff2dd,.55));
     const key = new THREE.DirectionalLight(0xffe8c0,.95);
     key.position.set(4,12,5);
@@ -258,6 +254,34 @@ window.Dice3D = (function () {
     rim(.5,TRAY_D,-TRAY_W/2-.25,0);
     rim(.5,TRAY_D, TRAY_W/2+.25,0);
 
+    const dieMats = [3,4,1,6,2,5].map(n=>new THREE.MeshStandardMaterial({map:pipTexture(n), roughness:.35, metalness:.05}));
+    const meshes = [];
+    for(let i=0;i<MAX_DICE;i++){
+      const mesh=new THREE.Mesh(new THREE.BoxGeometry(DIE,DIE,DIE), dieMats.map(m=>m.clone()));
+      mesh.castShadow=mesh.receiveShadow=true;
+      scene.add(mesh);
+      const ring=new THREE.Mesh(
+        new THREE.RingGeometry(.78,.98,40),
+        new THREE.MeshBasicMaterial({color:0xffd66b, transparent:true, opacity:.9, side:THREE.DoubleSide})
+      );
+      ring.rotation.x=-Math.PI/2; ring.position.y=.02; ring.visible=false;
+      scene.add(ring);
+      meshes.push({mesh, ring});
+    }
+    return { scene, meshes };
+  }
+
+  function init(wrapEl) {
+    wrap = wrapEl;
+    renderer = makeRenderer();
+    wrap.insertBefore(renderer.domElement, wrap.firstChild);
+
+    const built = buildScene();
+    scene = built.scene;
+    camera = new THREE.PerspectiveCamera(46, 1, .1, 100);
+    camera.position.copy(CAM_POS);
+    camera.lookAt(CAM_TARGET);
+
     world = new CANNON.World();
     world.gravity.set(0,-GRAVITY_Y,0);
     world.broadphase = new CANNON.NaiveBroadphase();
@@ -283,17 +307,7 @@ window.Dice3D = (function () {
     wallBody( 1,0, TRAY_W/2);
     wallBody(-1,0, TRAY_W/2);
 
-    const dieMats = [3,4,1,6,2,5].map(n=>new THREE.MeshStandardMaterial({map:pipTexture(n), roughness:.35, metalness:.05}));
-    for(let i=0;i<MAX_DICE;i++){
-      const mesh=new THREE.Mesh(new THREE.BoxGeometry(DIE,DIE,DIE), dieMats.map(m=>m.clone()));
-      mesh.castShadow=mesh.receiveShadow=true;
-      scene.add(mesh);
-      const ring=new THREE.Mesh(
-        new THREE.RingGeometry(.78,.98,40),
-        new THREE.MeshBasicMaterial({color:0xffd66b, transparent:true, opacity:.9, side:THREE.DoubleSide})
-      );
-      ring.rotation.x=-Math.PI/2; ring.position.y=.02; ring.visible=false;
-      scene.add(ring);
+    built.meshes.forEach(({mesh, ring}, i)=>{
       const body=new CANNON.Body({mass:1, material:matDie,
         shape:new CANNON.Box(new CANNON.Vec3(HALF,HALF,HALF))});
       body.position.set(-4+i*2, HALF, 2.4);
@@ -304,7 +318,7 @@ window.Dice3D = (function () {
       });
       world.addBody(body);
       dice.push({mesh, body, ring, held:false, value:0});
-    }
+    });
     setActiveDiceCount(5);
 
     fxC = document.getElementById('fx'); fxG = fxC.getContext('2d');
@@ -914,6 +928,31 @@ window.Dice3D = (function () {
     });
   }
 
+  /* Nauhoituksen kohta hetkellä elapsed (ms): ympäröivät kehykset ja
+     osuus niiden välillä. Nauhoituksen jälkeen viimeinen kehys. */
+  function frameAt(frames, elapsed) {
+    let i = 0;
+    while (i < frames.length - 1 && frames[i + 1].t <= elapsed) i++;
+    const fa = frames[i], fb = frames[Math.min(i + 1, frames.length - 1)];
+    const span = fb.t - fa.t;
+    const frac = span > 0 ? Math.min(1, Math.max(0, (elapsed - fa.t) / span)) : 1;
+    return { i, fa, fb, frac };
+  }
+  /* Nopan asento kahden kehyksen välissä; pos ja quat ovat three.js:n tai
+     cannon.js:n olioita (kummallakin set). */
+  const lerpA = new THREE.Quaternion(), lerpB = new THREE.Quaternion();
+  function lerpPose(a, b, frac, pos, quat) {
+    pos.set(
+      a.p[0] + (b.p[0] - a.p[0]) * frac,
+      a.p[1] + (b.p[1] - a.p[1]) * frac,
+      a.p[2] + (b.p[2] - a.p[2]) * frac
+    );
+    lerpA.set(a.q[0], a.q[1], a.q[2], a.q[3]);
+    lerpB.set(b.q[0], b.q[1], b.q[2], b.q[3]);
+    lerpA.slerp(lerpB, frac);
+    quat.set(lerpA.x, lerpA.y, lerpA.z, lerpA.w);
+  }
+
   function updatePlayback() {
     if (!playback) return;
     const now = performance.now();
@@ -934,10 +973,7 @@ window.Dice3D = (function () {
       playback.startTime += elapsed - lastT;
       elapsed = lastT;
     }
-    const heldMask = playback.heldMask;
-    let i = 0;
-    while (i < frames.length - 1 && frames[i + 1].t <= elapsed) i++;
-    const fa = frames[i], fb = frames[Math.min(i + 1, frames.length - 1)];
+    const { i, fa, fb, frac } = frameAt(frames, elapsed);
     /* Äänet: kehyksen `s` kantaa sitä edeltäneen välin kolahdukset, joten
        seuraavan kehyksen äänet otetaan jonoon heti kun kehys on saatavilla
        ja soitetaan, kun toiston kello ohittaa niiden hetken. */
@@ -950,8 +986,6 @@ window.Dice3D = (function () {
       const snd = playback.sounds.shift();
       if (window.UI && Number.isFinite(snd[1])) window.UI.clack(snd[1]);
     }
-    const span = fb.t - fa.t;
-    const frac = span > 0 ? Math.min(1, Math.max(0, (elapsed - fa.t) / span)) : 1;
     activeDice().forEach((d, idx) => {
       /* HUOM: myös ennen tätä heittoa pidetyt (heldMask[idx]===true) nopat
          animoidaan nauhoituksesta — jos heittäjällä oli "lukitut nopat
@@ -962,15 +996,7 @@ window.Dice3D = (function () {
          nopat jäivät paikoilleen ja menivät päällekkäin uuden heiton kanssa. */
       const a = fa.dice[idx], b = fb.dice[idx];
       if (!a || !b) return;
-      d.body.position.set(
-        a.p[0] + (b.p[0] - a.p[0]) * frac,
-        a.p[1] + (b.p[1] - a.p[1]) * frac,
-        a.p[2] + (b.p[2] - a.p[2]) * frac
-      );
-      const qa = new THREE.Quaternion(a.q[0], a.q[1], a.q[2], a.q[3]);
-      const qb = new THREE.Quaternion(b.q[0], b.q[1], b.q[2], b.q[3]);
-      qa.slerp(qb, frac);
-      d.body.quaternion.set(qa.x, qa.y, qa.z, qa.w);
+      lerpPose(a, b, frac, d.body.position, d.body.quaternion);
       d.mesh.position.copy(d.body.position);
       d.mesh.quaternion.copy(d.body.quaternion);
     });
@@ -1028,10 +1054,10 @@ window.Dice3D = (function () {
 
   /* Pienin etäisyys CAM_TARGETista, jolta piste p (säde pad) näkyy ja on
      vähintään minDist päässä kamerasta. */
-  function distanceFor(p, pad, minDist) {
+  function distanceFor(p, pad, minDist, cam) {
     camTmp.copy(p).sub(CAM_TARGET);
     const along = camTmp.dot(CAM_FWD), x = Math.abs(camTmp.dot(CAM_RIGHT)) + pad, y = Math.abs(camTmp.dot(CAM_UP)) + pad;
-    const tanV = Math.tan(camera.fov * Math.PI / 360) * FIT_MARGIN, tanH = tanV * camera.aspect;
+    const tanV = Math.tan(cam.fov * Math.PI / 360) * FIT_MARGIN, tanH = tanV * cam.aspect;
     const side = x - pad, lift = y - pad;
     const near = minDist > 0 ? Math.sqrt(Math.max(0, minDist * minDist - side * side - lift * lift)) : 0;
     return Math.max(x / tanH, y / tanV, near) - along;
@@ -1043,8 +1069,8 @@ window.Dice3D = (function () {
   const TRAY_CORNERS = [];
   [0, WALL_H].forEach(y => [-1, 1].forEach(sx => [-1, 1].forEach(sz =>
     TRAY_CORNERS.push(new THREE.Vector3(sx * (TRAY_W / 2), y, sz * (TRAY_D / 2))))));
-  function fitDistance() {
-    return Math.max(CAM_DIST, ...TRAY_CORNERS.map(c => distanceFor(c, 0, 0)));
+  function fitDistance(cam) {
+    return Math.max(CAM_DIST, ...TRAY_CORNERS.map(c => distanceFor(c, 0, 0, cam)));
   }
 
   /* Noppien vaatima lisäetäisyys. Kamera nousee pehmeästi ja enintään
@@ -1052,18 +1078,21 @@ window.Dice3D = (function () {
      noppa käy hetken ruudun ulkopuolella. Alas kamera laskeutuu hitaasti
      omaa tahtiaan eikä nopan mukana. */
   const FOLLOW_MAX = 2, FOLLOW_RISE = 4, FOLLOW_FALL = .6;
-  function followExtra(dt) {
+  function followStep(meshes, base, cur, cam, dt) {
     let need = 0;
-    activeDice().forEach(d => {
+    meshes.forEach(m => {
       /* Pelialueella laitojen korkeuden alapuolella oleva noppa näkyy jo
          perusetäisyydeltä (fitDistance), joten se ei vedä kameraa kauemmas. */
-      const p = d.mesh.position;
+      const p = m.position;
       if (Math.abs(p.x) <= TRAY_W / 2 && Math.abs(p.z) <= TRAY_D / 2 && p.y + HALF <= WALL_H) return;
-      need = Math.max(need, distanceFor(p, DIE_PAD, MIN_DIE_DIST) - baseDist);
+      need = Math.max(need, distanceFor(p, DIE_PAD, MIN_DIE_DIST, cam) - base);
     });
-    need = Math.min(need, baseDist * (FOLLOW_MAX - 1));
-    followDist += (need - followDist) * Math.min(1, dt * (need > followDist ? FOLLOW_RISE : FOLLOW_FALL));
-    if (followDist < .001) followDist = 0;
+    need = Math.min(need, base * (FOLLOW_MAX - 1));
+    cur += (need - cur) * Math.min(1, dt * (need > cur ? FOLLOW_RISE : FOLLOW_FALL));
+    return cur < .001 ? 0 : cur;
+  }
+  function followExtra(dt) {
+    followDist = followStep(activeDice().map(d => d.mesh), baseDist, followDist, camera, dt);
     return followDist;
   }
 
@@ -1129,6 +1158,61 @@ window.Dice3D = (function () {
     renderer.render(scene,camera);
   }
 
+  /* ---------- Uusinnan näkymä ----------
+     Oma piirtäjä, kohtaus ja kamera säiliöön el: sama pöytä ja samat nopat
+     kuin pelissä, mutta ilman fysiikkaa. Nopat asetetaan nauhoituksesta
+     (pose), ja kamera sovittaa pöydän ja seuraa noppia kuten pelin näkymä. */
+  function createView(el) {
+    const r = new THREE.WebGLRenderer({antialias:true, alpha:true});
+    r.setPixelRatio(Math.min(devicePixelRatio,2));
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    el.appendChild(r.domElement);
+    const built = buildScene();
+    const cam = new THREE.PerspectiveCamera(46, 1, .1, 100);
+    let count = 0, base = CAM_DIST, follow = 0, w = 0, h = 0;
+    const shown = () => built.meshes.slice(0, count).map(m => m.mesh);
+    function setDice(n, color) {
+      count = Math.max(0, Math.min(n, MAX_DICE));
+      built.meshes.forEach((m, i) => {
+        m.mesh.visible = i < count;
+        m.mesh.material.forEach(mat => mat.color.set(color || '#ffffff'));
+      });
+    }
+    function pose(frames, elapsed) {
+      const { fa, fb, frac } = frameAt(frames, elapsed);
+      built.meshes.slice(0, count).forEach((m, idx) => {
+        const a = fa.dice[idx], b = fb.dice[idx];
+        if (a && b) lerpPose(a, b, frac, m.mesh.position, m.mesh.quaternion);
+      });
+    }
+    function resize() {
+      const cw = r.domElement.clientWidth, ch = r.domElement.clientHeight;
+      if (!cw || !ch || (cw === w && ch === h)) return;
+      w = cw; h = ch;
+      r.setSize(w, h, false);
+      cam.aspect = w / h; cam.updateProjectionMatrix();
+      base = fitDistance(cam);
+    }
+    function render(dt) {
+      resize();
+      follow = followStep(shown(), base, follow, cam, dt);
+      cam.position.copy(CAM_TARGET).addScaledVector(CAM_FWD, -(base + follow));
+      cam.lookAt(CAM_TARGET);
+      r.render(built.scene, cam);
+    }
+    function dispose() {
+      built.scene.traverse(o => {
+        if (o.geometry) o.geometry.dispose();
+        (Array.isArray(o.material) ? o.material : o.material ? [o.material] : []).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
+      });
+      r.dispose();
+      if (r.forceContextLoss) r.forceContextLoss();
+      r.domElement.remove();
+    }
+    return { setDice, pose, render, dispose };
+  }
+
   let appliedW = 0, appliedH = 0;
   function resize(force) {
     /* wrap/renderer voivat olla alustamattomia jos init() ei ole vielä
@@ -1142,14 +1226,16 @@ window.Dice3D = (function () {
        eksplisiittisesti heti kun huonenäkymä näytetään uudelleenliittymisen
        jälkeen sen sijaan että luotettaisiin pelkkään window-resize-tapahtumaan. */
     if (!wrap || !renderer) return;
-    const w=wrap.clientWidth, h=wrap.clientHeight;
+    /* Kanvaksen koko tulee tyylistä (koko säiliö, tai osa siitä kun
+       uusinnan soitin on telakoitu viereen), piirtopuskuri seuraa sitä. */
+    const w=renderer.domElement.clientWidth, h=renderer.domElement.clientHeight;
     if (!w || !h) return;
     if (!force && w === appliedW && h === appliedH) return;
     appliedW = w; appliedH = h;
-    renderer.setSize(w,h);
+    renderer.setSize(w,h,false);
     camera.aspect=w/h; camera.updateProjectionMatrix();
-    baseDist = fitDistance();
-    if(fxC){ fxC.width=w; fxC.height=h; }
+    baseDist = fitDistance(camera);
+    if(fxC){ fxC.width=wrap.clientWidth; fxC.height=wrap.clientHeight; }
   }
 
   return {
@@ -1158,6 +1244,6 @@ window.Dice3D = (function () {
     getValues, isRolling, isSettled, isCharging, onSettle, restoreDisplay, resumeFrom, stopRoll, onRecordTick,
     throwDice, startCharge, releaseCharge, cancelCharge, setParkGroups,
     playTrajectory, streamFrames, isStreaming, onStreamStall, setPhysicsActive, lockResting, heldMask,
-    shakeCamera, resize,
+    shakeCamera, resize, createView,
   };
 })();

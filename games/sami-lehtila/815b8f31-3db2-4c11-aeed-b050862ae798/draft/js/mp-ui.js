@@ -10,6 +10,8 @@
 window.MpUI = (function () {
   const S = () => window.Scoring;
   const esc = window.UI ? window.UI.esc : (s => s);
+  const replayOn = () => !!(window.MpSettings && window.MpSettings.settings.replay && window.Replay);
+  const myRollActive = () => !!(window.MpGame && window.MpGame.myRollActive && window.MpGame.myRollActive());
   /* Heittoja vuorolla: säännöistä, ei state.maxRolls-kentästä, koska vanha
      palvelin ei sitä lähetä (ja silloin quick puuttuu myös → 3). */
   const maxRollsOf = (state) => window.RoomRules.maxRollsFor(state.variant || {});
@@ -76,6 +78,14 @@ window.MpUI = (function () {
       c.className = 'mpPlayerChip lastMark';
       c.title = 'Viimeisin merkintä';
       c.innerHTML = m;
+      /* Uusinnat päällä: ▶ toistaa merkinnän heitot, kuten pöytäkirjassa. */
+      const lm = state.lastMark;
+      if (replayOn() && window.Replay.has(lm.seatId, lm.col, lm.categoryId)) {
+        c.classList.add('rp', 'clickable');
+        c.title = 'Viimeisin merkintä · toista heitot';
+        c.insertAdjacentHTML('beforeend', '<span class="rpMark">▶</span>');
+        c.addEventListener('click', () => window.Replay.open(lm.seatId, lm.col, lm.categoryId));
+      }
       el.appendChild(c);
     }
   }
@@ -263,11 +273,17 @@ window.MpUI = (function () {
     if (state.variant.fiveK) { tableEl.innerHTML = fiveKTable(state); return; }
     const twoCol = state.variant.twoCol;
     const isMyTurn = state.status === 'playing' && state.players[state.current] && state.players[state.current].userId === myUserId;
-    const hasRolled = state.rollsUsed > 0;
+    /* Oman heiton aikana rivit eivät ole valittavissa: tila kantaa vielä
+       edellisen heiton nopat (MpGame.myRollActive). */
+    const hasRolled = state.rollsUsed > 0 && !myRollActive();
     const B = S_.upperBase(six);
     const sgn = (x) => (x > 0 ? '+' : '') + x;
     const lm = state.lastMark;
     const isLast = (e, id) => !!lm && lm.seatId === e.p.seatId && lm.col === e.ci && lm.categoryId === id;
+    /* Uusinnat päällä: merkinnässä, jonka heitot laite muistaa, on ▶. */
+    const rp = (e, id) => replayOn() && window.Replay.has(e.p.seatId, e.ci, id);
+    const rpAttr = (e, id) => rp(e, id) ? ` data-rp-seat="${esc(e.p.seatId)}" data-rp-col="${e.ci}" data-rp-cat="${id}"` : '';
+    const rpMark = (e, id) => rp(e, id) ? '<span class="rpMark">▶</span>' : '';
     /* Juokseva erotus bonustahtiin: merkityt yläkerran rivit verrattuna
        upperBase-kappaleeseen kutakin (3, 6 nopalla 4). */
     const upperDiff = (sc) => {
@@ -332,7 +348,7 @@ window.MpUI = (function () {
         const disp = devMode ? sgn(v - B * cat.n) : (v === 0 ? '—' : v);
         const fade = hideUsedNow && e.p.seatId === myPlayer.seatId ? ' fadeUsed' : '';
         const last = isLast(e, cat.id) ? ' lastMark' : '';
-        return `<td class="filled ${v === 0 && !devMode ? 'zero' : ''}${fade}${last}">${disp}</td>`;
+        return `<td class="filled ${v === 0 && !devMode ? 'zero' : ''}${fade}${last}${rp(e, cat.id) ? ' rp' : ''}"${rpAttr(e, cat.id)}>${disp}${rpMark(e, cat.id)}</td>`;
       } else if (e.pi === state.current && state.status === 'playing' && isMyTurn && hasRolled) {
         const pot = S_.scoreCat(cat.id, diceValues, six);
         const disp = devMode ? sgn(pot - B * cat.n) : (pot > 0 ? pot : '');
@@ -362,7 +378,7 @@ window.MpUI = (function () {
           const v = e.sc[u.id];
           if (v !== undefined) {
             const t = devUpper ? sgn(v - B * u.n) : (v === 0 ? '—' : v);
-            return `<div class="ug filled${hideUsedNow ? ' fadeUsed' : ''}${isLast(e, u.id) ? ' lastMark' : ''}"><span class="n">${u.n}:</span><span>${t}</span></div>`;
+            return `<div class="ug filled${hideUsedNow ? ' fadeUsed' : ''}${isLast(e, u.id) ? ' lastMark' : ''}${rp(e, u.id) ? ' rp' : ''}"${rpAttr(e, u.id)}><span class="n">${u.n}:</span><span>${t}${rpMark(e, u.id)}</span></div>`;
           } else if (e.pi === state.current && state.status === 'playing' && isMyTurn && hasRolled) {
             const pot = S_.scoreCat(u.id, diceValues, six);
             const t = devUpper ? sgn(pot - B * u.n) : (pot > 0 ? pot : '');
@@ -401,6 +417,9 @@ window.MpUI = (function () {
     tableEl.innerHTML = h;
     tableEl.querySelectorAll('[data-cat]').forEach((el) => {
       el.addEventListener('click', () => onPick(el.dataset.cat, parseInt(el.dataset.col || '0', 10), el));
+    });
+    tableEl.querySelectorAll('[data-rp-seat]').forEach((el) => {
+      el.addEventListener('click', () => window.Replay.open(el.dataset.rpSeat, parseInt(el.dataset.rpCol, 10), el.dataset.rpCat));
     });
     const hideBtn = document.getElementById('mpBtnHideUsed');
     if (hideBtn && onToggleHideUsed) hideBtn.addEventListener('click', onToggleHideUsed);
@@ -445,10 +464,10 @@ window.MpUI = (function () {
 
   /* 5000:n vuoron tilanne pikavalintojen paikalla: potti, valinnan pisteet
      ja pankitusnappi. Muille kuin vuorossa olevalle samat tiedot ilman
-     nappia, heiton toiston päätyttyä. */
+     nappia. Piilossa heiton ajan (rolling, ks. renderQuickPicks). */
   function fiveKPicks(state, isMyTurn, rolling, qpEl, hintEl, onPick) {
     const f = state.fiveK;
-    if (state.status !== 'playing' || !f || state.rollsUsed === 0 || (!isMyTurn && rolling)) { if (hintEl) hintEl.style.display = ''; return; }
+    if (state.status !== 'playing' || !f || state.rollsUsed === 0 || rolling) { if (hintEl) hintEl.style.display = ''; return; }
     const pill = (text, cls) => { const e = document.createElement('button'); e.className = 'qp ' + cls; e.textContent = text; qpEl.appendChild(e); return e; };
     const info = pill(`Potti ${f.pot}` + (f.sel ? ` + ${f.sel}` : ''), 'watch');
     info.disabled = true; info.tabIndex = -1;
@@ -464,7 +483,39 @@ window.MpUI = (function () {
     if (hintEl) hintEl.style.display = 'none';
   }
 
-  /* ---------- Pikavalinnat (ks. yksinpelin js/ui.js:n renderQuickPicks — sama logiikka) ---------- */
+  /* ---------- Pikavalinnat ---------- */
+  /* Sattuman hyvä tulos: summa, johon yksi heitto (parhaat k noppaa n:stä)
+     yltää lähimpänä yhtä kertaa kymmenestä. Lasketaan tarkasti käymällä
+     läpi jokainen silmälukujen jakauma (n = 10: 3003 kpl) ja muistetaan. */
+  const CHANCE_GOOD_SHARE = 0.1;
+  const chanceGoodMemo = {};
+  function chanceGood(n, k) {
+    const memoKey = n + '/' + k;
+    if (chanceGoodMemo[memoKey]) return chanceGoodMemo[memoKey];
+    const fact = [1];
+    for (let i = 1; i <= n; i++) fact[i] = fact[i - 1] * i;
+    const bySum = {};
+    const counts = [];
+    (function walk(face, left) {
+      if (face === 1) {
+        counts[1] = left;
+        let ways = fact[n], sum = 0, take = k;
+        for (let f = 6; f >= 1; f--) { ways /= fact[counts[f]]; const t = Math.min(take, counts[f]); sum += t * f; take -= t; }
+        bySum[sum] = (bySum[sum] || 0) + ways;
+        return;
+      }
+      for (let c = 0; c <= left; c++) { counts[face] = c; walk(face - 1, left - c); }
+    })(6, n);
+    const total = Math.pow(6, n);
+    let atLeast = 0, best = 6 * k, bestGap = Infinity;
+    for (let sum = 6 * k; sum >= k; sum--) {
+      atLeast += (bySum[sum] || 0) / total;
+      const gap = Math.abs(atLeast - CHANCE_GOOD_SHARE);
+      if (gap < bestGap) { bestGap = gap; best = sum; }
+    }
+    return (chanceGoodMemo[memoKey] = best);
+  }
+
   /* Pikavalinnat näkyvät myös muille kuin vuorossa olevalle (katsoville
      pelaajille ja katsojille), mutta vasta kun heiton toisto on päättynyt,
      ettei tulos paljastu ennen noppia, eikä niitä voi valita (.qp.watch).
@@ -478,19 +529,20 @@ window.MpUI = (function () {
     qpEl.innerHTML = '';
     qpEl.classList.remove('show');
     const isMyTurn = state.status === 'playing' && state.players[state.current] && state.players[state.current].userId === myUserId;
-    const rolling = !!(window.Dice3D && window.Dice3D.isRolling && window.Dice3D.isRolling());
+    /* Muille piilossa heiton toiston ajan, vuorossa olevalle oman heiton ajan. */
+    const rolling = isMyTurn ? myRollActive()
+      : !!(window.Dice3D && window.Dice3D.isRolling && window.Dice3D.isRolling());
     const watch = !isMyTurn;
     if (state.variant.fiveK) { fiveKPicks(state, isMyTurn, rolling, qpEl, hintEl, onPick); return; }
-    if (state.status !== 'playing' || state.rollsUsed === 0 || (watch && rolling)) { if (hintEl) hintEl.style.display = ''; return; }
+    if (state.status !== 'playing' || state.rollsUsed === 0 || rolling) { if (hintEl) hintEl.style.display = ''; return; }
     const six = state.variant.sixDice;
     const p = state.players[state.current];
     const B = S_.upperBase(six);
     const cands = [];
     const lowerOrder = {};
     S_.lowerCats(six).forEach((c, i) => lowerOrder[c.id] = 100 + i);
-    const ord = (id) => id === 'yatzy6' ? 0 : id === 'yatzy' ? 1 : lowerOrder[id];
+    const ord = (id) => id === 'yatzy6' ? 0 : id === 'yatzy' ? 1 : id === 'chance' ? 1000 : lowerOrder[id];
     S_.lowerCats(six).forEach((c) => {
-      if (c.id === 'chance') return;
       const pts = S_.scoreCat(c.id, diceValues, six);
       if (pts <= 0) return;
       p.scs.forEach((sc, ci) => {
@@ -508,16 +560,19 @@ window.MpUI = (function () {
         cands.push({ id: u.id, label: u.n + ': ' + val, pts, ci, ord: 10 + u.n, blinkExtra: d > 0 });
       });
     });
-    /* Järjestys: Yatzyt ensin, sitten yläkerta silmäluvun mukaan, ja muut
+    /* Järjestys: Yatzyt ensin, sitten yläkerta silmäluvun mukaan, muut
        alakerran rivit suurimmasta pistemäärästä pienimpään (tasapisteissä
-       pöytäkirjan järjestys). */
-    const grp = (c) => (c.ord < 10 ? 0 : c.ord < 100 ? 1 : 2);
+       pöytäkirjan järjestys) ja sattuma aina viimeisenä. */
+    const grp = (c) => (c.ord < 10 ? 0 : c.ord < 100 ? 1 : c.ord < 1000 ? 2 : 3);
     cands.sort((a, b) => grp(a) - grp(b) || (grp(a) === 2 ? b.pts - a.pts : 0) || a.ord - b.ord || a.ci - b.ci);
     if (!cands.length) { if (hintEl) hintEl.style.display = ''; return; }
+    const goodChance = chanceGood(state.diceCount || (six ? 6 : 5), six ? 6 : 5);
     const FULLUSE = new Set(['small', 'large', 'straight6', 'full', 'bighouse', 'twotriples', 'threepairs', 'yatzy', 'yatzy6']);
     cands.forEach((c) => {
       const el = document.createElement('button');
-      const blink = !watch && (FULLUSE.has(c.id) || c.pts >= 20 || c.blinkExtra);
+      /* Sattuma on aina tarjolla, joten se vilkkuu vain hyvällä summalla. */
+      const blink = !watch && (c.id === 'chance' ? c.pts >= goodChance
+        : FULLUSE.has(c.id) || c.pts >= 20 || c.blinkExtra);
       el.className = 'qp' + (blink ? ' blink' : '') + (watch ? ' watch' : '');
       el.dataset.cat = c.id;
       el.dataset.col = c.ci;
