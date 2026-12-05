@@ -61,12 +61,12 @@ body.holdem #roomView #peopleBtn { right:142px; }
   color:var(--gold-bright); text-shadow:0 1px 3px #000; white-space:nowrap;
 }
 .hmHandName {
-  position:absolute; transform:translate(-50%, 110%); font-size:.72rem; font-weight:700;
+  position:absolute; transform:translate(-50%, -50%); font-size:.72rem; font-weight:700;
   color:#fff; background:rgba(0,0,0,.6); padding:1px 7px; border-radius:8px; white-space:nowrap;
 }
 
 #resultBanner {
-  position:absolute; left:50%; top:16%; transform:translate(-50%,-50%) scale(.9);
+  position:absolute; left:50%; top:40%; transform:translate(-50%,-50%) scale(.9); pointer-events:none; z-index:5;
   background:rgba(0,0,0,.7); border:1px solid var(--gold); border-radius:14px; padding:8px 16px;
   color:var(--gold-bright); font-weight:800; text-align:center; opacity:0; transition:opacity .3s, transform .3s;
   pointer-events:none; z-index:4; max-width:90%;
