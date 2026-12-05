@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>3D-Pokeri</title>
+<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/multiplayer.css">
+<link rel="stylesheet" href="css/holdem.css">
+</head>
+<body class="holdem">
+
+<!-- ---------- Kirjautuminen ---------- -->
+<div class="overlay" id="authView" style="display:none">
+  <div class="panel">
+    <h1>TEXAS HOLD'EM</h1>
+    <div class="sub">Samat tunnukset kuin 3D-Jatsissa. Kirjaudu tai luo tunnus.</div>
+    <div id="authError" class="mpError"></div>
+    <label>Käyttäjätunnus</label>
+    <input id="authUsername" type="text" autocomplete="username" maxlength="20">
+    <label>Salasana</label>
+    <input id="authPassword" type="password" autocomplete="current-password" maxlength="72">
+    <button class="bigBtn" id="loginBtn">KIRJAUDU SISÄÄN</button>
+    <button class="bigBtn" id="registerBtn" style="margin-top:10px;background:linear-gradient(180deg,#9fe0af,#7fc98f)">LUO TUNNUS</button>
+  </div>
+</div>
+
+<!-- ---------- Aula ---------- -->
+<div class="overlay" id="lobbyView" style="display:none">
+  <div class="panel" style="max-width:480px;text-align:left">
+    <div class="mpLobbyHeader">
+      <h1 style="font-size:1.6rem">TEXAS HOLD'EM</h1>
+      <div>
+        <span id="lobbyUsername" class="mpUser"></span>
+        <button id="fsLobbyBtn" class="hdrBtn fsToggle" title="Koko näyttö">⛶</button>
+        <button id="logoutBtn" class="hdrBtn" title="Kirjaudu ulos">⎋</button>
+      </div>
+    </div>
+    <div id="lobbyError" class="mpError"></div>
+    <div class="mpCreateRow">
+      <input id="roomNameInput" type="text" placeholder="Pöydän nimi" maxlength="40">
+      <select id="roomMaxInput" title="Pelaajia enintään">
+        <option value="2">2</option><option value="3">3</option><option value="4">4</option>
+        <option value="5">5</option><option value="6" selected>6</option><option value="7">7</option>
+        <option value="8">8</option><option value="9">9</option>
+      </select>
+    </div>
+    <div class="mpVariantRow">
+      <label class="hmLabel">Aloituspino
+        <select id="stackInput"><option value="500">500</option><option value="1000" selected>1000</option><option value="2000">2000</option><option value="5000">5000</option></select>
+      </label>
+      <label class="hmLabel">Aloitusblindit
+        <select id="sbInput"><option value="5">5/10</option><option value="10" selected>10/20</option><option value="25">25/50</option><option value="50">50/100</option><option value="100">100/200</option></select>
+      </label>
+      <label class="hmLabel">Blindit nousevat
+        <select id="levelInput"><option value="6">6 käden välein</option><option value="10" selected>10 käden välein</option><option value="20">20 käden välein</option><option value="0">eivät nouse</option></select>
+      </label>
+    </div>
+    <button class="bigBtn" id="createRoomBtn" style="margin-top:10px">LUO PÖYTÄ</button>
+    <button type="button" class="hdrBtn hmLbBtn" id="lbOpenBtn" style="display:none">🏆 Tulostaulu</button>
+    <div id="roomList" class="mpRoomList"></div>
+  </div>
+</div>
+
+<!-- ---------- Pöytä ---------- -->
+<div id="roomView" style="display:none">
+  <div id="tableWrap">
+    <div id="hud"></div>
+    <div id="handInfo"></div>
+    <button id="doubleBtn" type="button" class="hmPill" style="display:none" title="Tuplaa blindit seuraavasta kädestä">×2 blindit</button>
+    <button id="peopleBtn" class="hmRound" title="Pöydän ihmiset">👥</button>
+    <button id="fsBtn" class="hmRound fsToggle" title="Koko näyttö">⛶</button>
+    <button id="soundBtn" class="hmRound" title="Äänet">🔊</button>
+    <button id="leaveRoomBtn" class="hmRound" title="Poistu pöydästä">✕</button>
+    <div id="resultBanner"></div>
+
+    <div id="preGame" class="hmPreGame">
+      <h2 id="preTitle"></h2>
+      <div id="preConfig" class="hmDim"></div>
+      <div id="prePlayers" class="hmPrePlayers"></div>
+      <div id="guestRow" class="mpGuestRow" style="display:none">
+        <input id="guestName" type="text" maxlength="20" placeholder="Pelaaja tälle laitteelle" autocomplete="off">
+        <button id="guestAdd" type="button">+ Lisää</button>
+      </div>
+      <button class="bigBtn" id="startBtn" style="display:none">ALOITA PELI</button>
+      <button class="bigBtn" id="joinBtn" style="display:none">ISTU PÖYTÄÄN</button>
+      <div id="preWait" class="mpWaitMsg"></div>
+      <button id="deleteRoomBtn" class="hdrBtn dangerBtn" style="display:none;width:auto;padding:8px 14px;margin-top:6px">🗑 Poista pöytä</button>
+    </div>
+  </div>
+
+  <div id="actionBar">
+    <div id="actionWait" class="hmDim"></div>
+    <div id="showRow" class="hmShowRow" style="display:none"></div>
+    <div class="hmShowRow" id="resultsRow" style="display:none"><button type="button" class="hmAct hmCall" id="resultsBtn">TULOKSET JA UUSI PELI</button></div>
+    <div id="actionButtons" style="display:none">
+      <div id="actionWho" class="hmDim" style="display:none"></div>
+      <div class="hmRaiseRow" id="raiseRow">
+        <button type="button" data-preset="min">Min</button>
+        <button type="button" data-preset="half">½ potti</button>
+        <button type="button" data-preset="pot">Potti</button>
+        <button type="button" data-preset="all">All-in</button>
+        <input type="range" id="raiseSlider" min="0" max="100" step="1">
+      </div>
+      <div class="hmMainRow">
+        <button type="button" id="foldBtn" class="hmAct hmFold">LUOVUTA</button>
+        <button type="button" id="callBtn" class="hmAct hmCall">SÖKÖ</button>
+        <button type="button" id="raiseBtn" class="hmAct hmRaise">KOROTA</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ---------- Tulokset ---------- -->
+<div class="overlay" id="winnerOverlay" style="display:none">
+  <div class="panel" style="position:relative">
+    <button id="closeWin" class="hdrBtn" style="position:absolute;top:10px;right:10px" title="Sulje">✕</button>
+    <h1>🏆 VOITTAJA</h1>
+    <div id="winnerName"></div>
+    <div id="finalList"></div>
+    <div id="lbFinal" class="hmLb"></div>
+    <button class="bigBtn" id="rematchBtn" style="display:none">UUSI PELI (SAMAT PELAAJAT)</button>
+    <button class="bigBtn" id="rematchNewBtn" style="display:none;margin-top:8px;background:#2b2015;color:var(--gold);border:1px solid var(--gold)">UUSI PELI (UUDET PELAAJAT)</button>
+    <div id="waitRematch" class="mpWaitMsg" style="display:none">Odotetaan isäntää aloittamaan uutta peliä…</div>
+  </div>
+</div>
+
+<!-- ---------- Tulostaulu ---------- -->
+<div class="overlay" id="lbOverlay" style="display:none">
+  <div class="panel" style="position:relative;text-align:left">
+    <button id="closeLb" class="hdrBtn" style="position:absolute;top:10px;right:10px" title="Sulje">✕</button>
+    <h1 style="font-size:1.3rem">NOPEIN TURNAUSVOITTO</h1>
+    <div class="hmDim">Voittoon tarvitut kädet, pöydän koon mukaan.</div>
+    <select id="lbLevel" style="margin:10px 0">
+      <option value="2">2 pelaajaa</option><option value="3">3 pelaajaa</option><option value="4">4 pelaajaa</option>
+      <option value="5">5 pelaajaa</option><option value="6">6 pelaajaa</option><option value="7">7 pelaajaa</option>
+      <option value="8">8 pelaajaa</option><option value="9">9 pelaajaa</option>
+    </select>
+    <div id="lbList" class="hmLb"></div>
+  </div>
+</div>
+
+<!-- ---------- Pöydän ihmiset ---------- -->
+<div class="overlay" id="peopleOverlay" style="display:none">
+  <div class="panel" style="position:relative">
+    <button id="closePeople" class="hdrBtn" style="position:absolute;top:10px;right:10px" title="Sulje">✕</button>
+    <h1 style="font-size:1.3rem">PÖYDÄN IHMISET</h1>
+    <div id="peopleList"></div>
+  </div>
+</div>
+
+<!-- ---------- Varmistus ---------- -->
+<div class="overlay" id="dialogOverlay" style="display:none;z-index:200">
+  <div class="panel">
+    <h1 id="dialogTitle" style="font-size:1.3rem;letter-spacing:.04em"></h1>
+    <div id="dialogText"></div>
+    <div class="dialogBtns">
+      <button id="dialogCancel" type="button">Peru</button>
+      <button id="dialogOk" type="button">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- ui.js (UI.esc, jaettu jatsin kanssa) piirtää tehosteet tähän; pokerissa ei käytössä. -->
+<canvas id="fx" style="display:none"></canvas>
+<script src="js/vendor/three.min.js"></script>
+<script src="js/vendor/cannon.min.js"></script>
+<script src="js/vendor/socket.io.min.js"></script>
+<script src="js/scoring.js"></script>
+<script src="js/room-rules.js"></script>
+<script src="js/holdem-rules.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/mp-api.js"></script>
+<script src="js/mp-ui.js"></script>
+<script src="js/cards3d.js"></script>
+<script src="js/holdem-main.js"></script>
+</body>
+</html>
