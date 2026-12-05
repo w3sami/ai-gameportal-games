@@ -687,5 +687,34 @@
     "sizeBytes": 125031,
     "createdAt": "2026-11-22T13:21:49.511Z",
     "updatedAt": "2026-11-22T15:43:24.002Z"
+  },
+  {
+    "id": "b181cfce-2c38-4a02-86da-1f2e5acb57bf",
+    "slug": "3d-pokeri",
+    "title": "3D-Pokeri",
+    "description": "Yatzy aidoilla 3D-fysiikkanopilla. Pelaa offline samalla laitteella kavereiden kanssa tai kirjaudu ja pelaa verkossa enintään 6 pelaajan huoneissa — verkossakin samalta laitteelta voi pelata useampi. Myöhästyneet voivat katsoa käynnissä olevaa peliä. Pohjoismaiset säännöt, tuplasarake, 6 nopan Yatzy (yläkertabonus 100), heittopankki ja ravistusheitto. Pikajatsissa heitetään vuorolla kerran 10 noppaa, ja rivi lasketaan parhaista 5 (tai 6) nopasta. Mukana myös noppapeli 5000: siirrä pisteitä tuottavat nopat sivuun ja heitä loput, mutta tyhjä heitto vie vuoron potin. Jokaisen pelaajan tulos menee yhteiseen tulostauluun sääntöjen mukaan, ja taulua voi suodattaa rivin varianteilla.",
+    "descriptions": {},
+    "author": "Sami Lehtilä",
+    "tags": [
+      "noppapeli",
+      "3d",
+      "fysiikka",
+      "moninpeli",
+      "mobiili",
+      "tulostaulu"
+    ],
+    "status": "draft",
+    "ownerId": "37e50cb7-b238-4c41-92f2-bf40662fdc40",
+    "ownerFolder": "sami-lehtila",
+    "entryFile": "index.html",
+    "forkedFrom": {
+      "gameId": "815b8f31-3db2-4c11-aeed-b050862ae798",
+      "title": "3D-Jatsi",
+      "author": "Sami Lehtilä"
+    },
+    "revision": 0,
+    "sizeBytes": 1068908,
+    "createdAt": "2026-12-05T13:32:06.430Z",
+    "updatedAt": "2026-12-05T13:32:06.540Z"
   }
 ]
