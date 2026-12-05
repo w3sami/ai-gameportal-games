@@ -641,6 +641,12 @@
       b.dataset.to = to;
       b.disabled = to < o.minRaiseTo || to > o.maxRaiseTo;
     });
+    /* Pikanapit pienimmästä suurimpaan: liukusäätimen nappi alkaa
+       pienimmästä korotuksesta ja on ensin, all-in viimeisenä. */
+    const order = ['bb5', 'bb10', 'half', 'pot'];
+    order.slice().sort((a, b) => v[a] - v[b] || order.indexOf(a) - order.indexOf(b))
+      .forEach((k, i) => { document.querySelector(`#quickRow [data-quick="${k}"]`).style.order = i + 1; });
+    document.querySelector('#quickRow [data-quick="all"]').style.order = order.length + 1;
   }
   document.querySelectorAll('#quickRow [data-quick]').forEach((b) => b.addEventListener('click', () => {
     const o = state && state.options; if (!o || b.disabled) return;
