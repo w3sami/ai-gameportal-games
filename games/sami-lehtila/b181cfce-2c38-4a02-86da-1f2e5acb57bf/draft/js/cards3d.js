@@ -290,18 +290,14 @@ window.Cards3D = (function () {
     if (boardColumn()) return new THREE.Vector3(0, 0, boardZ() + (i - 2) * CARD_W * boardScale() * BOARD_GAP);
     return new THREE.Vector3((i - 2) * CARD_W * 1.15 * (portrait() ? .92 : 1), 0, boardZ());
   }
-  /* Potti pöytäkorttien yläpuolella, hylätyt kortit sen sivussa. */
+  /* Potti on pöytäkorttien takana: rivin yläpuolella, ja pystysarakkeen
+     vasemmalla puolella pitkittäin, jolloin pystynäkymä on vaakanäkymä
+     käännettynä 90 astetta. */
   function potSpot() {
-    if (boardColumn()) return new THREE.Vector3(0, 0, boardSlot(0).z - boardHalf().z - .85);
+    if (boardColumn()) return new THREE.Vector3(-(boardHalf().x + .3 + HEAP_AZ), 0, boardZ());
     return new THREE.Vector3(0, 0, portrait() ? -.6 : -1.0);
   }
-  /* Sarakkeen yläpuolella potti kasvaa korkeutta eikä leveyttä, jottei se
-     ulotu ylärivin panoksiin. */
-  function potSpread() { return boardColumn() ? 18 : POT_SPREAD; }
-  function muckSpot() {
-    if (boardColumn()) return new THREE.Vector3(-2.3, 0, potSpot().z + .3);
-    return portrait() ? new THREE.Vector3(-1.4, 0, -2.1) : new THREE.Vector3(2.8, 0, -1.0);
-  }
+  function potTurned() { return boardColumn(); }
   function portrait() { return rz > rx; }
 
   /* Paikat soikiolla: katsojan paikka kameran puolella, muut myötäpäivään. */
@@ -358,24 +354,32 @@ window.Cards3D = (function () {
         /* Alaviistossa suoraan keskustaa kohti osuttaisiin pöytäkorttien
            kulmaan: suunta kääntyy ylemmäs niiden ohi. */
         if (dir === s.inward && s.inward.z < -.2) { dir = s.inward.clone().add(new THREE.Vector3(0, 0, -.6)).normalize(); reach = 2.2; }
-        /* Pöytäkorttien päälle panos ei mene. Kapeassa pöydässä se on silloin
+        /* Pöytäkorttien ja potin päälle panos ei mene. Kapeassa pöydässä se on silloin
            korttien vieressä reunaa pitkin; viimeisenä keinona matkaa
            lyhennetään, kunnes kasa on pöytäkorttien ulkopuolella. */
-        if (onBoard(inside(s.cardAt.clone().addScaledVector(dir, reach), 1.5))) {
+        if (blocked(inside(s.cardAt.clone().addScaledVector(dir, reach), 1.5))) {
           const along = stackSide.clone().negate();
-          if (!onBoard(inside(s.cardAt.clone().addScaledVector(along, 1.8), 1.5))) { dir = along; reach = 1.8; }
+          if (!blocked(inside(s.cardAt.clone().addScaledVector(along, 1.8), 1.5))) { dir = along; reach = 1.8; }
         }
         let d = reach;
-        while (d > 1.1 && onBoard(s.cardAt.clone().addScaledVector(dir, d))) d -= .1;
+        while (d > 1.1 && blocked(s.cardAt.clone().addScaledVector(dir, d))) d -= .1;
         s.betAt = inside(s.cardAt.clone().addScaledVector(dir, d), 1.5);
         s.pos.addScaledVector(stackSide, -2.6);
       }
       layoutPile(s, 0);
     });
   }
-  /* Onko panoskasa (säde HEAP_R) pöytäkorttien alueella. */
-  function onBoard(p) {
-    const a = boardSlot(0), b = boardSlot(4), m = HEAP_R + .15, h = boardHalf();
+  function blocked(p) { return onBoard(p) || onPot(p); }
+  /* Onko panoskasa pitkittäisen potin alueella. Rivin yläpuolinen potti on
+     panosten ulottumattomissa. */
+  function onPot(p) {
+    if (!potTurned()) return false;
+    const c = potSpot(), m = HEAP_R + .15;
+    return Math.abs(p.x - c.x) < HEAP_AZ + m && Math.abs(p.z - c.z) < HEAP_AX + m;
+  }
+  /* Onko panoskasa (säde HEAP_R, tai r) pöytäkorttien alueella. */
+  function onBoard(p, r) {
+    const a = boardSlot(0), b = boardSlot(4), m = (r || HEAP_R) + .15, h = boardHalf();
     return p.x > Math.min(a.x, b.x) - h.x - m && p.x < Math.max(a.x, b.x) + h.x + m
       && p.z > Math.min(a.z, b.z) - h.z - m && p.z < Math.max(a.z, b.z) + h.z + m;
   }
@@ -392,6 +396,12 @@ window.Cards3D = (function () {
   function seatScreen(seatId) { const s = seatMap.get(seatId); return s ? toScreen(s.pos) : null; }
   function chipsScreen(seatId) { const s = seatMap.get(seatId); return s ? toScreen(s.betAt) : null; }
   function potScreen() { return toScreen(potSpot()); }
+  /* Potin summa: rivin potin oikealla, pitkittäisen potin alla. */
+  function potLabelScreen() {
+    if (!potTurned()) { const q = potScreen(); return q && { x: q.x, y: q.y, below: false }; }
+    const q = toScreen(potSpot().add(new THREE.Vector3(0, 0, HEAP_AX + .15)));
+    return q && { x: q.x, y: q.y, below: true };
+  }
   function cardsScreen(seatId) { const s = seatMap.get(seatId); return s ? toScreen(s.cardAt) : null; }
   /* Käden nimen paikka: näytettyjen korttien alareunan alla, ei korttien päällä. */
   function labelScreen(seatId) {
@@ -738,21 +748,22 @@ window.Cards3D = (function () {
   /* spread: montako pelimerkkiä sarake kasvaa ennen kuin kasa leviää
      seuraavaan; panoksella isompi, jotta kasa pysyy kapeana. */
   const POT_SPREAD = 7, BET_SPREAD = 24;
-  function heapLayout(list, center, spread) {
+  /* turned: soikio pitkittäin z-akselin suuntaan. */
+  function heapLayout(list, center, spread, turned) {
     const k = spread || POT_SPREAD;
     const h = HEAP_COLS.map(() => 0);
     return list.map((c) => {
       let best = 0;
       for (let i = 1; i < HEAP_COLS.length; i++) if (h[i] + HEAP_COLS[i][2] * k < h[best] + HEAP_COLS[best][2] * k) best = i;
-      const [x, z] = HEAP_COLS[best];
+      const [x, z] = turned ? [HEAP_COLS[best][1], HEAP_COLS[best][0]] : HEAP_COLS[best];
       const y = CHIP_H / 2 + h[best] * CHIP_H * 1.04;
       h[best]++;
       return [c, new THREE.Vector3(center.x + x + c.jx, y, center.z + z + c.jz)];
     });
   }
   /* Pelimerkit lentävät kaarena kasaan; viive porrastaa lennot. */
-  function tweenHeap(list, center, dur, done, spread) {
-    const lay = heapLayout(list, center, spread);
+  function tweenHeap(list, center, dur, done, spread, turned) {
+    const lay = heapLayout(list, center, spread, turned);
     if (!lay.length) { if (done) done(); return; }
     let left = lay.length;
     lay.forEach(([c, to], i) => {
@@ -771,9 +782,10 @@ window.Cards3D = (function () {
   /* Panos: pinosta otetaan pelimerkit, jotka puuttuvat uudesta summasta, ja
      ne heitetään kasaan. Heitto tähdätään kasan keskelle; silmukka vetää
      karkaavia takaisin, kunnes ne nukahtavat. */
-  function tossChips(seat, amount, done) {
+  function tossChips(seat, amount, done, fx) {
     const add = amount - seat.betAmt;
     if (add <= 0) { if (done) done(); return; }
+    const epic = !!fx && !REDUCED;
     seat.betAmt = amount;
     const top = pileTopY(seat);
     const list = takeChips('pile:' + seat.seatId, add, seat.stackAt).sort((a, b) => b.v - a.v);
@@ -786,15 +798,105 @@ window.Cards3D = (function () {
       const q = new CANNON.Quaternion(); q.setFromEuler((noise(i, 9) - .5) * .8, noise(i, 10) * 6, (noise(i, 11) - .5) * .8);
       b.quaternion = q;
       const tx = seat.betAt.x + (Math.random() - .5) * .25, tz = seat.betAt.z + (Math.random() - .5) * .25;
-      const T = .42 + Math.min(i, 12) * .025;
+      const T = (epic ? .8 : .42) + Math.min(i, 12) * .025;
       const ty = CHIP_H + Math.min(i, 12) * CHIP_H * .5;
       b.velocity.set((tx - b.position.x) / T, (ty - b.position.y + GRAVITY * T * T / 2) / T, (tz - b.position.z) / T);
       b.angularVelocity.set((Math.random() - .5) * 8, (Math.random() - .5) * 8, (Math.random() - .5) * 8);
       world.addBody(b);
       ch.mesh.position.copy(b.position);
+      if (epic) ch.trail = true;
     });
     layoutPile(seat, .25);
-    setTimeout(() => neatenBet(seat, done), REDUCED ? 0 : 750);
+    if (!epic) { setTimeout(() => neatenBet(seat, done), REDUCED ? 0 : 750); return; }
+    /* Iso panos: korkea kaari, kipinävana ja kipinäsuihku kasan kohdalla
+       laskeutuessa. 'slow' hidastaa lisäksi pöydän ajan lennon ajaksi. */
+    if (fx === 'slow') startSlow(EPIC_SLOW);
+    sparkBurst(seat.stackAt, 24, 2.5);
+    afterSim(.85, () => { sparkBurst(seat.betAt, 70, 4.5); sound('chip'); });
+    afterSim(1.3, () => { list.forEach(c => { c.trail = false; }); neatenBet(seat, done); });
+  }
+
+  /* ---------- Hidastus ja kipinät ----------
+     slow kertoo, kuinka nopeasti pöydän aika kulkee. Hidastus kestää
+     EPIC_SLOW todellista sekuntia: aika hidastuu lennon huipulla ja palaa
+     normaaliksi laskeutumiseen mennessä. */
+  const EPIC_SLOW = 2.2, SLOW_MIN = .3;
+  let slowFx = null, simClock = 0;
+  const simTimers = [];
+  function startSlow(dur) { slowFx = { t: 0, dur }; }
+  function slowFactor(realDt) {
+    if (!slowFx) return 1;
+    slowFx.t += realDt;
+    const k = slowFx.t / slowFx.dur;
+    if (k >= 1) { slowFx = null; return 1; }
+    return 1 - (1 - SLOW_MIN) * Math.sin(Math.PI * Math.min(1, k * 1.3)) ** 2;
+  }
+  /* Ajastin pöydän ajassa, jotta se seuraa hidastusta. */
+  function afterSim(sec, fn) { simTimers.push({ at: simClock + sec, fn }); }
+  function runSimTimers() {
+    for (let i = simTimers.length - 1; i >= 0; i--) {
+      if (simTimers[i].at <= simClock) { const t = simTimers.splice(i, 1)[0]; t.fn(); }
+    }
+  }
+  const SPARK_MAX = 600;
+  let sparks = null;
+  function sparkSystem() {
+    if (sparks) return sparks;
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(SPARK_MAX * 3), col = new Float32Array(SPARK_MAX * 3);
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const cv = document.createElement('canvas'); cv.width = cv.height = 32;
+    const g = cv.getContext('2d'), grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(.3, 'rgba(255,220,120,.8)'); grad.addColorStop(1, 'rgba(255,160,40,0)');
+    g.fillStyle = grad; g.fillRect(0, 0, 32, 32);
+    const mat = new THREE.PointsMaterial({
+      size: .22, map: new THREE.CanvasTexture(cv), vertexColors: true, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const points = new THREE.Points(geo, mat);
+    points.frustumCulled = false;
+    scene.add(points);
+    sparks = { points, pos, col, list: [] };
+    return sparks;
+  }
+  function addSpark(p, v, life) {
+    const sp = sparkSystem();
+    if (sp.list.length >= SPARK_MAX) sp.list.shift();
+    sp.list.push({ p: p.clone(), v, life, age: 0, hue: .75 + Math.random() * .25 });
+  }
+  function sparkBurst(at, n, speed) {
+    if (REDUCED) return;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, up = .4 + Math.random() * .8, r = speed * (.3 + Math.random() * .7);
+      addSpark(new THREE.Vector3(at.x, .15, at.z), new THREE.Vector3(Math.cos(a) * r, up * speed, Math.sin(a) * r), .6 + Math.random() * .6);
+    }
+  }
+  function stepSparks(dt) {
+    chips.forEach((c) => {
+      if (!c.trail || !c.body || c.body.position.y < .3 || Math.random() > .5) return;
+      const v = new THREE.Vector3((Math.random() - .5) * .6, Math.random() * .4, (Math.random() - .5) * .6);
+      addSpark(c.mesh.position, v, .35 + Math.random() * .35);
+    });
+    if (!sparks) return;
+    const { list, pos, col, points } = sparks;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const s = list[i];
+      s.age += dt;
+      if (s.age >= s.life) { list.splice(i, 1); continue; }
+      s.v.y -= 9 * dt;
+      s.p.addScaledVector(s.v, dt);
+      if (s.p.y < .02) { s.p.y = .02; s.v.y *= -.3; s.v.x *= .6; s.v.z *= .6; }
+    }
+    for (let i = 0; i < SPARK_MAX; i++) {
+      const s = list[i];
+      if (!s) { col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = 0; pos[i * 3 + 1] = -10; continue; }
+      const f = 1 - s.age / s.life;
+      pos[i * 3] = s.p.x; pos[i * 3 + 1] = s.p.y; pos[i * 3 + 2] = s.p.z;
+      col[i * 3] = f; col[i * 3 + 1] = f * s.hue; col[i * 3 + 2] = f * s.hue * .45;
+    }
+    points.geometry.attributes.position.needsUpdate = true;
+    points.geometry.attributes.color.needsUpdate = true;
   }
   /* Iso panos leviäisi fysiikalla korttien päälle: heiton jälkeen se kootaan
      kapeaksi kasaksi. Kappaleet palaavat nukkuvina, jotta seuraava heitto
@@ -891,7 +993,7 @@ window.Cards3D = (function () {
   function reveal(seatId, faces) {
     enqueue((next) => {
       const seat = seatMap.get(seatId);
-      /* Luovutetut kortit palaavat hylkypakasta paikan eteen. */
+      /* Luovutetut kortit nousevat paikan edestä näytettäviksi. */
       const own = cards.filter(c => c.owner === seatId || (c.owner === 'muck' && c.foldedBy === seatId))
         .sort((a, b) => a.index - b.index);
       if (!seat || !own.length) return next();
@@ -904,16 +1006,25 @@ window.Cards3D = (function () {
     });
   }
 
+  /* Luovutetut kortit heitetään kuvapuoli alaspäin omalle paikalle
+     pöydälle, vinoon kasaan. Pöytäkorttien kohdalta kasa siirtyy reunaa
+     kohti. */
+  function foldAt(seat) {
+    const p = seat.cardAt.clone();
+    for (let k = 0; k < 15 && onBoard(p, CARD_H * .5); k++) p.addScaledVector(seat.inward, -.1);
+    return p;
+  }
   function fold(seatId) {
     enqueue((next) => {
+      const seat = seatMap.get(seatId);
       const own = cards.filter(c => c.owner === seatId);
-      if (!own.length) return next();
-      const muck = muckSpot().add(new THREE.Vector3((Math.random() - .5) * .5, 0, (Math.random() - .5) * .3));
+      if (!seat || !own.length) return next();
       own.forEach((c, i) => {
         c.owner = 'muck';
         c.foldedBy = seatId;
-        const to = muck.clone().add(new THREE.Vector3((Math.random() - .5) * .4, CARD_T / 2 + cards.filter(x => x.owner === 'muck').length * CARD_T, (Math.random() - .5) * .3));
-        tweenPose(c, pose(to, cardQuat(Math.random() * 6, false)), .35, i === own.length - 1 ? next : null, .6);
+        const to = foldAt(seat).add(new THREE.Vector3((Math.random() - .5) * .3, CARD_T / 2 + i * CARD_T, (Math.random() - .5) * .3));
+        const yaw = seat.yaw + (Math.random() - .5) * .9;
+        tweenPose(c, pose(to, cardQuat(yaw, false)), .35, i === own.length - 1 ? next : null, .6);
       });
       sound('card');
     });
@@ -936,11 +1047,13 @@ window.Cards3D = (function () {
     enqueue(wait(250));
   }
 
-  function bet(seatId, amount) {
+  /* fx: 'arc' heittää ison panoksen korkealla kaarella kipinöiden kanssa,
+     'slow' lisäksi hidastettuna. */
+  function bet(seatId, amount, fx) {
     enqueue((next) => {
       const seat = seatMap.get(seatId);
       if (!seat || amount <= 0) return next();
-      tossChips(seat, amount, next);
+      tossChips(seat, amount, next, fx);
     });
   }
 
@@ -951,7 +1064,7 @@ window.Cards3D = (function () {
       if (!moving.length) return next();
       moving.forEach(c => { c.owner = 'pot'; });
       sound('chip', 3);
-      tweenHeap(chipsOf('pot'), potSpot(), .45, next, potSpread());
+      tweenHeap(chipsOf('pot'), potSpot(), .45, next, POT_SPREAD, potTurned());
     });
     enqueue(wait(120));
   }
@@ -1028,6 +1141,13 @@ window.Cards3D = (function () {
           c.owner = s.seatId; c.index = i;
           setPose(c, s.up ? flatPose(seat, i, true, true) : handPose(seat, i));
         }
+      } else if (s.cards) {
+        for (let i = 0; i < s.cards; i++) {
+          const c = makeCard(null);
+          c.owner = 'muck'; c.foldedBy = s.seatId; c.index = i;
+          const to = foldAt(seat).add(new THREE.Vector3((i - .5) * .15, CARD_T / 2 + i * CARD_T, 0));
+          setPose(c, pose(to, cardQuat(seat.yaw + (i - .5) * .5, false)));
+        }
       }
       syncPile(seat, s.chips || 0);
       seat.betAmt = s.bet || 0;
@@ -1035,7 +1155,7 @@ window.Cards3D = (function () {
     });
     if (snap.pot > 0) {
       const list = breakdown(snap.pot).map(d => makeChip(d, 'pot'));
-      heapLayout(list, potSpot(), potSpread()).forEach(([c, p]) => { c.mesh.position.copy(p); c.mesh.quaternion.copy(c.tilt); });
+      heapLayout(list, potSpot(), POT_SPREAD, potTurned()).forEach(([c, p]) => { c.mesh.position.copy(p); c.mesh.quaternion.copy(c.tilt); });
     }
   }
 
@@ -1108,7 +1228,10 @@ window.Cards3D = (function () {
   function loop(now) {
     requestAnimationFrame(loop);
     if (lostAt && document.visibilityState === 'visible' && performance.now() - lostAt > 1500) rebuildRenderer();
-    const dt = Math.min((now - last) / 1000, .05); last = now;
+    const realDt = Math.min((now - last) / 1000, .05); last = now;
+    const dt = realDt * slowFactor(realDt);
+    simClock += dt;
+    runSimTimers();
     /* Panoskasa pysyy koossa: kasan ulkopuolelle liukuva pelimerkki saa
        vauhtia keskustaa kohti ja jarrutuksen, kunnes se nukahtaa. */
     chips.forEach(c => {
@@ -1130,6 +1253,7 @@ window.Cards3D = (function () {
       tw.step(k);
       if (k >= 1) { tweens.delete(tw); if (tw.done) tw.done(); }
     }
+    stepSparks(dt);
     if (frameCb) frameCb();
     renderer.render(scene, camera);
   }
@@ -1212,7 +1336,7 @@ window.Cards3D = (function () {
   }
 
   return {
-    init, setSeats, seatScreen, chipsScreen, potScreen, cardsScreen, labelScreen,
+    init, setSeats, seatScreen, chipsScreen, potScreen, potLabelScreen, cardsScreen, labelScreen,
     stacks, dealHole, reveal, fold, dealBoard, bet, collect, award, reset, clear, hitSeat, peek, wait: (ms) => enqueue(wait(ms)),
     enqueue, busy, onIdle, onFrame, onRelayout, setSound, resize,
     /* Testeille: pöytäkorttien määrä ja pelimerkkien summat omistajittain. */
