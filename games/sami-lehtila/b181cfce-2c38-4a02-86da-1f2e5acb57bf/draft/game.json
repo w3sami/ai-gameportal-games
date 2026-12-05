@@ -1,12 +1,8 @@
 {
   "title": "3D-Pokeri",
-  "tags": [
-    "noppapeli",
-    "3d",
-    "fysiikka",
-    "moninpeli",
-    "mobiili",
-    "tulostaulu"
-  ],
-  "description": "Yatzy aidoilla 3D-fysiikkanopilla. Pelaa offline samalla laitteella kavereiden kanssa tai kirjaudu ja pelaa verkossa enintään 6 pelaajan huoneissa — verkossakin samalta laitteelta voi pelata useampi. Myöhästyneet voivat katsoa käynnissä olevaa peliä. Pohjoismaiset säännöt, tuplasarake, 6 nopan Yatzy (yläkertabonus 100), heittopankki ja ravistusheitto. Pikajatsissa heitetään vuorolla kerran 10 noppaa, ja rivi lasketaan parhaista 5 (tai 6) nopasta. Mukana myös noppapeli 5000: siirrä pisteitä tuottavat nopat sivuun ja heitä loput, mutta tyhjä heitto vie vuoron potin. Jokaisen pelaajan tulos menee yhteiseen tulostauluun sääntöjen mukaan, ja taulua voi suodattaa rivin varianteilla."
+  "tags": ["korttipeli", "pokeri", "3d", "fysiikka", "moninpeli", "mobiili"],
+  "description": {
+    "fi": "Texas hold'em verkossa 2–9 pelaajan pöydissä. Kortit lentävät jakajalta ja pelimerkit heitetään pottiin 3D-fysiikalla. Turnaus: kaikki aloittavat samalla pinolla, blindit nousevat, ja viimeinen pelimerkkejä omistava voittaa. Omat kortit näkyvät vain omalla laitteella, ja myöhästyneet voivat katsoa pöytää. Samat tunnukset kuin 3D-Jatsissa.",
+    "en": "Texas hold'em online at tables of 2 to 9. Cards fly from the dealer and chips are tossed into the pot with 3D physics. A tournament: everyone starts with the same stack, the blinds rise, and the last player holding chips wins. Your hole cards show only on your own device, and latecomers can watch the table. The same accounts as 3D-Jatsi."
+  }
 }

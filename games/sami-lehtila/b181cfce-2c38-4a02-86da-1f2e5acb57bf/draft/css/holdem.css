@@ -1,0 +1,107 @@
+/* holdem.css — pokeripöydän näkymä. Pohja (värit, paneelit, napit) on
+   styles.css:ssä ja multiplayer.css:ssä, jotka ovat yhteisiä jatsin kanssa. */
+body.holdem #roomView { display:flex; flex:1 1 auto; min-height:0; flex-direction:column; }
+#tableWrap {
+  position:relative; flex:1 1 auto; min-height:0; overflow:hidden;
+  background:radial-gradient(ellipse at 50% 40%, #2a2015 0%, var(--bg) 75%);
+}
+#tableWrap canvas { display:block; width:100%; height:100%; }
+#hud { position:absolute; inset:0; pointer-events:none; }
+
+.hmRound {
+  position:absolute; top:8px; width:36px; height:36px; border-radius:50%;
+  background:rgba(0,0,0,.45); border:1px solid rgba(224,169,61,.4);
+  color:var(--gold); font-size:1rem; cursor:pointer; backdrop-filter:blur(3px); z-index:5;
+}
+body.holdem #roomView #leaveRoomBtn { right:10px; }
+body.holdem #roomView #fsBtn { right:54px; }
+body.holdem #roomView #soundBtn { right:98px; }
+body.holdem #roomView #peopleBtn { right:142px; }
+#handInfo {
+  position:absolute; top:10px; left:10px; z-index:5;
+  background:rgba(0,0,0,.45); border:1px solid rgba(224,169,61,.4); border-radius:20px;
+  padding:4px 12px; font-size:.8rem; color:var(--gold-bright); backdrop-filter:blur(3px);
+}
+#handInfo:empty { display:none; }
+
+/* Paikan tietolaatikko 3D-paikan kohdalla. */
+.hmSeat {
+  position:absolute; transform:translate(-50%,-50%); min-width:88px; max-width:130px;
+  background:rgba(20,15,10,.82); border:2px solid var(--seat, #fff); border-radius:12px;
+  padding:4px 8px 5px; text-align:center; font-size:.78rem; line-height:1.25;
+  box-shadow:0 2px 10px rgba(0,0,0,.5); transition:opacity .3s, box-shadow .3s;
+}
+.hmSeat .nm { font-weight:700; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.hmSeat .ch { color:var(--gold-bright); font-weight:700; font-variant-numeric:tabular-nums; }
+.hmSeat .st { color:var(--dim); font-size:.7rem; min-height:.9em; white-space:nowrap; }
+.hmSeat.turn { box-shadow:0 0 0 3px var(--gold-bright), 0 0 18px rgba(255,214,107,.7); }
+.hmSeat.folded { opacity:.5; }
+.hmSeat.out { opacity:.3; }
+.hmSeat.away .nm::after { content:' ⏸'; color:var(--dim); }
+.hmSeat.won { box-shadow:0 0 0 3px var(--ok), 0 0 22px rgba(127,201,143,.8); }
+.hmSeat .timer { height:3px; margin-top:3px; background:rgba(255,255,255,.12); border-radius:2px; overflow:hidden; }
+.hmSeat .timer > i { display:block; height:100%; background:var(--gold-bright); transform-origin:left; }
+.hmSeat .timer.low > i { background:#e0675a; }
+.hmBadge {
+  position:absolute; top:-9px; right:-9px; width:22px; height:22px; border-radius:50%;
+  font-size:.68rem; font-weight:900; line-height:22px; text-align:center;
+  background:#f5efe0; color:#241a08; border:2px solid #241a08;
+}
+.hmBadge.sb, .hmBadge.bb { right:auto; left:-9px; background:#2b6cb0; color:#fff; border-color:#163a63; font-size:.6rem; }
+.hmBet {
+  position:absolute; transform:translate(-50%, 70%); font-size:.75rem; font-weight:800;
+  color:#fff; text-shadow:0 1px 3px #000, 0 0 6px #000; font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+.hmPot {
+  position:absolute; transform:translate(36px, -50%); font-size:.9rem; font-weight:800;
+  color:var(--gold-bright); text-shadow:0 1px 3px #000; white-space:nowrap;
+}
+.hmHandName {
+  position:absolute; transform:translate(-50%, 110%); font-size:.72rem; font-weight:700;
+  color:#fff; background:rgba(0,0,0,.6); padding:1px 7px; border-radius:8px; white-space:nowrap;
+}
+
+#resultBanner {
+  position:absolute; left:50%; top:16%; transform:translate(-50%,-50%) scale(.9);
+  background:rgba(0,0,0,.7); border:1px solid var(--gold); border-radius:14px; padding:8px 16px;
+  color:var(--gold-bright); font-weight:800; text-align:center; opacity:0; transition:opacity .3s, transform .3s;
+  pointer-events:none; z-index:4; max-width:90%;
+}
+#resultBanner.show { opacity:1; transform:translate(-50%,-50%) scale(1); }
+#resultBanner small { display:block; color:var(--text); font-weight:600; font-size:.8rem; }
+
+/* Odotushuone pöydän päällä. */
+.hmPreGame {
+  position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:12px; padding:20px; background:rgba(23,18,14,.82); z-index:6; text-align:center;
+}
+.hmPreGame h2 { color:var(--gold-bright); letter-spacing:.06em; }
+.hmPrePlayers { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; max-width:520px; }
+.hmPrePlayers .p { background:#1c150e; border:2px solid var(--seat,#fff); border-radius:10px; padding:6px 12px; }
+.hmPreGame .bigBtn { max-width:320px; }
+.hmDim { color:var(--dim); font-size:.85rem; }
+.hmLabel { display:flex !important; flex-direction:column; gap:4px; text-transform:none !important; letter-spacing:0 !important; }
+
+/* Toimintopalkki. */
+#actionBar {
+  flex:0 0 auto; padding:8px 10px calc(8px + env(safe-area-inset-bottom)); background:var(--bg2);
+  border-top:1px solid var(--wood-light); min-height:56px;
+}
+#actionWait { text-align:center; padding:10px 0; }
+.hmMainRow { display:flex; gap:8px; }
+.hmAct {
+  flex:1; padding:13px 6px; border-radius:10px; border:none; font-weight:900; font-size:.95rem;
+  letter-spacing:.04em; cursor:pointer;
+}
+.hmAct:disabled { opacity:.4; cursor:default; }
+.hmFold { background:#3a1a14; color:#ffb3a8; border:1px solid #a8483a; }
+.hmCall { background:linear-gradient(180deg,#9fe0af,#7fc98f); color:#14301c; }
+.hmRaise { background:linear-gradient(180deg,var(--gold-bright),var(--gold)); color:#241a08; }
+.hmRaiseRow { display:flex; gap:6px; align-items:center; margin-bottom:8px; flex-wrap:wrap; }
+.hmRaiseRow button {
+  padding:6px 9px; border-radius:8px; border:1px solid var(--wood-light); background:#1c150e;
+  color:var(--text); font-size:.78rem; cursor:pointer;
+}
+.hmRaiseRow input[type=range] { flex:1 1 120px; accent-color:var(--gold); }
+#finalList .row { display:flex; justify-content:space-between; gap:12px; padding:6px 4px; border-bottom:1px solid rgba(255,255,255,.07); }
+#finalList .row b { color:var(--gold-bright); }
