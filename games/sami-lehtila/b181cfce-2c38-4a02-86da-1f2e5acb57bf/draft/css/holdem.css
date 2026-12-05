@@ -90,7 +90,7 @@ body.holdem #roomView #peopleBtn { right:142px; }
 /* Kiinteä korkeus: pöydän alue ei muutu, kun napit tulevat ja menevät,
    joten kamera ei sovita pöytää uudelleen joka vuorolla. */
 #actionBar {
-  flex:0 0 auto; box-sizing:border-box; height:calc(172px + env(safe-area-inset-bottom));
+  flex:0 0 auto; box-sizing:border-box; height:calc(166px + env(safe-area-inset-bottom));
   padding:8px 10px calc(8px + env(safe-area-inset-bottom)); background:var(--bg2);
   border-top:1px solid var(--wood-light); display:flex; flex-direction:column; justify-content:flex-end; overflow:hidden;
 }
@@ -106,20 +106,24 @@ body.holdem #roomView #peopleBtn { right:142px; }
 .hmFold { background:#3a1a14; color:#ffb3a8; border:1px solid #a8483a; }
 .hmCall { background:linear-gradient(180deg,#9fe0af,#7fc98f); color:#14301c; }
 .hmRaise { background:linear-gradient(180deg,var(--gold-bright),var(--gold)); color:#241a08; }
-.hmQuickRow { display:flex; gap:6px; margin-bottom:8px; }
+/* Korotukset yhdellä rivillä keltaisina; all-in on jykevin ja korostettu. */
+.hmQuickRow { display:flex; gap:5px; margin-bottom:8px; }
 .hmQuick {
-  flex:1 1 0; min-width:0; padding:5px 4px; border-radius:10px; border:1px solid var(--gold);
-  background:#2b2015; color:var(--gold-bright); font-weight:900; font-size:1.05rem; line-height:1.15;
-  display:flex; flex-direction:column; align-items:center; cursor:pointer;
+  flex:1 1 0; min-width:0; padding:5px 2px; border-radius:10px; border:none;
+  background:linear-gradient(180deg,var(--gold-bright),var(--gold)); color:#241a08;
+  font-weight:900; font-size:1rem; line-height:1.15; white-space:nowrap;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; cursor:pointer;
 }
-.hmQuick small { font-size:.66rem; font-weight:700; color:var(--text); text-transform:uppercase; letter-spacing:.04em; }
+.hmQuick small { font-size:.6rem; font-weight:800; text-transform:uppercase; letter-spacing:.03em; opacity:.8; }
 .hmQuick:disabled { opacity:.35; cursor:default; }
-.hmRaiseRow { display:flex; gap:6px; align-items:center; margin-bottom:8px; }
-.hmRaiseRow button {
-  padding:6px 9px; border-radius:8px; border:1px solid var(--wood-light); background:#1c150e;
-  color:var(--text); font-size:.78rem; cursor:pointer;
+.hmQuick.hmAllIn {
+  flex-grow:1.4; font-size:1.12rem; color:#fff; border:2px solid var(--gold-bright);
+  background:linear-gradient(180deg,#ff7b47,#c7321b); box-shadow:0 0 10px rgba(255,140,60,.55);
+  text-shadow:0 1px 2px rgba(0,0,0,.4);
 }
-.hmRaiseRow input[type=range] { flex:1 1 40px; min-width:40px; accent-color:var(--gold); }
+.hmQuick.hmAllIn small { opacity:1; }
+.hmRaiseRow { display:flex; align-items:center; margin-bottom:6px; }
+.hmRaiseRow input[type=range] { flex:1 1 auto; min-width:40px; accent-color:var(--gold); }
 .hmLbBtn { width:100%; margin-top:10px; padding:9px; }
 .hmLb { margin-top:10px; text-align:left; }
 .hmLb .lbRow { display:grid; grid-template-columns:2em 1fr auto; gap:4px 10px; padding:6px 4px; border-bottom:1px solid rgba(255,255,255,.07); }

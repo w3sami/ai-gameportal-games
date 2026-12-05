@@ -617,6 +617,7 @@
     return {
       bb5: h.bb * 5, bb10: h.bb * 10,
       half: clamp(h.currentBet + Math.round(potAfterCall / 2)), pot: clamp(h.currentBet + potAfterCall),
+      all: o.maxRaiseTo,
     };
   }
   function renderQuick(st, o) {
@@ -625,6 +626,8 @@
     document.querySelectorAll('#quickRow [data-quick]').forEach((b) => {
       const k = b.dataset.quick, to = v[k];
       const label = to >= o.maxRaiseTo ? 'all-in' : { bb5: word, bb10: word, half: '½ potti', pot: 'potti' }[k];
+      // Muut napit eivät toista all-iniä: siihen on oma nappinsa.
+      if (k !== 'all' && to >= o.maxRaiseTo) { b.innerHTML = `<small>${label}</small>${to}`; b.dataset.to = to; b.disabled = true; return; }
       b.innerHTML = `<small>${label}</small>${to}`;
       b.dataset.to = to;
       b.disabled = to < o.minRaiseTo || to > o.maxRaiseTo;
@@ -637,8 +640,8 @@
   function syncRaise(o) {
     o = o || state.options;
     if (!o) return;
-    const word = o.opening ? 'PANOSTA' : 'KOROTA';
-    $('raiseBtn').textContent = raiseTo >= o.maxRaiseTo ? `ALL-IN ${raiseTo}` : `${word} ${raiseTo}`;
+    const word = o.opening ? 'panosta' : 'korota';
+    $('raiseBtn').innerHTML = `<small>${raiseTo >= o.maxRaiseTo ? 'all-in' : word}</small>${raiseTo}`;
   }
   function roundTo(v, step) { return Math.round(v / step) * step; }
   $('raiseSlider').addEventListener('input', (e) => {
@@ -649,13 +652,6 @@
     raiseTo = v;
     syncRaise(o);
   });
-  document.querySelectorAll('#raiseRow [data-preset]').forEach((b) => b.addEventListener('click', () => {
-    const o = state.options; if (!o) return;
-    const want = { min: o.minRaiseTo, all: o.maxRaiseTo }[b.dataset.preset];
-    raiseTo = Math.max(o.minRaiseTo, Math.min(o.maxRaiseTo, want));
-    $('raiseSlider').value = raiseTo;
-    syncRaise(o);
-  }));
   let acting = false;
   /* Toiminnon jälkeen napit pysyvät piilossa, kunnes tila muuttuu, ettei
      tuplanapautus lähetä samaa vuoroa kahdesti. */
