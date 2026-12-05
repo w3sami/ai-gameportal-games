@@ -60,6 +60,7 @@ body.holdem #roomView #peopleBtn { right:142px; }
   position:absolute; transform:translate(36px, -50%); font-size:.9rem; font-weight:800;
   color:var(--gold-bright); text-shadow:0 1px 3px #000; white-space:nowrap;
 }
+.hmPot.below { transform:translate(-50%, 0); }
 .hmHandName {
   position:absolute; transform:translate(-50%, -50%); font-size:.72rem; font-weight:700;
   color:#fff; background:rgba(0,0,0,.6); padding:1px 7px; border-radius:8px; white-space:nowrap;
