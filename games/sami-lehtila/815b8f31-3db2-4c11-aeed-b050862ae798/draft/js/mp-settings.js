@@ -14,6 +14,8 @@
      (ks. mp-ui.js:n renderTable).
    - parkHeld: Dice3D.configure({parkHeld}) — lukitut nopat liu'utetaan
      pöydän etureunaan heiton alkaessa.
+   - replay: pöytäkirjan merkinnöissä ▶, joka avaa vuoron heittojen
+     uusinnan (js/replay.js). Pois kytkeminen sulkee soittimen.
 
    hideUsed ja ownCols EIVÄT ole tässä tiedostossa `wire()`:atun
    hammasratas-paneelin kytkimiä (kuten yllä) vaan pistetaulukon omia
@@ -24,7 +26,7 @@
    ============================================================ */
 window.MpSettings = (function () {
   const KEY = 'yatzy-mp-settings';
-  const settings = { nudge: false, sound: true, devUpper: true, parkHeld: true, hideUsed: false, ownCols: false };
+  const settings = { nudge: false, sound: true, devUpper: true, parkHeld: true, replay: false, hideUsed: false, ownCols: false };
 
   function load() {
     try {
@@ -42,7 +44,7 @@ window.MpSettings = (function () {
     applyUI();
   }
   function applyUI() {
-    const map = { swNudge: 'nudge', swSound: 'sound', swDev: 'devUpper', swPark: 'parkHeld' };
+    const map = { swNudge: 'nudge', swSound: 'sound', swDev: 'devUpper', swPark: 'parkHeld', swReplay: 'replay' };
     Object.keys(map).forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.classList.toggle('on', !!settings[map[id]]);
@@ -69,6 +71,10 @@ window.MpSettings = (function () {
     bind('swSound', 'sound');
     bind('swDev', 'devUpper', onDevChange);
     bind('swPark', 'parkHeld');
+    bind('swReplay', 'replay', () => {
+      if (!settings.replay && window.Replay) window.Replay.close();
+      if (onDevChange) onDevChange();
+    });
   }
 
   return { settings, load, save, wire };

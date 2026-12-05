@@ -251,9 +251,16 @@ window.MpGame = (function () {
       state.rollsUsed === ctx.rollsUsedBefore && state.diceCount === ctx.diceCount && filledOf(p) === ctx.filled);
   }
 
+  /* Oma heitto on kesken latauksen alusta siihen asti, kun palvelimen kaiku
+     (game:rollPlayback) saapuu. Sen aikana huoneen tila kantaa vielä
+     edellisen heiton nopat, joten merkintä ja pankitus odottavat. */
+  function myRollActive() {
+    return myRollInFlight || !!rollCtx || (diceReady && window.Dice3D.isCharging());
+  }
+
   /* ---------- Perumisen esto ---------- */
   function undoBlocked() {
-    return myRollInFlight || !!rollCtx || (diceReady && window.Dice3D.isCharging()) || rollStartedSeq === turnSeq;
+    return myRollActive() || rollStartedSeq === turnSeq;
   }
   /* Peru-nappi: palvelimen mukaan tämä laite saa perua (undoBy), eikä
      kukaan ole vielä alkanut heittää seuraavaa heittoa. */
@@ -287,7 +294,7 @@ window.MpGame = (function () {
     prepareThrow();
     launch();
     updateHint();
-    refreshControls();
+    rerender();
   }
 
   /* Heittopainikkeen tila (disabled/teksti) riippuu paitsi palvelimen
@@ -502,7 +509,10 @@ window.MpGame = (function () {
          jatkaa jo käsiteltyä heittoa uudelleen turhaan. */
       clearInFlightRoll();
       // onnistuessa myRollInFlight puretaan vasta kun oman heiton kaiku (game:rollPlayback) saapuu
-      if (res && res.ok) return;
+      if (res && res.ok) {
+        if (window.Replay && r.ctx && !isFiveK(lastState)) window.Replay.addRoll(r.ctx.seatId, r.trajectory, r.streamId);
+        return;
+      }
       myRollInFlight = false; sentAt = 0;
       /* Hylkäys siksi, että edellinen merkintä peruttiin juuri ennen kuin
          tulos ehti perille: tulos jää odottamaan vuoron palaamista. */
@@ -511,11 +521,11 @@ window.MpGame = (function () {
         pausedRoll = { kind: 'result', ctx: r.ctx, diceValues: r.diceValues, trajectory: r.trajectory, lock: r.lock, streamId: r.streamId };
         window.Dice3D.restoreDisplay(st.diceValues, st.held);
         updateHint();
-        refreshControls();
+        rerender();
         return;
       }
       err(res && res.error);
-      refreshControls();
+      rerender();
     });
   }
 
@@ -553,10 +563,12 @@ window.MpGame = (function () {
       /* 5000: heiton aikana saapunut tila jätti sivussa olevat nopat
          moottorin tilaan (ks. handleRoomState); nyt ne palvelimen tilaan. */
       if (isFiveK(lastState)) lastState.held.forEach((h, i) => window.Dice3D.setHeld(i, h));
-      refreshControls();
+      rerender(); // uuden heiton pallurat ja rivit
     } else {
       if (id && id === playedRollId) return;
       playedRollId = id || null;
+      const seat = lastState && !isFiveK(lastState) && lastState.players[lastState.current];
+      if (seat && window.Replay) window.Replay.addRoll(seat.seatId, trajectory, id);
       const wasRolling = window.Dice3D.isRolling();
       window.Dice3D.playTrajectory(trajectory, diceValues, id);
       if (!wasRolling && window.Dice3D.isRolling()) rerender();
@@ -578,7 +590,7 @@ window.MpGame = (function () {
       openStream();
       prepareThrow();
       window.Dice3D.startCharge(true); // nauhoitus ja striimi alkavat jo latauksesta
-      syncUndo();
+      rerender(); // edellisen heiton pallurat ja rivit pois
     });
     /* Sormen nosto heittää aina, missä tahansa. pointercancel (selain otti
        eleen) ja kaappauksen menetys heittävät myös, jottei lataus jää
@@ -759,6 +771,7 @@ window.MpGame = (function () {
     lastState = state;
     if (state.status === 'playing') maybeResumePaused(state);
     updateHint();
+    if (window.Replay) window.Replay.onState(state);
     if (listeners.roomState) listeners.roomState(state, me);
     syncUndo();
   }
@@ -816,7 +829,7 @@ window.MpGame = (function () {
     const id = roomId || currentRoomId;
     if (!id) return cb && cb({ ok: true });
     const wasCurrent = id === currentRoomId;
-    if (wasCurrent) { disarmShake(); resetMyRoll(); clearInFlightRoll(); }
+    if (wasCurrent) { disarmShake(); resetMyRoll(); clearInFlightRoll(); if (window.Replay) window.Replay.close(); }
     socket.emit('room:leave', { roomId: id }, (res) => {
       if (wasCurrent) { currentRoomId = null; lastState = null; }
       cb && cb(res);
@@ -850,16 +863,18 @@ window.MpGame = (function () {
   }
   /* 5000: vuoron potti omaan summaan. */
   function bank(cb) {
+    if (myRollActive()) return;
     socket.emit('game:bank', { roomId: currentRoomId }, (res) => cb && cb(res));
   }
   function scoreCategory(categoryId, col, cb) {
+    if (myRollActive()) return;
     socket.emit('game:score', { roomId: currentRoomId, categoryId, col }, (res) => cb && cb(res));
   }
 
   return {
     connect, disconnect, onLobby, onRoomState, onRoomError, onRejoin, onDeleted, onBlocked, onNotice,
     createRoom, joinRoom, watchRoom, admin, guest, setSeatColor, reorder, leaveRoom, localCreate, localResume, undo, startGame, rematch, deleteRoom, scoreCategory, bank,
-    canUndo,
+    canUndo, myRollActive,
     getMe: () => me, getRoomId: () => currentRoomId, maxRolls,
   };
 })();
