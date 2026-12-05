@@ -103,5 +103,13 @@ body.holdem #roomView #peopleBtn { right:142px; }
   color:var(--text); font-size:.78rem; cursor:pointer;
 }
 .hmRaiseRow input[type=range] { flex:1 1 120px; accent-color:var(--gold); }
+.hmLbBtn { width:100%; margin-top:10px; padding:9px; }
+.hmLb { margin-top:10px; text-align:left; }
+.hmLb .lbRow { display:grid; grid-template-columns:2em 1fr auto; gap:4px 10px; padding:6px 4px; border-bottom:1px solid rgba(255,255,255,.07); }
+.hmLb .lbRow.you { background:rgba(255,214,107,.12); border-radius:8px; }
+.hmLb .lbRank { color:var(--dim); }
+.hmLb .lbScore { color:var(--gold-bright); font-weight:700; }
+.hmLb .lbMeta { grid-column:2 / 4; color:var(--dim); font-size:.72rem; }
+#actionWho { text-align:center; margin-bottom:6px; }
 #finalList .row { display:flex; justify-content:space-between; gap:12px; padding:6px 4px; border-bottom:1px solid rgba(255,255,255,.07); }
 #finalList .row b { color:var(--gold-bright); }
