@@ -781,9 +781,12 @@ window.Cards3D = (function () {
   function reveal(seatId, faces) {
     enqueue((next) => {
       const seat = seatMap.get(seatId);
-      const own = cards.filter(c => c.owner === seatId).sort((a, b) => a.index - b.index);
+      /* Luovutetut kortit palaavat hylkypakasta paikan eteen. */
+      const own = cards.filter(c => c.owner === seatId || (c.owner === 'muck' && c.foldedBy === seatId))
+        .sort((a, b) => a.index - b.index);
       if (!seat || !own.length) return next();
       own.forEach((c, i) => {
+        c.owner = seatId;
         setFace(c, faces[i]);
         tweenPose(c, flatPose(seat, i, true, true), .4, i === own.length - 1 ? next : null, .5);
       });
@@ -798,6 +801,7 @@ window.Cards3D = (function () {
       const muck = muckSpot().add(new THREE.Vector3((Math.random() - .5) * .5, 0, (Math.random() - .5) * .3));
       own.forEach((c, i) => {
         c.owner = 'muck';
+        c.foldedBy = seatId;
         const to = muck.clone().add(new THREE.Vector3((Math.random() - .5) * .4, CARD_T / 2 + cards.filter(x => x.owner === 'muck').length * CARD_T, (Math.random() - .5) * .3));
         tweenPose(c, pose(to, cardQuat(Math.random() * 6, false)), .35, i === own.length - 1 ? next : null, .6);
       });
@@ -892,7 +896,8 @@ window.Cards3D = (function () {
   function clear() { enqueue((next) => { clearTable(false); next(); }); }
 
   /* Pöytä suoraan tilaan:
-     { board, seats: [{ seatId, cards, faces, folded, bet, chips }], pot }.
+     { board, seats: [{ seatId, cards, faces, up, folded, bet, chips }], pot }.
+     up: kortit kuvapuoli ylöspäin pöydällä (näytetty käden päätyttyä).
      Pino, jonka summa jo täsmää, pysyy samoina pelimerkkeinä. */
   function reset(snap) {
     queue.length = 0;
@@ -911,7 +916,7 @@ window.Cards3D = (function () {
         for (let i = 0; i < s.cards; i++) {
           const c = makeCard(s.faces ? s.faces[i] : null);
           c.owner = s.seatId; c.index = i;
-          setPose(c, handPose(seat, i));
+          setPose(c, s.up ? flatPose(seat, i, true, true) : handPose(seat, i));
         }
       }
       syncPile(seat, s.chips || 0);

@@ -242,6 +242,17 @@
     return blindsFor(room, room.hand ? room.hand.no + 1 : 1);
   }
 
+  /** Pelaaja näyttää korttinsa käden päätyttyä, vaikka näyttöön ei tultu:
+   *  luovuttaneen tai ilman näyttöä voittaneen kortit näkyviin kaikille. */
+  function showCards(room, userId, seatId) {
+    const h = room.hand;
+    if (!h || h.street !== 'done') throw new Error('Kortit voi näyttää, kun käsi on päättynyt.');
+    const p = seatById(room, seatId);
+    if (!p || p.userId !== userId) throw new Error('Paikka ei ole sinun.');
+    if (!p.dealt || !p.hole || !p.hole.length) throw new Error('Sinulla ei ole kortteja tässä kädessä.');
+    p.shown = true;
+  }
+
   function pay(p, amount) {
     const a = Math.max(0, Math.min(amount, p.chips));
     p.chips -= a;
@@ -628,7 +639,7 @@
   const api = {
     RANKS, SUITS, BLIND_LEVELS, STACKS, START_SB, HAND_NAMES, MIN_PLAYERS, MAX_PLAYERS,
     sanitizeConfig, newDeck, shuffled, eval5, bestHand, buildPots, potTotal,
-    startGame, resetForRematch, startHand, nextHand, doubleBlinds, blindsFor, options, act, timeoutAct, dropSeats, rankings, publicState,
+    startGame, resetForRematch, startHand, nextHand, doubleBlinds, showCards, blindsFor, options, act, timeoutAct, dropSeats, rankings, publicState,
   };
 
   if (typeof module !== 'undefined' && module.exports) {

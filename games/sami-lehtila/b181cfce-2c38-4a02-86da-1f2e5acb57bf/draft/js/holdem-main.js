@@ -179,6 +179,8 @@
     clearHud();
     $('winnerOverlay').style.display = 'none';
     $('peopleOverlay').style.display = 'none';
+    $('showRow').style.display = 'none';
+    $('resultsRow').style.display = 'none';
     showView(me ? 'lobby' : 'auth');
     if (message) window.MpUI.dialog({ title: 'Pöytä suljettiin', text: message });
   }
@@ -278,13 +280,14 @@
     return {
       board: h.board,
       pot: h.street === 'done' ? 0 : Math.max(0, h.pot - bets),
-      seats: st.players.map(p => ({ seatId: p.seatId, cards: p.dealt ? p.cards : 0, faces: visibleHole(st, p.seatId), folded: p.folded, bet: p.bet, chips: p.chips })),
+      seats: st.players.map(p => ({ seatId: p.seatId, cards: p.dealt ? p.cards : 0, faces: visibleHole(st, p.seatId), up: h.street === 'done' && !!p.shown, folded: p.folded && !p.shown, bet: p.bet, chips: p.chips })),
     };
   }
   function animate(st, force) {
     const h = st.hand, s = shown && shown.hand;
     if (force || !s) { peekOpen.clear(); C3.reset(snapshot(st)); shown = st; return; }
     if (h.no === s.no) {
+      if (h.street === 'done' && s.street === 'done') revealShown(shown, st);
       if (h.seq === s.seq) { shown = st; return; }
       if (h.seq - s.seq > 2 || h.seq < s.seq) { C3.reset(snapshot(st)); shown = st; return; }
       playDiff(shown, st);
@@ -345,6 +348,17 @@
       });
     }
     if (hb.street === 'done') endHand(b);
+  }
+
+  /* Käden jälkeen näytetyt kortit: kääntyvät pöydälle ja saavat käden nimen. */
+  function revealShown(a, b) {
+    b.players.forEach((p) => {
+      const before = seatOf(a, p.seatId);
+      if (!p.shown || !p.hole || (before && before.shown)) return;
+      C3.reveal(p.seatId, p.hole);
+      const best = b.hand.board.length >= 3 ? window.HoldemRules.bestHand(p.hole.concat(b.hand.board)) : null;
+      C3.enqueue((next) => { addHandName(p.seatId, best ? best.name : 'Näytti kortit'); next(); });
+    });
   }
 
   function endHand(st) {
@@ -466,6 +480,14 @@
       handNameEls.push(d);
     });
   }
+  function addHandName(seatId, name) {
+    const d = document.createElement('div');
+    d.className = 'hmHandName';
+    d.dataset.seat = seatId;
+    d.textContent = name;
+    $('hud').appendChild(d);
+    handNameEls.push(d);
+  }
   function clearHandNames() { handNameEls.splice(0).forEach(d => d.remove()); }
   function showResult(st) {
     const res = st.hand.result;
@@ -524,6 +546,8 @@
     const o = st.status === 'playing' && !(tableReady && C3.busy()) && !(st.hand && st.hand.seq === actedSeq) ? st.options : null;
     $('actionButtons').style.display = o ? '' : 'none';
     $('actionWait').style.display = o ? 'none' : '';
+    renderShow(st);
+    $('resultsRow').style.display = st.status === 'finished' && $('winnerOverlay').style.display === 'none' && announced ? '' : 'none';
     if (!o) {
       const h = st.hand;
       const actor = h && h.toAct ? seatOf(st, h.toAct) : null;
@@ -552,6 +576,32 @@
       syncRaise(o);
     }
     renderActions.seq = st.hand.seq;
+  }
+  /* Käden päätyttyä omat piilossa olevat kortit voi näyttää kaikille. Nappi
+     tulee heti eikä odota animaatioita, koska seuraava käsi jaetaan pian. */
+  function renderShow(st) {
+    const h = st.hand;
+    const can = st.status === 'playing' && h && h.street === 'done'
+      ? st.players.filter(p => isMine(p) && p.dealt && p.hole && !p.shown) : [];
+    const row = $('showRow');
+    row.style.display = can.length ? '' : 'none';
+    const key = can.map(p => p.seatId).join('|') + '#' + (h ? h.no : '');
+    if (row.dataset.key === key) return;
+    row.dataset.key = key;
+    row.innerHTML = '';
+    can.forEach((p) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'hmAct hmCall';
+      b.textContent = can.length > 1 ? `NÄYTÄ: ${p.username}` : 'NÄYTÄ KORTIT';
+      b.addEventListener('click', async () => {
+        b.disabled = true;
+        const res = await emit('poker:show', { seatId: p.seatId });
+        if (!res || !res.ok) b.disabled = false;
+        fail(res);
+      });
+      row.appendChild(b);
+    });
   }
   function syncRaise(o) {
     o = o || state.options;
@@ -742,7 +792,14 @@
   $('lbLevel').addEventListener('change', () => renderBoard($('lbList'), $('lbLevel').value));
   $('closeLb').addEventListener('click', () => { $('lbOverlay').style.display = 'none'; });
 
-  $('closeWin').addEventListener('click', () => { $('winnerOverlay').style.display = 'none'; });
+  /* Suljetun tulosikkunan saa takaisin toimintapalkin napista: uuden pelin
+     napit ovat vain siinä ikkunassa. */
+  $('closeWin').addEventListener('click', () => { $('winnerOverlay').style.display = 'none'; if (state) renderActions(state); });
+  $('resultsBtn').addEventListener('click', () => {
+    announced = null;
+    maybeAnnounce();
+    if (state) renderActions(state);
+  });
   async function rematch(start) {
     const res = await emit('room:rematch', { config: state.config, start });
     if (res.ok) $('winnerOverlay').style.display = 'none';
