@@ -15,7 +15,8 @@
    - parkHeld: Dice3D.configure({parkHeld}) — lukitut nopat liu'utetaan
      pöydän etureunaan heiton alkaessa.
    - replay: pöytäkirjan merkinnöissä ▶, joka avaa vuoron heittojen
-     uusinnan (js/replay.js). Pois kytkeminen sulkee soittimen.
+     uusinnan (js/replay.js). Oletuksena päällä; pois kytkeminen sulkee
+     soittimen.
 
    hideUsed ja ownCols EIVÄT ole tässä tiedostossa `wire()`:atun
    hammasratas-paneelin kytkimiä (kuten yllä) vaan pistetaulukon omia
@@ -26,7 +27,7 @@
    ============================================================ */
 window.MpSettings = (function () {
   const KEY = 'yatzy-mp-settings';
-  const settings = { nudge: false, sound: true, devUpper: true, parkHeld: true, replay: false, hideUsed: false, ownCols: false };
+  const settings = { nudge: false, sound: true, devUpper: true, parkHeld: true, replay: true, hideUsed: false, ownCols: false };
 
   function load() {
     try {
