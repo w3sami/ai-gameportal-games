@@ -124,12 +124,14 @@ window.LocalRoom = (function () {
       emit(ev, payload, ack) {
         const fn = actions[ev];
         let res;
+        /* Kuittaus ennen toiminnon tapahtumia, kuten palvelimella (ack,
+           sitten broadcastRoom): res on asetettu ennen kuin ajastin laukeaa. */
+        if (ack) later(() => ack(res));
         try {
           if (!fn) throw new Error('Ei käytössä offline-pelissä.');
           fn(payload || {});
           res = { ok: true, roomId: ROOM_ID };
         } catch (e) { res = { ok: false, error: e.message }; }
-        if (ack) later(() => ack(res));
       },
       disconnect() { this.connected = false; Object.keys(handlers).forEach((k) => delete handlers[k]); },
     };

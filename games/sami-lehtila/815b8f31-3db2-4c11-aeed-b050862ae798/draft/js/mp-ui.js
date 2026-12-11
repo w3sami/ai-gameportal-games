@@ -80,11 +80,13 @@ window.MpUI = (function () {
       c.innerHTML = m;
       /* Uusinnat päällä: ▶ toistaa merkinnän heitot, kuten pöytäkirjassa. */
       const lm = state.lastMark;
-      if (replayOn() && window.Replay.has(lm.seatId, lm.col, lm.categoryId)) {
+      const key = !replayOn() ? null : state.variant.fiveK ? window.Replay.lastKey(state)
+        : window.Replay.has(lm.seatId, lm.col, lm.categoryId) ? 'mark' : null;
+      if (key && (key === 'mark' || window.Replay.hasKey(key))) {
         c.classList.add('rp', 'clickable');
         c.title = 'Viimeisin merkintä · toista heitot';
         c.insertAdjacentHTML('beforeend', '<span class="rpMark">▶</span>');
-        c.addEventListener('click', () => window.Replay.open(lm.seatId, lm.col, lm.categoryId));
+        c.addEventListener('click', () => key === 'mark' ? window.Replay.open(lm.seatId, lm.col, lm.categoryId) : window.Replay.openKey(key));
       }
       el.appendChild(c);
     }
@@ -270,7 +272,13 @@ window.MpUI = (function () {
     const S_ = S();
     const tableEl = document.getElementById('mpScoreTable');
     const six = state.variant.sixDice;
-    if (state.variant.fiveK) { tableEl.innerHTML = fiveKTable(state); return; }
+    if (state.variant.fiveK) {
+      tableEl.innerHTML = fiveKTable(state);
+      tableEl.querySelectorAll('[data-rp-key]').forEach((el) => {
+        el.addEventListener('click', () => window.Replay.openKey(el.dataset.rpKey));
+      });
+      return;
+    }
     const twoCol = state.variant.twoCol;
     const isMyTurn = state.status === 'playing' && state.players[state.current] && state.players[state.current].userId === myUserId;
     /* Oman heiton aikana rivit eivät ole valittavissa: tila kantaa vielä
@@ -432,11 +440,14 @@ window.MpUI = (function () {
      korosteta: pelaajalla on vain yksi ruutu, joten korostus ei kerro mitään
      (merkintä näkyy pelaajarivin sirussa). Vuorot lasketaan vuoron alusta:
      vuorossa olevan luvussa on mukana menossa oleva vuoro, joten ensimmäinen
-     vuoro näkyy 1:nä eikä 0:na (p.turns kasvaa vasta vuoron päättyessä). */
+     vuoro näkyy 1:nä eikä 0:na (p.turns kasvaa vasta vuoron päättyessä).
+     Pelaajan alla ovat vuorot, jotka laite on nähnyt (Replay.turns):
+     pankitettu potti tai tyhjän heiton "—", ja uusinnat päällä ▶. */
   function fiveKTable(state) {
     const K = S().FIVEK;
     const six = state.variant.sixDice;
     const playing = state.status === 'playing';
+    const turns = window.Replay ? window.Replay.turns() : [];
     let h = '<thead><tr><th>5000</th><th>Summa</th><th>Vuorot</th></tr></thead><tbody>';
     state.players.forEach((p, i) => {
       const cur = playing && i === state.current;
@@ -446,6 +457,15 @@ window.MpUI = (function () {
       h += `<tr class="fkRow${cur ? ' cur' : ''}"><td><span class="pdot" style="background:${p.color}"></span>${esc(p.username)}${cur ? ' · vuorossa' : ''}</td>` +
         `<td class="filled"><b>${p.total || 0}</b>${note}<div class="fkBar"><i style="width:${pct}%"></i></div></td>` +
         `<td>${(p.turns || 0) + (cur ? 1 : 0)}</td></tr>`;
+      const mine = turns.filter((t) => t.seatId === p.seatId);
+      if (mine.length) {
+        h += `<tr class="fkTurns"><td colspan="3">${mine.map((t) => {
+          const rp = replayOn() && t.replay;
+          const tip = t.bust ? `Tyhjä heitto${t.lost ? ', potti ' + t.lost + ' menetettiin' : ''}` : 'Pankkiin';
+          return `<span class="fkTurn${t.bust ? ' bust' : ''}${rp ? ' rp' : ''}" title="${tip}${rp ? ' · toista heitot' : ''}"` +
+            `${rp ? ` data-rp-key="${esc(t.key)}"` : ''}>${t.bust ? '—' : t.pts}${rp ? '<span class="rpMark">▶</span>' : ''}</span>`;
+        }).join('')}</td></tr>`;
+      }
     });
     if (playing && state.players.some((p) => (p.total || 0) >= K.TARGET)) {
       h += '<tr class="section"><th colspan="3">Loppukierros — jokainen pelaa yhtä monta vuoroa</th></tr>';

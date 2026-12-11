@@ -711,24 +711,32 @@ window.Dice3D = (function () {
     charging=false; releasePending=null;
   }
 
-  /* Jumiutunut noppa: vinossa (yläpinta ei vaakatasossa) tai toisen päällä.
-     Sellainen tönäistään heti, kun se on liikkunut vain vähän STUCK_NUDGE_S
-     yhtäjaksoisesti, vaikka muut nopat tai se itse värisisi yli
-     pysähtymisrajan (.12/.15) — muuten tönäisy odottaisi koko aikarajan
-     (SETTLE_TIMEOUT_S). Rajat STUCK_V/STUCK_AV ovat väljemmät kuin
-     pysähtymisen: jumissa olevan nopan värinä on mitattuna 0,02–0,3. */
+  /* Heiton asettuminen. Noppaa ei koskaan pysäytetä eikä oikaista: heitto
+     päättyy vasta, kun nopat ovat itse pysähtyneet. Ainoa väliintulo on
+     lisävauhti (nudgeStuck) nopalle, joka on vinossa (yläpinta ei
+     vaakatasossa) tai toisen päällä.
+
+     Jumiutunut noppa tönäistään heti, kun se on liikkunut vain vähän
+     STUCK_NUDGE_S yhtäjaksoisesti, vaikka muut nopat tai se itse värisisi
+     yli pysähtymisrajan (.12/.15). Rajat STUCK_V/STUCK_AV ovat väljemmät
+     kuin pysähtymisen: jumissa olevan nopan värinä on mitattuna 0,02–0,3.
+     SETTLE_TIMEOUT_S:n jälkeen pysähtymiseksi riittää värinä STUCK_V/STUCK_AV:n
+     alla, jotta seinää vasten väräjävä noppa ei pidä heittoa auki; oikeasti
+     pyörivä noppa pitää. HARD_TIMEOUT_S ja MAX_NUDGES ovat vain
+     varmistuksia fysiikan virhetilaa vastaan: silloin heitto päättyy nopat
+     siinä asennossa kuin ne ovat, ja silmäluku on ylimpänä oleva sivu. */
   const STUCK_NUDGE_S = 1, STUCK_V = 0.45, STUCK_AV = 0.6, SETTLE_TIMEOUT_S = 6.5;
+  const HARD_TIMEOUT_S = 20, MAX_NUDGES = 20;
   /* Heitto on asettunut, kun mikään vapaa noppa ei ole liikkunut tähän aikaan. */
   const SETTLE_REST_S = 25/60;
   const REST_Y = HALF + 0.06;
   function isStuckPose(d) {
     return topFace(d.mesh).dot < .98 || d.body.position.y > REST_Y;
   }
-  /* Tönäistään vain noppaa, joka on vinossa JA nojaa johonkin: seinään tai
-     toiseen noppaan. Yksin keskellä pöytää särmällään keinuva noppa ei ole
-     jumissa (se kaatuu itse), eikä sitä heitetä uudestaan — aiemmin
-     sellainenkin lähti lentoon, koska särmällään olevan nopan keskipiste
-     on korkealla ja se näytti "toisen päällä olevalta".
+  /* Johonkin (seinään tai toiseen noppaan) nojaava noppa saa täyden
+     tönäisyn. Yksin keskellä pöytää särmällään oleva noppa saa vain pienen
+     hypyn: täysi tönäisy heitti sen lentoon, koska särmällään olevan nopan
+     keskipiste on korkealla ja se näytti "toisen päällä olevalta".
      Kosketus mitataan nopan pinnan pisteistä (kulmat ja särmien pisteet):
      piste on seinän tasossa tai toisen nopan sisällä TOUCH_EPS:n tarkkuudella.
      Mittaus on geometrinen eikä fysiikan kosketuslistasta, joten se toimii
@@ -759,51 +767,44 @@ window.Dice3D = (function () {
       return mine.some(w => insideDie(o, w)) || touchPts(o).some(w => insideDie(d, w));
     });
   }
-  const isNudgeable = (d) => isStuckPose(d) && touchesSomething(d);
 
   function checkSettle(dt) {
     if(!rolling) return;
     const free = activeDice().filter(d=>!d.held);
-    const moving = free.some(d=>
-      d.body.velocity.length()>.12 || d.body.angularVelocity.length()>.15
-    );
     rollT += dt;
+    const late = rollT>SETTLE_TIMEOUT_S;
+    const limV = late ? STUCK_V : .12, limAV = late ? STUCK_AV : .15;
+    const moving = free.some(d=>
+      d.body.velocity.length()>limV || d.body.angularVelocity.length()>limAV
+    );
     settleT = moving ? 0 : settleT + dt;
     free.forEach(d=>{
       const slow = d.body.velocity.length()<STUCK_V && d.body.angularVelocity.length()<STUCK_AV;
-      d.stuckT = slow && isNudgeable(d) ? (d.stuckT||0)+dt : 0;
+      d.stuckT = slow && isStuckPose(d) ? (d.stuckT||0)+dt : 0;
     });
     const stuck = free.filter(d=>d.stuckT>=STUCK_NUDGE_S);
-    if(stuck.length && nudges<8){
+    if(stuck.length && nudges<MAX_NUDGES){
       nudges++;
       nudgeStuck(stuck);
       return;
     }
-    const timeout = rollT>SETTLE_TIMEOUT_S;
-    if(settleT>=SETTLE_REST_S || timeout){
-      const bad = free.filter(isStuckPose);
-      /* Vain johonkin nojaavat tönäistään; yksin vinoon jäänyt noppa
-         oikaistaan alla lähimmälle sivulleen (snapUpright). */
-      const leaning = bad.filter(touchesSomething);
-      if(leaning.length && nudges<8){
-        nudges++;
-        nudgeStuck(leaning);
-        return;
-      }
-      if(bad.length){
-        activeDice().forEach(d=>{ if(!d.held) snapUpright(d); });
-      }
-      rolling=false; settled=true;
-      activeDice().forEach(d=>{ d.value = topFace(d.mesh).val; });
-      diceValues = activeDice().map(d=>d.value);
-      let trajectory = null;
-      if (recording) {
-        captureFrame(performance.now() - recStart); // viimeinen kehys tarkasti pysähtymishetkellä
-        trajectory = recFrames;
-        recording = false; recFrames = [];
-      }
-      if(settleCb) settleCb(diceValues.slice(), trajectory);
+    if(settleT<SETTLE_REST_S && rollT<HARD_TIMEOUT_S) return;
+    const bad = free.filter(isStuckPose);
+    if(bad.length && nudges<MAX_NUDGES && rollT<HARD_TIMEOUT_S){
+      nudges++;
+      nudgeStuck(bad);
+      return;
     }
+    rolling=false; settled=true;
+    activeDice().forEach(d=>{ d.value = topFace(d.mesh).val; });
+    diceValues = activeDice().map(d=>d.value);
+    let trajectory = null;
+    if (recording) {
+      captureFrame(performance.now() - recStart); // viimeinen kehys tarkasti pysähtymishetkellä
+      trajectory = recFrames;
+      recording = false; recFrames = [];
+    }
+    if(settleCb) settleCb(diceValues.slice(), trajectory);
   }
 
   function nudgeStuck(bad) {
@@ -825,6 +826,14 @@ window.Dice3D = (function () {
        ampumiselta", ei tönäisyltä. */
     bad.forEach(d=>{
       d.body.wakeUp();
+      d.stuckT = 0;
+      if(!touchesSomething(d)){
+        /* Yksin särmällään: pieni hyppy ja kierre, joka kaataa sen. */
+        const ang=Math.random()*Math.PI*2;
+        d.body.applyImpulse(new CANNON.Vec3(Math.cos(ang)*2, Math.sqrt(2*GRAVITY_Y*HALF), Math.sin(ang)*2), d.body.position);
+        randSpin(d.body, .3);
+        return;
+      }
       const onTop=d.body.position.y>REST_Y;
       const h=(onTop?3:1.8)*10;
       const hopHeight = DIE * (3 + Math.random()); // 3x-4x nopan särmän pituus

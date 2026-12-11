@@ -175,3 +175,8 @@
 td.rp, .ug.rp { cursor:pointer; }
 .rpMark { font-size:.58em;color:var(--gold);margin-left:3px;vertical-align:middle; }
 .mpPlayerChip .rpMark { font-size:.8em;margin-left:2px; }
+.fkTurns td { padding-top:0; }
+.fkTurn { display:inline-block;margin:0 5px 4px 0;padding:2px 8px;border:1px solid #4a3f33;border-radius:9px;font-size:.85em;font-variant-numeric:tabular-nums; }
+.fkTurn.bust { color:var(--dim); }
+.fkTurn.rp { cursor:pointer;border-color:var(--gold); }
+.fkTurn .rpMark { font-size:.8em;margin-left:2px; }
