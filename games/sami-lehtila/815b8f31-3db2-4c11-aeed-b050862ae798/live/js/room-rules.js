@@ -43,7 +43,7 @@
    (Scoring.nextOrdered). Yksi sarake.
 
    20 HEITTOA (variant.twenty): tavallinen kolmen heiton vuoro ilman
-   pöytäkirjaa. Merkintä antaa vuorolle heiton parhaan alakerran rivin pisteet
+   pöytäkirjaa. Merkintä antaa vuorolle heiton parhaan yhdistelmän pisteet
    (Scoring.bestCat) paikan summaan (seat.total), ja peli päättyy, kun
    jokainen on pelannut Scoring.TWENTY_TURNS vuoroa (seat.turns).
    ============================================================ */

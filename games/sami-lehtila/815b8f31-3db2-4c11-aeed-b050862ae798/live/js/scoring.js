@@ -169,14 +169,14 @@
 
   /* ---------- 20 heittoa ----------
      Pöytäkirjaa ei ole: TWENTY_TURNS vuoroa, ja jokainen vuoro saa
-     heittonsa parhaan alakerran rivin pisteet. Rivejä voi käyttää monta
-     kertaa. Yläkertaa ei ole: sen rivi laskee osan nopista, joten Sattuma on
-     aina vähintään yhtä suuri. Tasapisteissä valitaan pöytäkirjassa
-     ensimmäinen. */
+     heittonsa parhaan yhdistelmän pisteet: alakerran rivit ilman Sattumaa.
+     Rivejä voi käyttää monta kertaa, ja heitto ilman yhdistelmää antaa 0.
+     Tasapisteissä valitaan pöytäkirjassa ensimmäinen. */
   const TWENTY_TURNS = 20;
+  const twentyCats = (six) => lowerCats(six).filter(c => c.id !== 'chance');
   function bestCat(dice, six) {
     let best = null;
-    lowerCats(six).forEach(c => {
+    twentyCats(six).forEach(c => {
       const pts = scoreCat(c.id, dice, six);
       if (!best || pts > best.pts) best = { id: c.id, name: c.name, pts };
     });
