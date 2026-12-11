@@ -474,7 +474,7 @@
       if (D3 && D3.isRolling() && tries++ < 60) { setTimeout(show, 150); return; }
       if (state.variant.twenty) {
         const cat = window.Scoring.allCats(state.variant.sixDice).find((c) => c.id === m.categoryId);
-        UI.showBanner(`${seat.username}: ${cat ? cat.name : ''} +${m.pts}`);
+        UI.showBanner(m.pts && cat ? `${seat.username}: ${cat.name} +${m.pts}` : `${seat.username}: ei yhdistelmää`);
         if (m.categoryId === 'yatzy' || m.categoryId === 'yatzy6') UI.sndYatzy();
         else if (m.pts >= 20) UI.sndBig();
         else UI.sndScore();
