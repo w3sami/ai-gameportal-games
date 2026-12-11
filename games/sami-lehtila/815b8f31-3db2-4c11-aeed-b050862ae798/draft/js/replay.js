@@ -239,7 +239,7 @@ window.Replay = (function () {
   function label(entry, seat) {
     if (entry.fk && entry.fk.categoryId) {
       const c = window.Scoring.allCats(!!game.state.variant.sixDice).find((x) => x.id === entry.fk.categoryId);
-      return [seat ? seat.username : '', c ? c.name : '', entry.fk.pts].filter((x) => x !== '').join(' · ');
+      return [seat ? seat.username : '', entry.fk.pts && c ? `${c.name} ${entry.fk.pts}` : 'ei yhdistelmää'].filter(Boolean).join(' · ');
     }
     if (entry.fk) {
       const what = entry.fk.bust ? 'tyhjä heitto' + (entry.fk.lost ? ` −${entry.fk.lost}` : '') : `pankkiin +${entry.fk.pts}`;
