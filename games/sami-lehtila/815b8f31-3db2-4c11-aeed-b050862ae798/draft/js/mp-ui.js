@@ -103,7 +103,7 @@ window.MpUI = (function () {
     if (state.variant.twenty) {
       const tc = S().allCats(state.variant.sixDice).find((c) => c.id === m.categoryId);
       if (!p) return '';
-      return `<span class="pdot" style="background:${p.color}"></span>${esc(p.username)}: ${tc ? esc(tc.name) : ''} <b>${m.pts}</b>`;
+      return `<span class="pdot" style="background:${p.color}"></span>${esc(p.username)}: ${m.pts && tc ? esc(tc.name) + ' <b>' + m.pts + '</b>' : 'ei yhdistelmää <b>—</b>'}`;
     }
     if (state.variant.fiveK) {
       if (!p) return '';
@@ -516,13 +516,13 @@ window.MpUI = (function () {
         h += `<tr class="fkTurns"><td colspan="3">${mine.map((t) => {
           const rp = replayOn() && t.replay;
           const cat = cats.find((c) => c.id === t.categoryId);
-          const tip = (cat ? cat.name : '') + (rp ? ' · toista heitot' : '');
-          return `<span class="fkTurn${rp ? ' rp' : ''}" title="${esc(tip)}"${rp ? ` data-rp-key="${esc(t.key)}"` : ''}>${t.pts}${rp ? '<span class="rpMark">▶</span>' : ''}</span>`;
+          const tip = (t.pts && cat ? cat.name : 'Ei yhdistelmää') + (rp ? ' · toista heitot' : '');
+          return `<span class="fkTurn${t.pts ? '' : ' bust'}${rp ? ' rp' : ''}" title="${esc(tip)}"${rp ? ` data-rp-key="${esc(t.key)}"` : ''}>${t.pts || '—'}${rp ? '<span class="rpMark">▶</span>' : ''}</span>`;
         }).join('')}</td></tr>`;
       }
     });
     h += '<tr class="section"><th colspan="3">Pisteet</th></tr>';
-    h += `<tr class="fkRule"><td colspan="3">Vuorossa kolme heittoa. Vuoro saa heittonsa parhaan alakerran rivin pisteet, ja samaa riviä saa käyttää monta kertaa. Yläkertaa ei ole.</td></tr>`;
+    h += `<tr class="fkRule"><td colspan="3">Vuorossa kolme heittoa. Vuoro saa heittonsa parhaan yhdistelmän pisteet (alakerran rivit ilman Sattumaa), ja samaa riviä saa käyttää monta kertaa. Heitto ilman yhdistelmää antaa 0.</td></tr>`;
     return h + '</tbody>';
   }
 
@@ -614,7 +614,7 @@ window.MpUI = (function () {
       el.className = 'qp' + (watch ? ' watch' : pick.pts > 0 ? ' blink' : '');
       el.dataset.cat = pick.id;
       el.dataset.col = 0;
-      el.textContent = `${pick.name} ${pick.pts === 0 ? '—' : pick.pts}`;
+      el.textContent = pick.pts === 0 && state.variant.twenty ? 'Ei yhdistelmää —' : `${pick.name} ${pick.pts === 0 ? '—' : pick.pts}`;
       if (watch) { el.disabled = true; el.tabIndex = -1; }
       else el.addEventListener('click', () => onPick(pick.id, 0, el));
       qpEl.appendChild(el);
