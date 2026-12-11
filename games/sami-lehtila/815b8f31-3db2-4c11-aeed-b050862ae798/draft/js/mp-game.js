@@ -46,6 +46,10 @@ window.MpGame = (function () {
      lähettää huoneeseen palaavalle vuoron viimeisen heiton (server/
      roll-memory.js); jo nähtyä ei toisteta uudestaan. */
   let playedRollId = null;
+  /* Striimin heittäjän paikka striimin alussa. 5000:n tyhjän heiton tila
+     siirtää vuoron ennen kuin heiton nauhoitus saapuu, joten nauhoituksen
+     paikka luetaan tästä eikä huoneen tilasta. */
+  let streamSeat = { id: null, seatId: null };
   let armed = false; // ravistustila viritetty
   let motionEnabled = false, shakeSamples = [], shakePeakAcc = 0;
   /* Oman heiton lähtötilanne latauksen alusta siihen asti kun nopat asettuvat:
@@ -150,6 +154,10 @@ window.MpGame = (function () {
       if (rollerId === me.id) return;
       /* Toinen laite on alkanut heittää: viimeisintä merkintää ei enää peruta. */
       if (rollStartedSeq !== turnSeq) { rollStartedSeq = turnSeq; syncUndo(); }
+      if (id && streamSeat.id !== id) {
+        const cur = lastState && lastState.players[lastState.current];
+        streamSeat = { id, seatId: cur ? cur.seatId : null };
+      }
       if (!diceReady || id === playedRollId) return;
       const wasRolling = window.Dice3D.isRolling();
       window.Dice3D.streamFrames(id, from, frames);
@@ -510,7 +518,7 @@ window.MpGame = (function () {
       clearInFlightRoll();
       // onnistuessa myRollInFlight puretaan vasta kun oman heiton kaiku (game:rollPlayback) saapuu
       if (res && res.ok) {
-        if (window.Replay && r.ctx && !isFiveK(lastState)) window.Replay.addRoll(r.ctx.seatId, r.trajectory, r.streamId);
+        if (window.Replay && r.ctx) window.Replay.addRoll(r.ctx.seatId, r.trajectory, r.streamId);
         return;
       }
       myRollInFlight = false; sentAt = 0;
@@ -567,8 +575,9 @@ window.MpGame = (function () {
     } else {
       if (id && id === playedRollId) return;
       playedRollId = id || null;
-      const seat = lastState && !isFiveK(lastState) && lastState.players[lastState.current];
-      if (seat && window.Replay) window.Replay.addRoll(seat.seatId, trajectory, id);
+      const cur = lastState && lastState.players[lastState.current];
+      const seatId = id && streamSeat.id === id ? streamSeat.seatId : cur && cur.seatId;
+      if (seatId && window.Replay) window.Replay.addRoll(seatId, trajectory, id);
       const wasRolling = window.Dice3D.isRolling();
       window.Dice3D.playTrajectory(trajectory, diceValues, id);
       if (!wasRolling && window.Dice3D.isRolling()) rerender();

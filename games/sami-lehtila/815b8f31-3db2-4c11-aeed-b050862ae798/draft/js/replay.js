@@ -9,6 +9,12 @@
    palauttaa heitot vuorolle. Palvelin ei säilytä uusintoja, joten
    sivun päivitys tai huoneesta poistuminen tyhjentää muistin.
 
+   5000:ssa ei ole pöytäkirjaa: vuoron heitot kiinnittyvät vuoron
+   loppuun (pankitus tai tyhjä heitto), ja laite pitää näkemistään
+   vuoroista listaa (turns). Tyhjän heiton viimeinen heitto saapuu
+   katsojalle vasta vuoron päättävän tilan jälkeen, joten vuoro jää
+   odottamaan sitä (game.await).
+
    Nauhoitus pakataan 16-bittisiksi kokonaisluvuiksi: sijainti
    millimetreinä (1/1000 yksikköä) ja asento kertoimella 32767. Noppa vie
    kehyksessä 14 tavua, joten viiden nopan heitto on muutama kilotavu.
@@ -26,8 +32,10 @@ window.Replay = (function () {
 
   /* ---------- Muisti ---------- */
   /* game: { roomId, status, filled, lastMark, seen: Set, ids: Set,
-             marks: Map(avain → { seatId, col, categoryId, rolls }),
-             pending: { seatId, rolls }, state } */
+             marks: Map(avain → { seatId, col, categoryId, rolls }
+                               tai 5000:ssa { key, seatId, fk: { pts, bust, lost }, rolls }),
+             turns: 5000:n vuorot näkemisjärjestyksessä, await: vuoro joka
+             odottaa tyhjän heittonsa heittoa, pending: { seatId, rolls }, state } */
   let game = null;
   const keyOf = (seatId, col, categoryId) => seatId + '|' + col + '|' + categoryId;
   const clampI16 = (v) => Math.max(-INT16_MAX, Math.min(INT16_MAX, Math.round(v)));
@@ -65,7 +73,10 @@ window.Replay = (function () {
     return frames;
   }
 
+  const fkKey = (lm) => lm.seatId + '|fk|' + lm.n;
+  /* Pelin eteneminen: merkityt rivit, 5000:ssa pelatut vuorot. */
   function filledCount(state) {
+    if (state.variant && state.variant.fiveK) return (state.players || []).reduce((a, p) => a + (p.turns || 0), 0);
     return (state.players || []).reduce((a, p) => a + (p.scs || []).reduce((b, sc) => b + Object.keys(sc || {}).length, 0), 0);
   }
   function isFilled(state, m) {
@@ -80,6 +91,9 @@ window.Replay = (function () {
     if (!game || !seatId || !Array.isArray(trajectory) || trajectory.length < 2) return;
     if (!trajectory[0] || !Array.isArray(trajectory[0].dice) || !trajectory[0].dice.length) return;
     if (id) { if (game.ids.has(id)) return; game.ids.add(id); }
+    const waiting = game.await;
+    game.await = null;
+    if (waiting && waiting.seatId === seatId) { waiting.rolls.push(pack(trajectory)); return; }
     if (game.pending.seatId !== seatId) game.pending = { seatId, rolls: [] };
     game.pending.rolls.push(pack(trajectory));
   }
@@ -93,9 +107,10 @@ window.Replay = (function () {
       (state.status === 'playing' && game.status !== 'playing') || filled < game.filled - 1;
     if (fresh) {
       if (game) close();
-      game = { roomId: state.id, status: state.status, filled, lastMark: null, seen: new Set(), ids: new Set(), marks: new Map(), pending: noPending(), state };
+      game = { roomId: state.id, status: state.status, filled, lastMark: null, seen: new Set(), ids: new Set(), marks: new Map(), turns: [], await: null, pending: noPending(), state };
     }
     const fiveK = !!(state.variant && state.variant.fiveK);
+    if (fiveK) onFiveKState(state);
     const lm = !fiveK && state.lastMark ? state.lastMark : null;
     const lmKey = lm ? keyOf(lm.seatId, lm.col, lm.categoryId) : null;
     const prev = game.lastMark, prevKey = prev && keyOf(prev.seatId, prev.col, prev.categoryId);
@@ -120,8 +135,40 @@ window.Replay = (function () {
     game.state = state;
   }
 
+  /* 5000: vuoron loppu (lastMark { seatId, n, pts, bank } tai
+     { seatId, n, bust, lost }) saa vuoron heitot. Tyhjä heitto tulee
+     katsojalle toistona vasta tämän tilan jälkeen: jos heittoja on
+     enintään edellisen tilan rollsUsed, vuoro odottaa vielä yhtä. */
+  function onFiveKState(state) {
+    const lm = state.lastMark;
+    if (!lm || lm.n === undefined || state.status === 'open') return;
+    const key = fkKey(lm);
+    if (game.seen.has(key)) return;
+    game.seen.add(key);
+    const rolls = game.pending.seatId === lm.seatId ? game.pending.rolls : [];
+    const entry = { key, seatId: lm.seatId, fk: { pts: lm.pts || 0, bust: !!lm.bust, lost: lm.lost || 0 }, rolls };
+    game.turns.push(entry);
+    game.marks.set(key, entry);
+    const prev = game.state, prevCur = prev && prev.players && prev.players[prev.current];
+    game.await = lm.bust && prev !== state && prevCur && prevCur.seatId === lm.seatId && rolls.length <= (prev.rollsUsed || 0) ? entry : null;
+    game.pending = noPending();
+  }
+
   function has(seatId, col, categoryId) {
-    return !!(game && game.marks.has(keyOf(seatId, col, categoryId)));
+    return hasKey(keyOf(seatId, col, categoryId));
+  }
+  function hasKey(key) {
+    const e = game && game.marks.get(key);
+    return !!(e && e.rolls.length);
+  }
+  /* 5000:n vuorot, jotka laite on nähnyt: [{ key, seatId, pts, bust, lost, replay }]. */
+  function turns() {
+    return game ? game.turns.map((e) => ({ key: e.key, seatId: e.seatId, pts: e.fk.pts, bust: e.fk.bust, lost: e.fk.lost, replay: e.rolls.length > 0 })) : [];
+  }
+  /* 5000:n viimeisimmän vuoron avain (lastMark), tai null. */
+  function lastKey(state) {
+    const lm = state && state.lastMark;
+    return lm && lm.n !== undefined ? fkKey(lm) : null;
   }
 
   /* ---------- Soitin ---------- */
@@ -172,16 +219,28 @@ window.Replay = (function () {
   const segAt = (t) => { let k = 0; while (k < tl.segs.length - 1 && t >= tl.segs[k + 1].start) k++; return k; };
 
   function open(seatId, col, categoryId) {
-    const entry = game && game.marks.get(keyOf(seatId, col, categoryId));
-    if (!entry) return;
-    const st = game.state;
-    const seat = st.players.find((p) => p.seatId === seatId);
-    const cat = window.Scoring.allCats(!!st.variant.sixDice).find((c) => c.id === categoryId);
-    const pts = seat && seat.scs[col] ? seat.scs[col][categoryId] : undefined;
+    openKey(keyOf(seatId, col, categoryId));
+  }
+
+  /* Soittimen otsikko: pelaaja, rivi ja pisteet; 5000:ssa vuoron tulos. */
+  function label(entry, seat) {
+    if (entry.fk) {
+      const what = entry.fk.bust ? 'tyhjä heitto' + (entry.fk.lost ? ` −${entry.fk.lost}` : '') : `pankkiin +${entry.fk.pts}`;
+      return [seat ? seat.username : '', what].filter(Boolean).join(' · ');
+    }
+    const cat = window.Scoring.allCats(!!game.state.variant.sixDice).find((c) => c.id === entry.categoryId);
+    const pts = seat && seat.scs[entry.col] ? seat.scs[entry.col][entry.categoryId] : undefined;
+    return [seat ? seat.username : '', cat ? cat.name : '', pts !== undefined ? pts : ''].filter((x) => x !== '').join(' · ');
+  }
+
+  function openKey(key) {
+    const entry = game && game.marks.get(key);
+    if (!entry || !entry.rolls.length) return;
+    const seat = game.state.players.find((p) => p.seatId === entry.seatId);
     ensurePane();
     tl = timeline(entry);
     tl.color = seat ? seat.color : '#ffffff';
-    pane.querySelector('.rpLbl').textContent = [seat ? seat.username : '', cat ? cat.name : '', pts !== undefined ? pts : ''].filter((x) => x !== '').join(' · ');
+    pane.querySelector('.rpLbl').textContent = label(entry, seat);
     const scrub = pane.querySelector('.rpScrub');
     scrub.max = String(Math.round(tl.total));
     pane.querySelector('.rpTicks').innerHTML = tl.segs.slice(1)
@@ -260,5 +319,5 @@ window.Replay = (function () {
     pane.querySelector('.rpCount').textContent = tl.segs.length > 1 ? `${k + 1}/${tl.segs.length}` : '';
   }
 
-  return { addRoll, onState, has, open, close, isOpen };
+  return { addRoll, onState, has, hasKey, turns, lastKey, open, openKey, close, isOpen };
 })();
