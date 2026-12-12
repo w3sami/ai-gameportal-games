@@ -180,3 +180,46 @@ td.rp, .ug.rp { cursor:pointer; }
 .fkTurn.bust { color:var(--dim); }
 .fkTurn.rp { cursor:pointer;border-color:var(--gold); }
 .fkTurn .rpMark { font-size:.8em;margin-left:2px; }
+
+/* ---------- 5000: tilannetaulu (MpUI.fiveKTable) ----------
+   Sarakkeet ovat kiinteät (table-layout:fixed), jottei pelaajan
+   vuorohistoria levitä taulua näytön yli. Historia (.fkHist) on yhden rivin
+   nauha, jota vieritetään sivusuunnassa pelaajakohtaisesti; vierityspalkki
+   on piilossa, ja vierityskohdan säilytys on mp-ui.js:ssä (histScrolls). */
+table.fkGrid { table-layout:fixed; }
+.fkGrid thead th:nth-child(2) { width:36%; }
+.fkGrid thead th:nth-child(3) { width:4.6em; }
+.fkGrid .fkRow td:first-child { overflow:hidden;text-overflow:ellipsis; }
+.fkHist {
+  display:flex;gap:5px;overflow-x:auto;overflow-y:hidden;padding-bottom:4px;
+  -webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:none;
+}
+.fkHist::-webkit-scrollbar { display:none; }
+.fkHist .fkTurn { flex:none;margin:0; }
+.fkRuleIn { display:flex;justify-content:space-between;align-items:baseline;gap:12px;white-space:normal; }
+.fkRuleIn span:last-child { flex:none;text-align:right; }
+
+/* ---------- 20 heittoa: pystyruudukko (MpUI.twentyTable) ----------
+   Pelaajat sarakkeina, vuorot 1–20 riveinä. Sarakkeet ovat tasalevyisiä
+   (table-layout:fixed), joten kuusikin pelaajaa mahtuu kapealle näytölle
+   ilman sivuttaisvieritystä. Otsikkorivi eli pisteosio (nimi, summa,
+   keskiarvo) pysyy ylhäällä styles.css:n sticky-otsikon varassa. Sen
+   alareunan ohut viiva on solun sisään piirretty varjo (inset), koska
+   sticky-solun oma reunaviiva jää border-collapse-taulussa vierittäessä
+   paikalleen. */
+table.twGrid { table-layout:fixed; }
+.twGrid th, .twGrid td { padding:4px 2px;font-variant-numeric:tabular-nums; }
+.twGrid th:first-child, .twGrid td:first-child { width:2.1em;text-align:center;font-size:.75rem; }
+.twGrid thead th { vertical-align:top;padding:5px 2px 7px;font-weight:600;border-bottom:none;box-shadow:inset 0 -1px 0 var(--gold); }
+.twGrid thead th:first-child { vertical-align:middle;color:var(--dim); }
+.twName { display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.75rem; }
+.twName .pdot { width:9px;height:9px;margin-right:3px; }
+.twTot { display:block;font-size:1.25rem;font-weight:800;line-height:1.15;color:var(--gold-bright); }
+.twMeta { display:block;font-size:.7rem;font-weight:500;line-height:1.3;color:var(--dim);white-space:nowrap; }
+.twMeta b { color:var(--text);font-weight:700; }
+.twGrid td.twCell { font-weight:600;color:var(--text); }
+.twGrid td.twCell.bust { color:#6b5c48; }
+.twGrid td.twCell.unk { color:#5f5140;font-weight:400; }
+.twGrid td.twNext { border-radius:6px;box-shadow:inset 0 0 0 1px rgba(224,169,61,.45);background:rgba(224,169,61,.08); }
+.twGrid tr.twNow td:first-child { color:var(--gold-bright);font-weight:700; }
+.twGrid .fkRule td { text-align:left;white-space:normal;font-size:.8rem;line-height:1.35;padding:10px 6px; }
