@@ -18,6 +18,9 @@ window.MpUI = (function () {
   /* 20 heiton ruudukko: vuoro, jonka riville taulu on viimeksi vieritetty
      (ks. twentyScroll). */
   let twScrollKey = '';
+  /* 5000:n vuorohistoria: näin lähellä loppua (px) oleva nauha lasketaan
+     lopussa olevaksi (ks. histScrolls). */
+  const HIST_END_SLACK = 8;
 
   /* Varmistusikkuna pelin omana näkymänä: confirm() ei toimi portaalin
      hiekkalaatikossa. Ilman onOk-kutsua pelkkä ilmoitus OK-napilla. */
@@ -283,8 +286,13 @@ window.MpUI = (function () {
     const tableEl = document.getElementById('mpScoreTable');
     const six = state.variant.sixDice;
     tableEl.classList.toggle('twGrid', !!state.variant.twenty);
+    tableEl.classList.toggle('fkGrid', !!state.variant.fiveK);
     if (state.variant.fiveK || state.variant.twenty) {
+      /* Taulu piirretään joka tilasta uudestaan, joten 5000:n historianauhojen
+         vierityskohdat otetaan talteen ja palautetaan piirron jälkeen. */
+      const hist = state.variant.fiveK ? histScrolls(tableEl) : null;
       tableEl.innerHTML = state.variant.twenty ? twentyTable(state) : fiveKTable(state);
+      if (hist) restoreHistScrolls(tableEl, hist);
       tableEl.querySelectorAll('[data-rp-key]').forEach((el) => {
         el.addEventListener('click', () => window.Replay.openKey(el.dataset.rpKey));
       });
@@ -450,14 +458,19 @@ window.MpUI = (function () {
     if (ownBtn && onToggleOwnCols) ownBtn.addEventListener('click', onToggleOwnCols);
   }
 
-  /* 5000:n tilannetaulu: pelaajien summat, vuorot ja matka tavoitteeseen,
-     ja alla pisteytys. Pöytäkirjaa ei ole. Viimeisintä merkintää ei
-     korosteta: pelaajalla on vain yksi ruutu, joten korostus ei kerro mitään
-     (merkintä näkyy pelaajarivin sirussa). Vuorot lasketaan vuoron alusta:
-     vuorossa olevan luvussa on mukana menossa oleva vuoro, joten ensimmäinen
-     vuoro näkyy 1:nä eikä 0:na (p.turns kasvaa vasta vuoron päättyessä).
-     Pelaajan alla ovat vuorot, jotka laite on nähnyt (Replay.turns):
-     pankitettu potti tai tyhjän heiton "—", ja uusinnat päällä ▶. */
+  /* 5000:n tilannetaulu (table.fkGrid, ks. css/multiplayer.css): pelaajien
+     summat, vuorot ja matka tavoitteeseen, ja alla pisteytys. Pöytäkirjaa ei
+     ole. Viimeisintä merkintää ei korosteta: pelaajalla on vain yksi ruutu,
+     joten korostus ei kerro mitään (merkintä näkyy pelaajarivin sirussa).
+     Vuorot lasketaan vuoron alusta: vuorossa olevan luvussa on mukana menossa
+     oleva vuoro, joten ensimmäinen vuoro näkyy 1:nä eikä 0:na (p.turns kasvaa
+     vasta vuoron päättyessä).
+     Pelaajan alla on hänen vuorohistoriansa (laitteen näkemät vuorot,
+     Replay.turns): pankitettu potti tai tyhjän heiton "—", ja uusinnat
+     päällä ▶. Historia on yhden rivin nauha (.fkHist), jota vieritetään
+     sivusuunnassa pelaajakohtaisesti, joten taulu ei kasva pelin edetessä.
+     Sarakkeet ovat kiinteät (table-layout:fixed), jottei pitkä nauha levitä
+     taulua näytön yli; siksi pisteytysrivit ovat yhtenä soluna. */
   function fiveKTable(state) {
     const K = S().FIVEK;
     const six = state.variant.sixDice;
@@ -474,18 +487,18 @@ window.MpUI = (function () {
         `<td>${(p.turns || 0) + (cur ? 1 : 0)}</td></tr>`;
       const mine = turns.filter((t) => t.seatId === p.seatId);
       if (mine.length) {
-        h += `<tr class="fkTurns"><td colspan="3">${mine.map((t) => {
+        h += `<tr class="fkTurns"><td colspan="3"><div class="fkHist" data-seat="${esc(p.seatId)}">${mine.map((t) => {
           const rp = replayOn() && t.replay;
           const tip = t.bust ? `Tyhjä heitto${t.lost ? ', potti ' + t.lost + ' menetettiin' : ''}` : 'Pankkiin';
           return `<span class="fkTurn${t.bust ? ' bust' : ''}${rp ? ' rp' : ''}" title="${tip}${rp ? ' · toista heitot' : ''}"` +
             `${rp ? ` data-rp-key="${esc(t.key)}"` : ''}>${t.bust ? '—' : t.pts}${rp ? '<span class="rpMark">▶</span>' : ''}</span>`;
-        }).join('')}</td></tr>`;
+        }).join('')}</div></td></tr>`;
       }
     });
     if (playing && state.players.some((p) => (p.total || 0) >= K.TARGET)) {
       h += '<tr class="section"><th colspan="3">Loppukierros — jokainen pelaa yhtä monta vuoroa</th></tr>';
     }
-    const rule = (name, pts) => `<tr class="fkRule"><td colspan="2">${name}</td><td>${pts}</td></tr>`;
+    const rule = (name, pts) => `<tr class="fkRule"><td colspan="3"><div class="fkRuleIn"><span>${name}</span><span>${pts}</span></div></td></tr>`;
     h += '<tr class="section"><th colspan="3">Pisteet</th></tr>';
     h += rule('Ykkönen', K.ONE) + rule('Vitonen', K.FIVE);
     h += rule('Kolme samaa', 'silmäluku × 100') + rule('Kolme ykköstä', 1000);
@@ -495,6 +508,25 @@ window.MpUI = (function () {
     h += rule('Avaus: ensimmäinen pankitus vähintään', K.OPEN);
     h += rule('Tyhjä heitto', 'potti nollautuu');
     return h + '</tbody>';
+  }
+
+  /* 5000:n historianauhojen vierityskohdat paikoittain ennen uutta piirtoa:
+     { seatId: { left, atEnd } }. atEnd = nauha oli vieritetty loppuun. */
+  function histScrolls(tableEl) {
+    const out = {};
+    tableEl.querySelectorAll('.fkHist').forEach((el) => {
+      out[el.dataset.seat] = { left: el.scrollLeft, atEnd: el.scrollLeft + el.clientWidth >= el.scrollWidth - HIST_END_SLACK };
+    });
+    return out;
+  }
+
+  /* Piirron jälkeen: lopussa ollut (tai uusi) nauha seuraa loppua, jotta uusin
+     vuoro näkyy; käsin taaksepäin vieritetty pysyy kohdassaan eikä hyppää. */
+  function restoreHistScrolls(tableEl, prev) {
+    tableEl.querySelectorAll('.fkHist').forEach((el) => {
+      const p = prev[el.dataset.seat];
+      el.scrollLeft = !p || p.atEnd ? el.scrollWidth : p.left;
+    });
   }
 
   /* 20 heiton ruudukko (table.twGrid, ks. css/multiplayer.css): pelaajat
