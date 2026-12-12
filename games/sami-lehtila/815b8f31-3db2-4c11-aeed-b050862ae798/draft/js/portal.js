@@ -31,6 +31,13 @@ window.JatsiPortal = (function () {
     const el = document.documentElement;
     return el.requestFullscreen || el.webkitRequestFullscreen || null;
   };
+  /* Napin kuvakkeet piirrettyinä (SVG) eikä merkkeinä: poistumisen merkki 🗗
+     puuttuu monen puhelimen fontista, jolloin nappi jäi tyhjäksi. Kulmat
+     ulospäin = koko näyttöön, kulmat sisäänpäin = pois koko näytöstä. */
+  const FS_ENTER = 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5';
+  const FS_EXIT = 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5';
+  const fsIcon = (d) => '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.2" ' +
+    `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;margin:auto"><path d="${d}"/></svg>`;
   function toggleFullscreen() {
     if (fsElement()) {
       const exit = document.exitFullscreen || document.webkitExitFullscreen;
@@ -51,8 +58,9 @@ window.JatsiPortal = (function () {
        päättyä Esc:llä tai eleellä ilman nappia. */
     const sync = () => {
       const on = !!fsElement();
-      btn.textContent = on ? '🗗' : '⛶';
+      btn.innerHTML = fsIcon(on ? FS_EXIT : FS_ENTER);
       btn.title = on ? 'Poistu koko näytöstä' : 'Koko näyttö';
+      btn.setAttribute('aria-label', btn.title);
     };
     btn.addEventListener('click', toggleFullscreen);
     document.addEventListener('fullscreenchange', sync);
