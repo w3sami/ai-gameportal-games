@@ -532,18 +532,21 @@ window.MpUI = (function () {
   /* 20 heiton ruudukko (table.twGrid, ks. css/multiplayer.css): pelaajat
      sarakkeina ja vuorot 1–20 riveinä, jotta kapealla näytöllä mikään ei
      rivity sivusuuntaan. Otsikkorivi pysyy vieritettäessä ylhäällä, ja siinä
-     on pelaajan nimi, summa ja heittojen keskiarvo (summa / pelatut heitot);
-     pelattujen heittojen määrän näkee ruudukon rivinumeroista. Ruudun pisteet
-     tulevat laitteen näkemistä vuoroista (Replay.turns, avain seatId|fk|n):
-     palvelin säilyttää vain summan ja vuorojen määrän, joten vuoro, jota
-     laite ei nähnyt (liittyi kesken, sivu päivitettiin), näkyy pisteenä "·".
+     on pelaajan nimi, summa ja heittojen keskiarvo (summa / pelatut heitot),
+     heittopankilla myös pankin heitot (💰); pelattujen heittojen määrän näkee
+     ruudukon rivinumeroista. Ruudun pisteet tulevat laitteen näkemistä
+     vuoroista (Replay.turns, avain seatId|fk|n): palvelin säilyttää vain
+     summan ja vuorojen määrän, joten vuoro, jota laite ei nähnyt (liittyi
+     kesken, tallennus ei ollut käytössä), näkyy pisteenä "·".
      Uusinnat päällä ruudussa on ▶. Vuorossa olevan seuraava ruutu on
      kehystetty; viimeisintä merkintää ei korosteta (se näkyy pelaajarivin
-     sirussa). */
+     sirussa). Alarivin sääntöteksti seuraa varianttia: pikajatsina vuorossa
+     on yksi heitto, heittopankilla käyttämättömät heitot säästyvät. */
   function twentyTable(state) {
     const S_ = S();
     const N = S_.TWENTY_TURNS;
     const six = state.variant.sixDice;
+    const quick = !!state.variant.quick, bankOn = !!state.variant.bank;
     const playing = state.status === 'playing';
     const cats = S_.allCats(six);
     const seen = {};
@@ -560,7 +563,8 @@ window.MpUI = (function () {
       h += `<th class="${cur ? 'cur' : ''}">` +
         `<span class="twName"><span class="pdot" style="background:${p.color}"></span>${esc(p.username)}</span>` +
         `<span class="twTot">${p.total || 0}</span>` +
-        `<span class="twMeta" title="Keskiarvo / heitto">⌀ <b>${avg(p)}</b></span></th>`;
+        `<span class="twMeta" title="Keskiarvo / heitto">⌀ <b>${avg(p)}</b></span>` +
+        (bankOn ? `<span class="twMeta" title="Pankissa olevat heitot">💰 <b>${p.bank || 0}</b></span>` : '') + '</th>';
     });
     h += '</tr></thead><tbody>';
     for (let n = 1; n <= N; n++) {
@@ -584,7 +588,11 @@ window.MpUI = (function () {
       });
       h += '</tr>';
     }
-    h += `<tr class="fkRule"><td colspan="${state.players.length + 1}">Vuorossa kolme heittoa. Vuoro saa heittonsa parhaan yhdistelmän pisteet (alakerran rivit ilman Sattumaa), ja samaa riviä saa käyttää monta kertaa. Heitto ilman yhdistelmää antaa 0. ⌀ = pisteiden keskiarvo pelattua heittoa kohti.</td></tr>`;
+    const how = quick
+      ? `Vuorossa yksi heitto ${state.diceCount || S_.QUICK_DICE} nopalla. Vuoro saa parhaan yhdistelmän pisteet heiton parhaista ${S_.pickCount(six)} nopasta`
+      : 'Vuorossa kolme heittoa. Vuoro saa heittonsa parhaan yhdistelmän pisteet';
+    const bankRule = bankOn ? ' Käyttämättä jääneet heitot menevät pankkiin (💰), josta saa myöhemmin lisäheittoja.' : '';
+    h += `<tr class="fkRule"><td colspan="${state.players.length + 1}">${how} (alakerran rivit ilman Sattumaa), ja samaa riviä saa käyttää monta kertaa. Heitto ilman yhdistelmää antaa 0.${bankRule} ⌀ = pisteiden keskiarvo pelattua heittoa kohti.</td></tr>`;
     return h + '</tbody>';
   }
 
