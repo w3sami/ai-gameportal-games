@@ -6,8 +6,10 @@
    lähetyksen kuittauksesta ja muiden heitot toiston nauhoituksesta
    (MpGame kutsuu addRoll). Vuoron heitot odottavat vuoron merkintää ja
    kiinnittyvät sitten merkittyyn ruutuun (onState). Peruttu merkintä
-   palauttaa heitot vuorolle. Palvelin ei säilytä uusintoja, joten
-   sivun päivitys tai huoneesta poistuminen tyhjentää muistin.
+   palauttaa heitot vuorolle. Palvelin ei säilytä uusintoja, joten muisti
+   tallennetaan laitteen localStorageen (ks. Tallennus): sivun päivitys
+   palaa samaan peliin samoilla vuoroilla ja uusinnoilla. Uusi peli
+   tyhjentää tallennuksen.
 
    5000:ssa ja 20 heitossa ei ole pöytäkirjaa: vuoron heitot kiinnittyvät
    vuoron loppuun (pankitus, tyhjä heitto tai 20 heiton merkintä), ja laite
@@ -32,11 +34,13 @@ window.Replay = (function () {
   const SIDE_ASPECT = 1.3; /* tätä leveämmällä pöydällä soitin menee viereen */
 
   /* ---------- Muisti ---------- */
-  /* game: { roomId, status, filled, lastMark, seen: Set, ids: Set,
+  /* game: { roomId, gameKey, status, filled, lastMark, seen: Set, ids: Set,
              marks: Map(avain → { seatId, col, categoryId, rolls }
-                               tai vuoropeleissä { key, seatId, fk: { pts, bust, lost, categoryId }, rolls }),
+                               tai vuoropeleissä { key, seatId, n, fk: { pts, bust, lost, categoryId }, rolls }),
              turns: 5000:n vuorot näkemisjärjestyksessä, await: vuoro joka
-             odottaa tyhjän heittonsa heittoa, pending: { seatId, rolls }, state } */
+             odottaa tyhjän heittonsa heittoa, pending: { seatId, rolls }, state,
+             next: seuraavan heiton tallennustunniste }
+     Pakatulla heitolla on tunniste (pk.id), jolla se on tallennuksessa. */
   let game = null;
   const keyOf = (seatId, col, categoryId) => seatId + '|' + col + '|' + categoryId;
   const clampI16 = (v) => Math.max(-INT16_MAX, Math.min(INT16_MAX, Math.round(v)));
@@ -87,6 +91,154 @@ window.Replay = (function () {
     return !!(p && p.scs && p.scs[m.col] && p.scs[m.col][m.categoryId] !== undefined);
   }
   const noPending = () => ({ seatId: null, rolls: [] });
+  /* Offline-pelin tunniste (LocalRoom: gameKey); verkkopelissä ei ole. */
+  const gameKeyOf = (state) => state.gameKey || null;
+
+  /* ---------- Tallennus ----------
+     Muisti säilyy sivun päivityksen yli laitteen localStoragessa. Pieni
+     hakemisto (META_KEY: merkinnät, vuorot ja niiden heittojen tunnisteet)
+     kirjoitetaan jokaisesta muutoksesta; heitot ovat kukin omalla avaimellaan
+     (ROLL_PREFIX + tunniste) ja kirjoitetaan kerran, base64:nä. Heitoille on
+     katto (MAX_CHARS), jottei pelin muu tallennus (offline-huone, asetukset)
+     jää ilman tilaa: katon tai selaimen kiintiön täyttyessä vanhin heitto
+     poistuu tallennuksesta. Se jää silti tämän istunnon muistiin, ja vuoron
+     pisteet säilyvät hakemistossa aina. Ilman localStoragea (yksityinen
+     selaus) kaikki toimii kuten ennen, vain muistissa. */
+  const META_KEY = 'jatsi.rp.meta', ROLL_PREFIX = 'jatsi.rp.r.';
+  const MAX_CHARS = 2500000;
+  const MAX_IDS = 500; /* striimitunnisteita talteen (saman heiton kaksoiskappaleen esto) */
+  const store = (() => {
+    try {
+      const s = window.localStorage;
+      s.setItem('jatsi.rp.t', '1');
+      s.removeItem('jatsi.rp.t');
+      return s;
+    } catch (e) { return null; }
+  })();
+  /* Tallennuksessa olevat heitot vanhimmasta uusimpaan: [{ id, size }]. */
+  let kept = [], keptChars = 0;
+  const rollKey = (id) => ROLL_PREFIX + id;
+
+  function b64(arr) {
+    const u = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength);
+    let s = '';
+    for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+  function unb64(str, Ctor) {
+    const bin = atob(str);
+    if (bin.length % 2) throw new Error('pariton pituus');
+    const u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return new Ctor(u.buffer);
+  }
+
+  function dropOldest() {
+    const o = kept.shift();
+    if (!o) return false;
+    keptChars -= o.size;
+    try { store.removeItem(rollKey(o.id)); } catch (e) {}
+    return true;
+  }
+
+  function saveRoll(pk) {
+    if (!store) return;
+    let val;
+    try { val = JSON.stringify({ n: pk.n, t: b64(pk.t), d: b64(pk.d), s: pk.s }); } catch (e) { return; }
+    if (val.length > MAX_CHARS) return;
+    while (keptChars + val.length > MAX_CHARS && dropOldest()) { /* tilaa uudelle */ }
+    for (;;) {
+      try {
+        store.setItem(rollKey(pk.id), val);
+        kept.push({ id: pk.id, size: val.length });
+        keptChars += val.length;
+        return;
+      } catch (e) { if (!dropOldest()) return; } /* kiintiö täynnä: vanhin pois ja uudestaan */
+    }
+  }
+
+  function loadRoll(id) {
+    try {
+      const raw = store.getItem(rollKey(id));
+      if (!raw) return null;
+      const o = JSON.parse(raw);
+      const pk = { n: o.n, t: unb64(o.t, Uint16Array), d: unb64(o.d, Int16Array), s: Array.isArray(o.s) ? o.s : [], id };
+      if (!(pk.n > 0) || pk.t.length < 2 || pk.d.length !== pk.t.length * pk.n * 7) return null;
+      kept.push({ id, size: raw.length });
+      keptChars += raw.length;
+      return pk;
+    } catch (e) { return null; }
+  }
+
+  /* Uusi peli: koko tallennus pois. */
+  function purge() {
+    kept = []; keptChars = 0;
+    if (!store) return;
+    try {
+      const keys = [];
+      for (let i = 0; i < store.length; i++) {
+        const k = store.key(i);
+        if (k && (k === META_KEY || k.indexOf(ROLL_PREFIX) === 0)) keys.push(k);
+      }
+      keys.forEach((k) => store.removeItem(k));
+    } catch (e) {}
+  }
+
+  const rollIds = (rolls) => rolls.map((pk) => pk.id).filter((id) => id !== undefined);
+
+  function saveMeta() {
+    if (!store || !game) return;
+    const strip = (e) => { const o = Object.assign({}, e, { r: rollIds(e.rolls) }); delete o.rolls; return o; };
+    try {
+      store.setItem(META_KEY, JSON.stringify({
+        v: 1, roomId: game.roomId, gameKey: game.gameKey, status: game.status, filled: game.filled,
+        lastMark: game.lastMark, seen: [...game.seen], ids: [...game.ids].slice(-MAX_IDS),
+        marks: [...game.marks].map(([k, e]) => [k, strip(e)]),
+        turns: game.turns.map((e) => e.key), await: game.await ? game.await.key : null,
+        pending: { seatId: game.pending.seatId, r: rollIds(game.pending.rolls) }, next: game.next,
+      }));
+    } catch (e) {}
+  }
+
+  /* Tallennettu muisti takaisin, jos se on tämän huoneen (ja offline-pelissä
+     tämän pelin). Onko se sittenkin vanhan pelin, ratkeaa onState:n
+     tuoreustarkistuksessa (edistyminen, pelin alku). Merkinnät, joita tila ei
+     enää tunne (peruttu toisaalla), karsitaan. */
+  function restore(state) {
+    if (!store) return null;
+    try {
+      const m = JSON.parse(store.getItem(META_KEY) || 'null');
+      if (!m || m.v !== 1 || m.roomId !== state.id || (m.gameKey || null) !== gameKeyOf(state)) return null;
+      kept = []; keptChars = 0;
+      const rolls = (ids) => (Array.isArray(ids) ? ids : []).map(loadRoll).filter(Boolean);
+      const g = {
+        roomId: m.roomId, gameKey: m.gameKey || null, status: m.status, filled: m.filled || 0, lastMark: m.lastMark || null,
+        seen: new Set(m.seen || []), ids: new Set(m.ids || []), marks: new Map(), turns: [], await: null,
+        pending: { seatId: (m.pending && m.pending.seatId) || null, rolls: rolls(m.pending && m.pending.r) },
+        state, next: m.next || 1,
+      };
+      (m.marks || []).forEach(([k, e]) => {
+        const entry = Object.assign({}, e, { rolls: rolls(e.r) });
+        delete entry.r;
+        g.marks.set(k, entry);
+      });
+      g.turns = (m.turns || []).map((k) => g.marks.get(k)).filter(Boolean);
+      g.await = m.await ? g.marks.get(m.await) || null : null;
+      kept.sort((a, b) => a.id - b.id);
+      const drop = (k) => { g.marks.delete(k); g.seen.delete(k); };
+      if (state.variant && state.variant.twenty) {
+        g.turns = g.turns.filter((e) => {
+          const p = (state.players || []).find((x) => x.seatId === e.seatId);
+          const ok = !!p && e.n <= (p.turns || 0);
+          if (!ok) drop(e.key);
+          return ok;
+        });
+      } else if (!turnGame(state)) {
+        [...g.marks].forEach(([k, e]) => { if (!isFilled(state, e)) drop(k); });
+      }
+      return g;
+    } catch (e) { return null; }
+  }
 
   /* Heitto talteen paikan vuorolle. id (striimin tunniste) estää saman
      heiton tallentumasta kahdesti. */
@@ -94,23 +246,32 @@ window.Replay = (function () {
     if (!game || !seatId || !Array.isArray(trajectory) || trajectory.length < 2) return;
     if (!trajectory[0] || !Array.isArray(trajectory[0].dice) || !trajectory[0].dice.length) return;
     if (id) { if (game.ids.has(id)) return; game.ids.add(id); }
+    const pk = pack(trajectory);
+    pk.id = game.next++;
+    saveRoll(pk);
     const waiting = game.await;
     game.await = null;
-    if (waiting && waiting.seatId === seatId) { waiting.rolls.push(pack(trajectory)); return; }
-    if (game.pending.seatId !== seatId) game.pending = { seatId, rolls: [] };
-    game.pending.rolls.push(pack(trajectory));
+    if (waiting && waiting.seatId === seatId) waiting.rolls.push(pk);
+    else {
+      if (game.pending.seatId !== seatId) game.pending = { seatId, rolls: [] };
+      game.pending.rolls.push(pk);
+    }
+    saveMeta();
   }
 
   /* Huoneen uusi tila: uusi peli tyhjentää muistin, uusi merkintä saa
-     vuoron heitot, peruttu merkintä palauttaa ne vuorolle. */
+     vuoron heitot, peruttu merkintä palauttaa ne vuorolle. Sivun latauksen
+     jälkeen ensimmäinen tila yrittää ensin palauttaa tallennetun muistin. */
   function onState(state) {
     if (!state) return;
+    if (!game) game = restore(state);
     const filled = filledCount(state);
-    const fresh = !game || game.roomId !== state.id ||
+    const fresh = !game || game.roomId !== state.id || game.gameKey !== gameKeyOf(state) ||
       (state.status === 'playing' && game.status !== 'playing') || filled < game.filled - 1;
     if (fresh) {
       if (game) close();
-      game = { roomId: state.id, status: state.status, filled, lastMark: null, seen: new Set(), ids: new Set(), marks: new Map(), turns: [], await: null, pending: noPending(), state };
+      purge();
+      game = { roomId: state.id, gameKey: gameKeyOf(state), status: state.status, filled, lastMark: null, seen: new Set(), ids: new Set(), marks: new Map(), turns: [], await: null, pending: noPending(), state, next: 1 };
     }
     const turns = turnGame(state);
     if (turns) onTurnState(state);
@@ -136,6 +297,7 @@ window.Replay = (function () {
     game.filled = filled;
     game.status = state.status;
     game.state = state;
+    saveMeta();
   }
 
   /* Vuoron loppu (5000: lastMark { seatId, n, pts, bank } tai
