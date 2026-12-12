@@ -15,6 +15,12 @@ window.MpUI = (function () {
   /* Heittoja vuorolla: säännöistä, ei state.maxRolls-kentästä, koska vanha
      palvelin ei sitä lähetä (ja silloin quick puuttuu myös → 3). */
   const maxRollsOf = (state) => window.RoomRules.maxRollsFor(state.variant || {});
+  /* 20 heiton ruudukko: vuoro, jonka riville taulu on viimeksi vieritetty
+     (ks. twentyScroll). */
+  let twScrollKey = '';
+  /* 5000:n vuorohistoria: näin lähellä loppua (px) oleva nauha lasketaan
+     lopussa olevaksi (ks. histScrolls). */
+  const HIST_END_SLACK = 8;
 
   /* Varmistusikkuna pelin omana näkymänä: confirm() ei toimi portaalin
      hiekkalaatikossa. Ilman onOk-kutsua pelkkä ilmoitus OK-napilla. */
@@ -279,11 +285,18 @@ window.MpUI = (function () {
     const S_ = S();
     const tableEl = document.getElementById('mpScoreTable');
     const six = state.variant.sixDice;
+    tableEl.classList.toggle('twGrid', !!state.variant.twenty);
+    tableEl.classList.toggle('fkGrid', !!state.variant.fiveK);
     if (state.variant.fiveK || state.variant.twenty) {
+      /* Taulu piirretään joka tilasta uudestaan, joten 5000:n historianauhojen
+         vierityskohdat otetaan talteen ja palautetaan piirron jälkeen. */
+      const hist = state.variant.fiveK ? histScrolls(tableEl) : null;
       tableEl.innerHTML = state.variant.twenty ? twentyTable(state) : fiveKTable(state);
+      if (hist) restoreHistScrolls(tableEl, hist);
       tableEl.querySelectorAll('[data-rp-key]').forEach((el) => {
         el.addEventListener('click', () => window.Replay.openKey(el.dataset.rpKey));
       });
+      if (state.variant.twenty) twentyScroll(state, tableEl);
       return;
     }
     const twoCol = state.variant.twoCol;
@@ -445,14 +458,19 @@ window.MpUI = (function () {
     if (ownBtn && onToggleOwnCols) ownBtn.addEventListener('click', onToggleOwnCols);
   }
 
-  /* 5000:n tilannetaulu: pelaajien summat, vuorot ja matka tavoitteeseen,
-     ja alla pisteytys. Pöytäkirjaa ei ole. Viimeisintä merkintää ei
-     korosteta: pelaajalla on vain yksi ruutu, joten korostus ei kerro mitään
-     (merkintä näkyy pelaajarivin sirussa). Vuorot lasketaan vuoron alusta:
-     vuorossa olevan luvussa on mukana menossa oleva vuoro, joten ensimmäinen
-     vuoro näkyy 1:nä eikä 0:na (p.turns kasvaa vasta vuoron päättyessä).
-     Pelaajan alla ovat vuorot, jotka laite on nähnyt (Replay.turns):
-     pankitettu potti tai tyhjän heiton "—", ja uusinnat päällä ▶. */
+  /* 5000:n tilannetaulu (table.fkGrid, ks. css/multiplayer.css): pelaajien
+     summat, vuorot ja matka tavoitteeseen, ja alla pisteytys. Pöytäkirjaa ei
+     ole. Viimeisintä merkintää ei korosteta: pelaajalla on vain yksi ruutu,
+     joten korostus ei kerro mitään (merkintä näkyy pelaajarivin sirussa).
+     Vuorot lasketaan vuoron alusta: vuorossa olevan luvussa on mukana menossa
+     oleva vuoro, joten ensimmäinen vuoro näkyy 1:nä eikä 0:na (p.turns kasvaa
+     vasta vuoron päättyessä).
+     Pelaajan alla on hänen vuorohistoriansa (laitteen näkemät vuorot,
+     Replay.turns): pankitettu potti tai tyhjän heiton "—", ja uusinnat
+     päällä ▶. Historia on yhden rivin nauha (.fkHist), jota vieritetään
+     sivusuunnassa pelaajakohtaisesti, joten taulu ei kasva pelin edetessä.
+     Sarakkeet ovat kiinteät (table-layout:fixed), jottei pitkä nauha levitä
+     taulua näytön yli; siksi pisteytysrivit ovat yhtenä soluna. */
   function fiveKTable(state) {
     const K = S().FIVEK;
     const six = state.variant.sixDice;
@@ -469,18 +487,18 @@ window.MpUI = (function () {
         `<td>${(p.turns || 0) + (cur ? 1 : 0)}</td></tr>`;
       const mine = turns.filter((t) => t.seatId === p.seatId);
       if (mine.length) {
-        h += `<tr class="fkTurns"><td colspan="3">${mine.map((t) => {
+        h += `<tr class="fkTurns"><td colspan="3"><div class="fkHist" data-seat="${esc(p.seatId)}">${mine.map((t) => {
           const rp = replayOn() && t.replay;
           const tip = t.bust ? `Tyhjä heitto${t.lost ? ', potti ' + t.lost + ' menetettiin' : ''}` : 'Pankkiin';
           return `<span class="fkTurn${t.bust ? ' bust' : ''}${rp ? ' rp' : ''}" title="${tip}${rp ? ' · toista heitot' : ''}"` +
             `${rp ? ` data-rp-key="${esc(t.key)}"` : ''}>${t.bust ? '—' : t.pts}${rp ? '<span class="rpMark">▶</span>' : ''}</span>`;
-        }).join('')}</td></tr>`;
+        }).join('')}</div></td></tr>`;
       }
     });
     if (playing && state.players.some((p) => (p.total || 0) >= K.TARGET)) {
       h += '<tr class="section"><th colspan="3">Loppukierros — jokainen pelaa yhtä monta vuoroa</th></tr>';
     }
-    const rule = (name, pts) => `<tr class="fkRule"><td colspan="2">${name}</td><td>${pts}</td></tr>`;
+    const rule = (name, pts) => `<tr class="fkRule"><td colspan="3"><div class="fkRuleIn"><span>${name}</span><span>${pts}</span></div></td></tr>`;
     h += '<tr class="section"><th colspan="3">Pisteet</th></tr>';
     h += rule('Ykkönen', K.ONE) + rule('Vitonen', K.FIVE);
     h += rule('Kolme samaa', 'silmäluku × 100') + rule('Kolme ykköstä', 1000);
@@ -492,38 +510,96 @@ window.MpUI = (function () {
     return h + '</tbody>';
   }
 
-  /* 20 heiton tilannetaulu: pelaajien summat ja vuorot (n / 20), ja
-     pelaajan alla laitteen näkemät vuorot kuten 5000:ssa (Replay.turns):
-     vuoron pisteet ja uusinnat päällä ▶. Vuorot lasketaan vuoron alusta
-     kuten 5000:ssa. */
+  /* 5000:n historianauhojen vierityskohdat paikoittain ennen uutta piirtoa:
+     { seatId: { left, atEnd } }. atEnd = nauha oli vieritetty loppuun. */
+  function histScrolls(tableEl) {
+    const out = {};
+    tableEl.querySelectorAll('.fkHist').forEach((el) => {
+      out[el.dataset.seat] = { left: el.scrollLeft, atEnd: el.scrollLeft + el.clientWidth >= el.scrollWidth - HIST_END_SLACK };
+    });
+    return out;
+  }
+
+  /* Piirron jälkeen: lopussa ollut (tai uusi) nauha seuraa loppua, jotta uusin
+     vuoro näkyy; käsin taaksepäin vieritetty pysyy kohdassaan eikä hyppää. */
+  function restoreHistScrolls(tableEl, prev) {
+    tableEl.querySelectorAll('.fkHist').forEach((el) => {
+      const p = prev[el.dataset.seat];
+      el.scrollLeft = !p || p.atEnd ? el.scrollWidth : p.left;
+    });
+  }
+
+  /* 20 heiton ruudukko (table.twGrid, ks. css/multiplayer.css): pelaajat
+     sarakkeina ja vuorot 1–20 riveinä, jotta kapealla näytöllä mikään ei
+     rivity sivusuuntaan. Otsikkorivi pysyy vieritettäessä ylhäällä, ja siinä
+     on pelaajan nimi, summa ja heittojen keskiarvo (summa / pelatut heitot);
+     pelattujen heittojen määrän näkee ruudukon rivinumeroista. Ruudun pisteet
+     tulevat laitteen näkemistä vuoroista (Replay.turns, avain seatId|fk|n):
+     palvelin säilyttää vain summan ja vuorojen määrän, joten vuoro, jota
+     laite ei nähnyt (liittyi kesken, sivu päivitettiin), näkyy pisteenä "·".
+     Uusinnat päällä ruudussa on ▶. Vuorossa olevan seuraava ruutu on
+     kehystetty; viimeisintä merkintää ei korosteta (se näkyy pelaajarivin
+     sirussa). */
   function twentyTable(state) {
     const S_ = S();
     const N = S_.TWENTY_TURNS;
     const six = state.variant.sixDice;
     const playing = state.status === 'playing';
-    const turns = window.Replay ? window.Replay.turns() : [];
     const cats = S_.allCats(six);
-    let h = '<thead><tr><th>20 heittoa</th><th>Summa</th><th>Vuoro</th></tr></thead><tbody>';
+    const seen = {};
+    (window.Replay ? window.Replay.turns() : []).forEach((t) => { seen[t.key] = t; });
+    const curSeat = playing ? state.players[state.current] : null;
+    const nowN = curSeat ? (curSeat.turns || 0) + 1 : 0;
+    const avg = (p) => {
+      const done = p.turns || 0;
+      return done ? ((p.total || 0) / done).toFixed(1).replace('.', ',') : '–';
+    };
+    let h = '<thead><tr><th>#</th>';
     state.players.forEach((p, i) => {
       const cur = playing && i === state.current;
-      const done = p.turns || 0;
-      const pct = Math.min(100, Math.round(done / N * 100));
-      h += `<tr class="fkRow${cur ? ' cur' : ''}"><td><span class="pdot" style="background:${p.color}"></span>${esc(p.username)}${cur ? ' · vuorossa' : ''}</td>` +
-        `<td class="filled"><b>${p.total || 0}</b><div class="fkBar"><i style="width:${pct}%"></i></div></td>` +
-        `<td>${Math.min(N, done + (cur ? 1 : 0))} / ${N}</td></tr>`;
-      const mine = turns.filter((t) => t.seatId === p.seatId);
-      if (mine.length) {
-        h += `<tr class="fkTurns"><td colspan="3">${mine.map((t) => {
-          const rp = replayOn() && t.replay;
-          const cat = cats.find((c) => c.id === t.categoryId);
-          const tip = (t.pts && cat ? cat.name : 'Ei yhdistelmää') + (rp ? ' · toista heitot' : '');
-          return `<span class="fkTurn${t.pts ? '' : ' bust'}${rp ? ' rp' : ''}" title="${esc(tip)}"${rp ? ` data-rp-key="${esc(t.key)}"` : ''}>${t.pts || '—'}${rp ? '<span class="rpMark">▶</span>' : ''}</span>`;
-        }).join('')}</td></tr>`;
-      }
+      h += `<th class="${cur ? 'cur' : ''}">` +
+        `<span class="twName"><span class="pdot" style="background:${p.color}"></span>${esc(p.username)}</span>` +
+        `<span class="twTot">${p.total || 0}</span>` +
+        `<span class="twMeta" title="Keskiarvo / heitto">⌀ <b>${avg(p)}</b></span></th>`;
     });
-    h += '<tr class="section"><th colspan="3">Pisteet</th></tr>';
-    h += `<tr class="fkRule"><td colspan="3">Vuorossa kolme heittoa. Vuoro saa heittonsa parhaan yhdistelmän pisteet (alakerran rivit ilman Sattumaa), ja samaa riviä saa käyttää monta kertaa. Heitto ilman yhdistelmää antaa 0.</td></tr>`;
+    h += '</tr></thead><tbody>';
+    for (let n = 1; n <= N; n++) {
+      h += `<tr class="${n === nowN ? 'twNow' : ''}" data-n="${n}"><td>${n}</td>`;
+      state.players.forEach((p) => {
+        const done = p.turns || 0;
+        if (n > done) {
+          h += `<td class="${curSeat && curSeat.seatId === p.seatId && n === nowN ? 'twNext' : ''}"></td>`;
+          return;
+        }
+        const t = seen[p.seatId + '|fk|' + n];
+        if (!t) {
+          h += '<td class="twCell unk" title="Tämä laite ei nähnyt vuoroa">·</td>';
+          return;
+        }
+        const rp = replayOn() && t.replay;
+        const cat = cats.find((c) => c.id === t.categoryId);
+        const tip = (t.pts && cat ? cat.name : 'Ei yhdistelmää') + (rp ? ' · toista heitot' : '');
+        h += `<td class="twCell${t.pts ? '' : ' bust'}${rp ? ' rp' : ''}" title="${esc(tip)}"${rp ? ` data-rp-key="${esc(t.key)}"` : ''}>` +
+          `${t.pts || '—'}${rp ? '<span class="rpMark">▶</span>' : ''}</td>`;
+      });
+      h += '</tr>';
+    }
+    h += `<tr class="fkRule"><td colspan="${state.players.length + 1}">Vuorossa kolme heittoa. Vuoro saa heittonsa parhaan yhdistelmän pisteet (alakerran rivit ilman Sattumaa), ja samaa riviä saa käyttää monta kertaa. Heitto ilman yhdistelmää antaa 0. ⌀ = pisteiden keskiarvo pelattua heittoa kohti.</td></tr>`;
     return h + '</tbody>';
+  }
+
+  /* Vierittää 20 heiton ruudukon niin, että vuorossa oleva rivi on näkyvissä
+     otsikon alla. Vain kun vuoro vaihtuu (twScrollKey), jottei jokainen
+     tilapäivitys kumoa pelaajan omaa vieritystä. */
+  function twentyScroll(state, tableEl) {
+    const now = tableEl.querySelector('tr.twNow');
+    const board = document.getElementById('board');
+    if (!now || !board || !board.clientHeight) return;
+    const key = state.id + '|' + state.current + '|' + now.dataset.n;
+    if (key === twScrollKey) return;
+    twScrollKey = key;
+    const head = tableEl.tHead ? tableEl.tHead.offsetHeight : 0;
+    board.scrollTop = Math.max(0, now.offsetTop - head - now.offsetHeight * 2);
   }
 
   /* 5000:n vuoron tilanne pikavalintojen paikalla: potti, valinnan pisteet

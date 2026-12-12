@@ -5,7 +5,10 @@
 
    Koko näyttö toimii missä tahansa selaimessa joka sen tuntee (portaalin
    kehys antaa allow="fullscreen"); nappi piilotetaan jos API:a ei ole
-   (iPhone), koska popup-varaväylää ei hiekkalaatikossa ole.
+   (iPhone), koska popup-varaväylää ei hiekkalaatikossa ole. Portaalin oma
+   koko näytön nappi vie näytölle kehyksen eikä pelin dokumenttia, joten
+   peli lukee tilan ja sulkee sen portal-events-pluginilla
+   (portal.fullscreen, setPortal('fullscreen', false)).
 
    Tulostaulu on olemassa vain portaalissa: plugin päättelee pelin
    osoitteesta, joten jatsi.bigbools.fi:ssä sitä ei ladata lainkaan.
@@ -18,6 +21,7 @@
 window.JatsiPortal = (function () {
   const ON_PORTAL = /\.game\.bigbools\.fi$/.test(location.hostname);
   const LB_URL = 'https://plugins.game.bigbools.fi/leaderboard/v1/index.js';
+  const PE_URL = 'https://plugins.game.bigbools.fi/portal-events/v1/index.js';
   const BOARD = 'pisteet';
   const SENT_KEY = 'jatsi.lb.sent';
   /* Pikajatsin heitettävien noppien määrä (scoring.js:n QUICK_DICE). Se on
@@ -31,12 +35,25 @@ window.JatsiPortal = (function () {
     const el = document.documentElement;
     return el.requestFullscreen || el.webkitRequestFullscreen || null;
   };
+  /* Napin kuvakkeet piirrettyinä (SVG) eikä merkkeinä: poistumisen merkki 🗗
+     puuttuu monen puhelimen fontista, jolloin nappi jäi tyhjäksi. Kulmat
+     ulospäin = koko näyttöön, kulmat sisäänpäin = pois koko näytöstä. */
+  const FS_ENTER = 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5';
+  const FS_EXIT = 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5';
+  const fsIcon = (d) => '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.2" ' +
+    `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;margin:auto"><path d="${d}"/></svg>`;
+  /* portal-events portaalissa: kehyksen koko näytön tila ja pyyntö portaalille. */
+  let pe = null;
+  const peReady = ON_PORTAL ? import(PE_URL).then((m) => (pe = m)).catch(() => null) : Promise.resolve(null);
+  const portalFull = () => !!(pe && pe.portal.fullscreen);
   function toggleFullscreen() {
     if (fsElement()) {
       const exit = document.exitFullscreen || document.webkitExitFullscreen;
       if (exit) exit.call(document);
       return;
     }
+    /* Portaalin avaama koko näyttö: vain portaali voi sulkea sen. */
+    if (portalFull()) { pe.setPortal('fullscreen', false); return; }
     const req = fsRequest();
     if (!req) return;
     try {
@@ -50,13 +67,15 @@ window.JatsiPortal = (function () {
     /* Tila piirretään selaimen vastauksesta eikä toiveesta: koko näyttö voi
        päättyä Esc:llä tai eleellä ilman nappia. */
     const sync = () => {
-      const on = !!fsElement();
-      btn.textContent = on ? '🗗' : '⛶';
+      const on = !!fsElement() || portalFull();
+      btn.innerHTML = fsIcon(on ? FS_EXIT : FS_ENTER);
       btn.title = on ? 'Poistu koko näytöstä' : 'Koko näyttö';
+      btn.setAttribute('aria-label', btn.title);
     };
     btn.addEventListener('click', toggleFullscreen);
     document.addEventListener('fullscreenchange', sync);
     document.addEventListener('webkitfullscreenchange', sync);
+    peReady.then((m) => { if (m) m.onPortal('fullscreen', sync); });
     sync();
   }
 
