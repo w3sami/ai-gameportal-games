@@ -92,14 +92,16 @@ window.JatsiPortal = (function () {
      pienempi on parempi). Kenttä erottaa säännöt, joiden tulokset eivät ole
      vertailukelpoisia: `5`, `5-tupla`, `6`, `6-tupla`, pikajatsin
      `pika<N>-…` (N = heitettävät nopat), 5000:n `5000-5`, `5000-6`,
-     järjestysjatsin `jarj-5`, `jarj-6` ja 20 heiton `20-5`, `20-6`.
+     järjestysjatsin `jarj-5`, `jarj-6`, 20 heiton `20-5`, `20-6` ja 20
+     heiton pikajatsin `20-pika<N>-5`, `20-pika<N>-6`. Heittopankki ei ole
+     kentässä vaan rivin datassa (v.pankki), myös 20 heitossa.
      Tunnukset ovat pysyviä (rivit viittaavat niihin) ja SAMAT kuin
      server/leaderboard.js:ssä. */
   const BOARD_TURNS = 'vuorot';
   const boardFor = (variant) => (variant.fiveK ? BOARD_TURNS : BOARD);
   function levelFor({ sixDice, twoCol, quick, fiveK, twenty, ordered }) {
     if (fiveK) return '5000-' + (sixDice ? '6' : '5');
-    if (twenty) return '20-' + (sixDice ? '6' : '5');
+    if (twenty) return '20-' + (quick ? `pika${quickDice()}-` : '') + (sixDice ? '6' : '5');
     if (ordered) return 'jarj-' + (sixDice ? '6' : '5');
     return (quick ? `pika${quickDice()}-` : '') + (sixDice ? '6' : '5') + (twoCol ? '-tupla' : '');
   }
@@ -109,7 +111,8 @@ window.JatsiPortal = (function () {
        { v: { six, tupla, pankki, ravistus, pika }, mode: 'offline'|'verkossa',
          place, of, game: [{ n, s }] }   — game on koko pelin tulos.
      pika on pikajatsissa heitettyjen noppien määrä, muuten false. jarj ja
-     k20 merkitsevät järjestysjatsin ja 20 heittoa.
+     k20 merkitsevät järjestysjatsin ja 20 heittoa; 20 heiton rivillä voi
+     olla myös pika tai pankki.
      5000: v on { six, k5000: true, ravistus } ja game: [{ n, s, t }], jossa
      s on summa ja t pelatut vuorot; rivin tulos (score) on vuorot. */
   function rowData({ variant, mode, players, me }) {
@@ -133,13 +136,18 @@ window.JatsiPortal = (function () {
   function variantTags(d) {
     const v = (d && d.v) || {};
     const tags = [];
+    const quickTags = () => {
+      tags.push(typeof v.pika === 'number' ? `pikajatsi ${v.pika} noppaa` : 'pikajatsi');
+      tags.push(v.six ? 'paras 6' : 'paras 5');
+    };
     if (v.k5000) {
       tags.push('5000', v.six ? '6 noppaa' : '5 noppaa');
     } else if (v.k20 || v.jarj) {
-      tags.push(v.k20 ? '20 heittoa' : 'järjestys', v.six ? '6 noppaa' : '5 noppaa');
+      tags.push(v.k20 ? '20 heittoa' : 'järjestys');
+      if (v.k20 && v.pika) quickTags();
+      else tags.push(v.six ? '6 noppaa' : '5 noppaa');
     } else if (v.pika) {
-      tags.push(typeof v.pika === 'number' ? `pikajatsi ${v.pika} noppaa` : 'pikajatsi');
-      tags.push(v.six ? 'paras 6' : 'paras 5');
+      quickTags();
     } else {
       tags.push(v.six ? '6 noppaa' : '5 noppaa');
     }
@@ -184,12 +192,14 @@ window.JatsiPortal = (function () {
      haettuja rivejä selaimessa, koska palvelimen top() ei suodata datalla —
      siksi kentästä haetaan kaikki rivit (enintään 100 × 2 kt). Sija lasketaan
      näytetyn listan sisällä. Pikajatsista haetaan vain nykyisen noppamäärän
-     kentät.
+     kentät. 20 heiton pikajatsi on oma pelityyppinsä ("20 heittoa pika"),
+     koska sillä on oma kenttänsä.
      5000:n tulos on vuoroja eikä pisteitä, joten sen rivit näkyvät vain kun
      5000 on valittuna, pienin ensin.
      Rivin tagit ovat pelkkää tietoa; valinnat tehdään tagiriviltä. */
+  const KIND_20 = '20 heittoa', KIND_20_QUICK = '20 heittoa pika';
   const GROUPS = {
-    kind: ['tavallinen', 'pikajatsi', 'järjestys', '20 heittoa', '5000'],
+    kind: ['tavallinen', 'pikajatsi', 'järjestys', KIND_20, KIND_20_QUICK, '5000'],
     dice: ['5 noppaa', '6 noppaa'],
     cols: ['yksi sarake', 'tuplasarake'],
     bank: ['heittopankki'],
@@ -198,17 +208,18 @@ window.JatsiPortal = (function () {
   };
   const TAGS = Object.values(GROUPS).flat();
   const groupOf = (tag) => Object.values(GROUPS).find((g) => g.includes(tag)) || [tag];
-  /* Tagit, jotka eivät esiinny samalla rivillä: pikajatsissa, 20 heitossa
-     ja 5000:ssa ei ole heittopankkia, 5000:ssa ja 20 heitossa ei sarakkeita,
-     eikä järjestysjatsissa tuplasaraketta. */
+  /* Tagit, jotka eivät esiinny samalla rivillä: pikajatsissa (myös 20
+     heiton) ja 5000:ssa ei ole heittopankkia, 5000:ssa ja 20 heitossa ei
+     sarakkeita, eikä järjestysjatsissa tuplasaraketta. */
   const CLASH = [
     ['pikajatsi', 'heittopankki'],
     ['5000', 'heittopankki'], ['5000', 'yksi sarake'], ['5000', 'tuplasarake'],
-    ['20 heittoa', 'heittopankki'], ['20 heittoa', 'yksi sarake'], ['20 heittoa', 'tuplasarake'],
+    [KIND_20, 'yksi sarake'], [KIND_20, 'tuplasarake'],
+    [KIND_20_QUICK, 'heittopankki'], [KIND_20_QUICK, 'yksi sarake'], [KIND_20_QUICK, 'tuplasarake'],
     ['järjestys', 'tuplasarake'],
   ];
   /* Pelityypit ilman sarakkeita. */
-  const NO_COLS = new Set(['5000', '20 heittoa']);
+  const NO_COLS = new Set(['5000', KIND_20, KIND_20_QUICK]);
   /* Ryhmät, joista on aina yksi valittuna, ja niiden oletus (ryhmän ensimmäinen). */
   const REQUIRED = ['kind', 'dice', 'cols'];
   const sel = new Set(REQUIRED.map((g) => GROUPS[g][0]));
@@ -240,7 +251,8 @@ window.JatsiPortal = (function () {
     const cols = chosen('cols').length ? chosen('cols') : [GROUPS.cols[0]];
     const out = [];
     kinds.forEach((k) => dice.forEach((d) => (NO_COLS.has(k) ? [null] : cols).forEach((c) => {
-      const variant = { fiveK: k === '5000', quick: k === 'pikajatsi', twenty: k === '20 heittoa', ordered: k === 'järjestys',
+      const variant = { fiveK: k === '5000', quick: k === 'pikajatsi' || k === KIND_20_QUICK,
+        twenty: k === KIND_20 || k === KIND_20_QUICK, ordered: k === 'järjestys',
         sixDice: d === '6 noppaa', twoCol: c === 'tuplasarake' };
       out.push({ board: boardFor(variant), level: levelFor(variant), tags: [k, d].concat(c ? [c] : []) });
     })));
@@ -320,7 +332,8 @@ window.JatsiPortal = (function () {
      siltä osin kuin ne sopivat pelityyppiin. */
   function openOn(wrap, variant, ids) {
     ['kind', 'dice', 'cols'].forEach((g) => GROUPS[g].forEach((t) => sel.delete(t)));
-    pickTag(variant.fiveK ? '5000' : variant.twenty ? '20 heittoa' : variant.ordered ? 'järjestys' : variant.quick ? 'pikajatsi' : 'tavallinen');
+    pickTag(variant.fiveK ? '5000' : variant.twenty ? (variant.quick ? KIND_20_QUICK : KIND_20)
+      : variant.ordered ? 'järjestys' : variant.quick ? 'pikajatsi' : 'tavallinen');
     pickTag(variant.sixDice ? '6 noppaa' : '5 noppaa');
     if (!variant.fiveK && !variant.twenty) pickTag(variant.twoCol ? 'tuplasarake' : 'yksi sarake');
     /* Heittopankki pelin mukaan: pankkipelin rivit näkyvät vain se valittuna. */
