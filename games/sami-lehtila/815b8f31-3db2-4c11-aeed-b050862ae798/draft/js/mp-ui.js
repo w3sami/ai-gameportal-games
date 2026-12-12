@@ -500,19 +500,20 @@ window.MpUI = (function () {
   /* 20 heiton ruudukko (table.twGrid, ks. css/multiplayer.css): pelaajat
      sarakkeina ja vuorot 1–20 riveinä, jotta kapealla näytöllä mikään ei
      rivity sivusuuntaan. Otsikkorivi pysyy vieritettäessä ylhäällä, ja siinä
-     on pelaajan nimi, summa, pelatut heitot (n/20) ja heittojen keskiarvo
-     (summa / pelatut heitot). Ruudun pisteet tulevat laitteen näkemistä
-     vuoroista (Replay.turns, avain seatId|fk|n): palvelin säilyttää vain
-     summan ja vuorojen määrän, joten vuoro, jota laite ei nähnyt (liittyi
-     kesken, sivu päivitettiin), näkyy pisteenä "·". Uusinnat päällä ruudussa
-     on ▶. Vuorossa olevan seuraava ruutu on kehystetty. */
+     on pelaajan nimi, summa ja heittojen keskiarvo (summa / pelatut heitot);
+     pelattujen heittojen määrän näkee ruudukon rivinumeroista. Ruudun pisteet
+     tulevat laitteen näkemistä vuoroista (Replay.turns, avain seatId|fk|n):
+     palvelin säilyttää vain summan ja vuorojen määrän, joten vuoro, jota
+     laite ei nähnyt (liittyi kesken, sivu päivitettiin), näkyy pisteenä "·".
+     Uusinnat päällä ruudussa on ▶. Vuorossa olevan seuraava ruutu on
+     kehystetty; viimeisintä merkintää ei korosteta (se näkyy pelaajarivin
+     sirussa). */
   function twentyTable(state) {
     const S_ = S();
     const N = S_.TWENTY_TURNS;
     const six = state.variant.sixDice;
     const playing = state.status === 'playing';
     const cats = S_.allCats(six);
-    const lm = state.lastMark;
     const seen = {};
     (window.Replay ? window.Replay.turns() : []).forEach((t) => { seen[t.key] = t; });
     const curSeat = playing ? state.players[state.current] : null;
@@ -527,7 +528,6 @@ window.MpUI = (function () {
       h += `<th class="${cur ? 'cur' : ''}">` +
         `<span class="twName"><span class="pdot" style="background:${p.color}"></span>${esc(p.username)}</span>` +
         `<span class="twTot">${p.total || 0}</span>` +
-        `<span class="twMeta" title="Pelatut heitot">${Math.min(N, p.turns || 0)}/${N}</span>` +
         `<span class="twMeta" title="Keskiarvo / heitto">⌀ <b>${avg(p)}</b></span></th>`;
     });
     h += '</tr></thead><tbody>';
@@ -539,16 +539,15 @@ window.MpUI = (function () {
           h += `<td class="${curSeat && curSeat.seatId === p.seatId && n === nowN ? 'twNext' : ''}"></td>`;
           return;
         }
-        const last = lm && lm.seatId === p.seatId && lm.n === n ? ' lastMark' : '';
         const t = seen[p.seatId + '|fk|' + n];
         if (!t) {
-          h += `<td class="twCell unk${last}" title="Tämä laite ei nähnyt vuoroa">·</td>`;
+          h += '<td class="twCell unk" title="Tämä laite ei nähnyt vuoroa">·</td>';
           return;
         }
         const rp = replayOn() && t.replay;
         const cat = cats.find((c) => c.id === t.categoryId);
         const tip = (t.pts && cat ? cat.name : 'Ei yhdistelmää') + (rp ? ' · toista heitot' : '');
-        h += `<td class="twCell${t.pts ? '' : ' bust'}${last}${rp ? ' rp' : ''}" title="${esc(tip)}"${rp ? ` data-rp-key="${esc(t.key)}"` : ''}>` +
+        h += `<td class="twCell${t.pts ? '' : ' bust'}${rp ? ' rp' : ''}" title="${esc(tip)}"${rp ? ` data-rp-key="${esc(t.key)}"` : ''}>` +
           `${t.pts || '—'}${rp ? '<span class="rpMark">▶</span>' : ''}</td>`;
       });
       h += '</tr>';
