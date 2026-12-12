@@ -27,6 +27,10 @@
      siivoaa lipun pois (sanitizeVariant), ja siitä kerrotaan pelaajalle. */
   let requestedQuick = null;
   let requestedFiveK = null; // sama 5000-pelille
+  /* Sama 20 heiton lisävalinnoille: { quick, bank } kun huoneeseen pyydettiin
+     20 heittoa. Palvelin, joka ei vielä tunne yhdistelmää, siivoaa
+     pikajatsin tai heittopankin pois ja luo tavallisen 20 heiton. */
+  let requestedTwenty = null;
 
   if (window.MpSettings) {
     window.MpSettings.load();
@@ -60,13 +64,16 @@
   function setLobbyError(msg) { document.getElementById('lobbyError').textContent = msg || ''; }
 
   /* Pelityyppejä (pikajatsi, järjestys, 20 heittoa, 5000) on valittuna
-     enintään yksi: valinta poistaa muut. Sääntöruudut, jotka eivät sovi
-     pelityyppiin, harmaantuvat ja tyhjenevät: tuplasarake on vain
-     tavallisessa ja pikajatsissa, ja heittopankki vain tavallisessa ja
-     järjestysjatsissa. Sama sääntö on room-rules.js:n sanitizeVariantissa.
+     enintään yksi: valinta poistaa muut. Poikkeus on pikajatsi ja 20
+     heittoa, jotka käyvät yhteen (20 heittoa pikajatsina, ks. TOGETHER).
+     Sääntöruudut, jotka eivät sovi pelityyppiin, harmaantuvat ja
+     tyhjenevät: tuplasarake on vain tavallisessa ja pikajatsissa, ja
+     heittopankki kaikissa paitsi pikajatsissa ja 5000:ssa. Sama sääntö on
+     room-rules.js:n sanitizeVariantissa.
      pre = ruutujen tunnisteen alku (off, variant, rematch), changed =
      muuttunut ruutu ilman alkua. */
   const GAME_TYPES = ['Quick', 'Ordered', 'Twenty', 'FiveK'];
+  const TOGETHER = (a, b) => (a === 'Quick' && b === 'Twenty') || (a === 'Twenty' && b === 'Quick');
   function syncVariantBoxes(pre, changed) {
     const box = (name) => document.getElementById(pre + name);
     const off = (el, on) => {
@@ -75,11 +82,11 @@
       el.parentElement.style.opacity = on ? .45 : '';
     };
     if (GAME_TYPES.includes(changed) && box(changed).checked) {
-      GAME_TYPES.forEach((t) => { if (t !== changed) box(t).checked = false; });
+      GAME_TYPES.forEach((t) => { if (t !== changed && !TOGETHER(t, changed)) box(t).checked = false; });
     }
     const fiveK = box('FiveK').checked, twenty = box('Twenty').checked, ordered = box('Ordered').checked;
     off(box('TwoCol'), fiveK || twenty || ordered);
-    off(box('Bank'), fiveK || twenty || box('Quick').checked);
+    off(box('Bank'), fiveK || box('Quick').checked);
   }
   const readVariant = (pre) => ({
     fiveK: document.getElementById(pre + 'FiveK').checked,
@@ -429,8 +436,9 @@
     const variant = readVariant('variant');
     requestedQuick = variant.quick;
     requestedFiveK = variant.fiveK;
+    requestedTwenty = variant.twenty ? { quick: variant.quick, bank: variant.bank } : null;
     window.MpGame.createRoom(name, max, variant, (res) => {
-      if (!res.ok) { requestedQuick = requestedFiveK = null; setLobbyError(res.error); return; }
+      if (!res.ok) { requestedQuick = requestedFiveK = requestedTwenty = null; setLobbyError(res.error); return; }
       showView('room');
     });
   });
@@ -559,6 +567,21 @@
         requestedQuick = null;
       }
       requestedFiveK = null;
+    }
+    if (requestedTwenty !== null && !state.local) {
+      const v = state.variant || {};
+      const missing = [
+        requestedTwenty.quick && !v.quick ? 'pikajatsia' : '',
+        requestedTwenty.bank && !v.bank ? 'heittopankkia' : '',
+      ].filter(Boolean);
+      if (v.twenty && missing.length) {
+        window.MpUI.dialog({
+          title: 'Ei vielä verkossa',
+          text: `Palvelin ei vielä tunne 20 heiton ${missing.join(' eikä ')}, joten huone luotiin ilman sitä. Yhdistelmää voi pelata jo tällä laitteella.`,
+        });
+        requestedQuick = null;
+      }
+      requestedTwenty = null;
     }
     if (requestedQuick !== null && !state.local) {
       if (requestedQuick && !(state.variant && state.variant.quick)) {
