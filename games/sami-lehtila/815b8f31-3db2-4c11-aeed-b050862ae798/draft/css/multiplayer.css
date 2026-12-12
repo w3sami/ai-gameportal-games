@@ -181,6 +181,24 @@ td.rp, .ug.rp { cursor:pointer; }
 .fkTurn.rp { cursor:pointer;border-color:var(--gold); }
 .fkTurn .rpMark { font-size:.8em;margin-left:2px; }
 
+/* ---------- 5000: tilannetaulu (MpUI.fiveKTable) ----------
+   Sarakkeet ovat kiinteät (table-layout:fixed), jottei pelaajan
+   vuorohistoria levitä taulua näytön yli. Historia (.fkHist) on yhden rivin
+   nauha, jota vieritetään sivusuunnassa pelaajakohtaisesti; vierityspalkki
+   on piilossa, ja vierityskohdan säilytys on mp-ui.js:ssä (histScrolls). */
+table.fkGrid { table-layout:fixed; }
+.fkGrid thead th:nth-child(2) { width:36%; }
+.fkGrid thead th:nth-child(3) { width:4.6em; }
+.fkGrid .fkRow td:first-child { overflow:hidden;text-overflow:ellipsis; }
+.fkHist {
+  display:flex;gap:5px;overflow-x:auto;overflow-y:hidden;padding-bottom:4px;
+  -webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:none;
+}
+.fkHist::-webkit-scrollbar { display:none; }
+.fkHist .fkTurn { flex:none;margin:0; }
+.fkRuleIn { display:flex;justify-content:space-between;align-items:baseline;gap:12px;white-space:normal; }
+.fkRuleIn span:last-child { flex:none;text-align:right; }
+
 /* ---------- 20 heittoa: pystyruudukko (MpUI.twentyTable) ----------
    Pelaajat sarakkeina, vuorot 1–20 riveinä. Sarakkeet ovat tasalevyisiä
    (table-layout:fixed), joten kuusikin pelaajaa mahtuu kapealle näytölle
