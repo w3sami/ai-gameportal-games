@@ -186,12 +186,13 @@ td.rp, .ug.rp { cursor:pointer; }
    (table-layout:fixed), joten kuusikin pelaajaa mahtuu kapealle näytölle
    ilman sivuttaisvieritystä. Otsikkorivi eli pisteosio (nimi, summa,
    keskiarvo) pysyy ylhäällä styles.css:n sticky-otsikon varassa. Sen
-   alareuna on solun sisään piirretty varjo (inset), koska sticky-solun
-   oma reunaviiva jää border-collapse-taulussa vierittäessä paikalleen. */
+   alareunan ohut viiva on solun sisään piirretty varjo (inset), koska
+   sticky-solun oma reunaviiva jää border-collapse-taulussa vierittäessä
+   paikalleen. */
 table.twGrid { table-layout:fixed; }
 .twGrid th, .twGrid td { padding:4px 2px;font-variant-numeric:tabular-nums; }
 .twGrid th:first-child, .twGrid td:first-child { width:2.1em;text-align:center;font-size:.75rem; }
-.twGrid thead th { vertical-align:top;padding:5px 2px 9px;font-weight:600;border-bottom:none;box-shadow:inset 0 -2px 0 var(--gold); }
+.twGrid thead th { vertical-align:top;padding:5px 2px 7px;font-weight:600;border-bottom:none;box-shadow:inset 0 -1px 0 var(--gold); }
 .twGrid thead th:first-child { vertical-align:middle;color:var(--dim); }
 .twName { display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.75rem; }
 .twName .pdot { width:9px;height:9px;margin-right:3px; }
