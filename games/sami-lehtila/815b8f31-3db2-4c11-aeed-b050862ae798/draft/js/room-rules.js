@@ -23,6 +23,7 @@
    PIKAJATSI (variant.quick): vuorolla yksi heitto 10 nopalla, ei lukitusta
    eikä pankkia. Pöytäkirja on tavallinen 5 tai 6 nopan pöytäkirja, ja rivi
    lasketaan heiton parhaalla 5 (6) nopan valinnalla (ks. scoring.js).
+   Pikajatsi käy myös 20 heittoon (ks. alla).
 
    5000 (variant.fiveK): oma pelityyppinsä 5 tai 6 nopalla, ilman
    pöytäkirjaa. Paikalla on summa (seat.total) ja pelatut vuorot
@@ -46,6 +47,11 @@
    pöytäkirjaa. Merkintä antaa vuorolle heiton parhaan yhdistelmän pisteet
    (Scoring.bestCat) paikan summaan (seat.total), ja peli päättyy, kun
    jokainen on pelannut Scoring.TWENTY_TURNS vuoroa (seat.turns).
+   Heittopankki (variant.bank) toimii siinä kuten pöytäkirjapelissä:
+   vuorolla käyttämättä jääneet heitot kertyvät paikan pankkiin (seat.bank),
+   josta saa lisäheittoja kolmen jälkeen. Pikajatsina (variant.quick)
+   vuorolla on yksi heitto QUICK_DICE nopalla, ja paras yhdistelmä lasketaan
+   heiton parhaista 5 (6) nopasta; silloin pankkia ei ole.
    ============================================================ */
 (function (root) {
   const Scoring = (typeof module !== 'undefined' && module.exports)
@@ -60,10 +66,11 @@
   function sanitizeVariant(v) {
     v = v || {};
     const fiveK = !!v.fiveK;
-    /* Pelityyppi on yksi: 5000, 20 heittoa, järjestysjatsi tai tavallinen. */
+    /* Pelityyppi on yksi: 5000, 20 heittoa, järjestysjatsi tai tavallinen.
+       Pikajatsi on heittotapa, joka käy tavalliseen peliin ja 20 heittoon. */
     const twenty = !!v.twenty && !fiveK;
     const ordered = !!v.ordered && !fiveK && !twenty;
-    const quick = !!v.quick && !fiveK && !twenty && !ordered;
+    const quick = !!v.quick && !fiveK && !ordered;
     return {
       /* 5000:ssa ei ole pöytäkirjaa eikä heittomäärää, joten pikajatsi,
          sarakkeet ja heittopankki eivät koske sitä. */
@@ -74,7 +81,7 @@
       twoCol: !!v.twoCol && !fiveK && !twenty && !ordered,
       sixDice: !!v.sixDice,
       /* Pikajatsissa on vuorolla yksi heitto, joten pankkiin ei kertyisi mitään. */
-      bank: !!v.bank && !quick && !fiveK && !twenty,
+      bank: !!v.bank && !quick && !fiveK,
       quick,
       rollMode: ROLL_MODES.includes(v.rollMode) ? v.rollMode : 'charge',
     };
@@ -487,11 +494,12 @@
 
   /* 20 heittoa: vuoro saa heiton parhaan rivin pisteet. Viimeisin
      merkintä on { seatId, n, categoryId, pts }, jossa n on paikan vuoron
-     numero. */
+     numero. Heittopankilla käyttämättä jääneet heitot menevät pankkiin
+     kuten pöytäkirjapelissä. */
   function scoreTwenty(room, p) {
     const best = Scoring.bestCat(room.diceValues, room.variant.sixDice);
     const undo = {
-      userId: p.userId, seatId: p.seatId, total: p.total || 0, turns: p.turns || 0,
+      userId: p.userId, seatId: p.seatId, total: p.total || 0, turns: p.turns || 0, bank: p.bank || 0,
       current: room.current, rollsUsed: room.rollsUsed,
       diceValues: room.diceValues.slice(), held: room.held.slice(),
       seats: room.players.map(x => x.seatId).join(','),
@@ -500,6 +508,7 @@
     p.total = (p.total || 0) + best.pts;
     p.turns = (p.turns || 0) + 1;
     room.lastMark = { seatId: p.seatId, n: p.turns, categoryId: best.id, pts: best.pts };
+    if (room.variant.bank) p.bank = (p.bank || 0) + Math.max(0, maxRollsFor(room.variant) - room.rollsUsed);
     resetTurn(room);
     room.current = (room.current + 1) % room.players.length;
     advanceIfCurrentFinished(room);
@@ -523,8 +532,11 @@
       room.lastScore = null;
       throw new Error('Pelaajat ovat vaihtuneet, joten merkintää ei voi enää perua.');
     }
-    if (room.variant.twenty) { p.total = u.total; p.turns = u.turns; }
-    else { delete p.scs[u.col][u.categoryId]; p.bank = u.bank; }
+    if (room.variant.twenty) {
+      p.total = u.total; p.turns = u.turns;
+      /* Ennen heittopankkia tallennetussa merkinnässä pankkia ei ole. */
+      if (u.bank !== undefined) p.bank = u.bank;
+    } else { delete p.scs[u.col][u.categoryId]; p.bank = u.bank; }
     room.current = u.current;
     room.rollsUsed = u.rollsUsed;
     room.diceValues = u.diceValues.slice();
