@@ -42,6 +42,7 @@ window.MpGame = (function () {
   /* Oman heiton striimi: tunniste ja montako kehystä on jo lähetetty. */
   let streamId = null, streamSent = 0, streamOpen = false;
   const STREAM_CHUNK = 3; // kehystä palassa: 10 Hz:llä pala 0,3 s välein
+  const STREAM_CHUNK_MS = 300; // tai näin paljon heittoa, vaikka kehyksiä olisi vähemmän
   /* Viimeisin muun heitto, joka on toistettu lopputulokseen asti. Palvelin
      lähettää huoneeseen palaavalle vuoron viimeisen heiton (server/
      roll-memory.js); jo nähtyä ei toisteta uudestaan. */
@@ -377,12 +378,15 @@ window.MpGame = (function () {
   /* Oman heiton kehykset muille heiton aikana, STREAM_CHUNK kehystä kerrallaan
      (ks. dice3d.js:n streamFrames). Ensimmäinen pala lähtee heti ensimmäisestä
      kehyksestä, jotta muut laitteet tietävät heiton alkaneen (Peru-nappi
-     piiloon) ilman 0,3 s viivettä. Viimeinen vajaa pala jää lähettämättä:
-     lopullinen nauhoitus game:rollissa kattaa sen. */
+     piiloon) ilman 0,3 s viivettä. Pala lähtee, kun lähettämättä on
+     STREAM_CHUNK kehystä tai STREAM_CHUNK_MS heittoa: pitkän heiton harvat
+     kehykset (dice3d.js, recordInterval) lähtevät näin yksitellen. Viimeinen
+     vajaa pala jää lähettämättä: lopullinen nauhoitus game:rollissa kattaa sen. */
   function streamRoll(frames) {
     if (!remote || !socket || !streamOpen || !streamId || !Array.isArray(frames)) return;
     if (frames.length <= streamSent) return;
-    if (streamSent > 0 && frames.length - streamSent < STREAM_CHUNK) return;
+    if (streamSent > 0 && frames.length - streamSent < STREAM_CHUNK &&
+        frames[frames.length - 1].t - frames[streamSent - 1].t < STREAM_CHUNK_MS) return;
     socket.emit('game:rollStream', { roomId: currentRoomId, id: streamId, from: streamSent, frames: frames.slice(streamSent) });
     streamSent = frames.length;
   }
