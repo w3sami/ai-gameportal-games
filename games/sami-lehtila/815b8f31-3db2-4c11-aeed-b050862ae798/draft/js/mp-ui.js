@@ -612,11 +612,27 @@ window.MpUI = (function () {
 
   /* 5000:n vuoron tilanne pikavalintojen paikalla: potti, valinnan pisteet
      ja pankitusnappi. Muille kuin vuorossa olevalle samat tiedot ilman
-     nappia. Piilossa heiton ajan (rolling, ks. renderQuickPicks). */
+     nappia. Heiton aikana (rolling, ks. renderQuickPicks) näkyy vain potti,
+     joka heittoon lähti (fkRollPot): edellinen potti ja valinta, jotka
+     heitto siirtää pottiin. Palvelimen uutta tilaa ei näytetä ennen kuin
+     nopat ovat pysähtyneet, koska tyhjä heitto nollaa sen potin. */
+  let fkRollPot = null; /* { current, pot } */
   function fiveKPicks(state, isMyTurn, rolling, qpEl, hintEl, onPick) {
     const f = state.fiveK;
-    if (state.status !== 'playing' || !f || state.rollsUsed === 0 || rolling) { if (hintEl) hintEl.style.display = ''; return; }
     const pill = (text, cls) => { const e = document.createElement('button'); e.className = 'qp ' + cls; e.textContent = text; qpEl.appendChild(e); return e; };
+    const showHint = () => { if (hintEl) hintEl.style.display = ''; };
+    if (state.status !== 'playing' || !f) { fkRollPot = null; showHint(); return; }
+    if (rolling) {
+      const carried = fkRollPot && fkRollPot.current === state.current ? fkRollPot.pot : 0;
+      if (!carried) { showHint(); return; }
+      const p = pill(`Potti ${carried}`, 'watch');
+      p.disabled = true; p.tabIndex = -1;
+      qpEl.classList.add('show');
+      if (hintEl) hintEl.style.display = 'none';
+      return;
+    }
+    if (state.rollsUsed === 0) { fkRollPot = null; showHint(); return; }
+    fkRollPot = { current: state.current, pot: f.pot + f.sel };
     const info = pill(`Potti ${f.pot}` + (f.sel ? ` + ${f.sel}` : ''), 'watch');
     info.disabled = true; info.tabIndex = -1;
     if (f.canBank) {

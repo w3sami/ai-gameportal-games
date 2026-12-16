@@ -36,11 +36,11 @@ window.Dice3D = (function () {
   /* ---------- tila ---------- */
   let rolling = false, settled = false, charging = false, chargeT = 0;
   let diceValues = [0,0,0,0,0,0];
-  /* settleT ja rollT ovat SIMULOITUA aikaa (sekunteja, jotka fysiikka on
-     edennyt), eivät seinäkelloa: hitaalla laitteella ruutu kestää pidempään
-     kuin fysiikka sen aikana etenee (dt on rajattu, ks. loop), joten
-     seinäkello ehtisi aikarajaan noppien vielä pyöriessä. */
-  let nudgeAvailable = false, settleT = 0, rollT = 0, nudges = 0;
+  /* settleT, rollT ja nopan stuckT ovat SIMULOITUA aikaa (sekunteja, jotka
+     fysiikka on edennyt), eivät seinäkelloa: hitaalla laitteella ruutu kestää
+     pidempään kuin fysiikka sen aikana etenee (dt on rajattu, ks. loop), joten
+     seinäkellolla hidastumisraja tulisi vastaan noppien vielä pyöriessä. */
+  let nudgeAvailable = false, settleT = 0, rollT = 0;
   let shakeT = 0, shakeAmp = 0;
   let last = performance.now();
 
@@ -60,8 +60,21 @@ window.Dice3D = (function () {
      aikana (kiinteä aikaväli, ei sidottu ruudunpäivitysnopeuteen). Pienempi arvo
      = pienempi tiedonsiirto mutta karkeampi liike toisilla asiakkailla (ne
      interpoloivat pehmeästi näytteiden välillä joka tapauksessa) — säädettävissä
-     tästä yhdestä kohdasta jos toisto näyttää nykiseltä tai liian raskaalta. */
+     tästä yhdestä kohdasta jos toisto näyttää nykiseltä tai liian raskaalta.
+
+     Heitolla ei ole aikarajaa, joten pitkä heitto harvennetaan eikä katkaista:
+     REC_FULL kehyksen jälkeen väli kaksinkertaistuu aina, kun edellisen
+     tahdin kehyksiä on kertynyt puolet edellisestä määrästä (30 s
+     kullakin tahdilla), kunnes väli on REC_MAX_DT. Kehykset vain lisätään
+     loppuun, joten striimin järjestysnumerot pysyvät ennallaan. REC_MAX_DT
+     pysyy katsojan STREAM_STALL_MS:n alla. */
   const RECORD_HZ = 10, RECORD_DT = 1 / RECORD_HZ;
+  const REC_FULL = 300, REC_MAX_DT = 1.6;
+  function recordInterval(n) {
+    let dt = RECORD_DT, lim = REC_FULL, step = REC_FULL / 2;
+    while (n >= lim && dt < REC_MAX_DT) { dt *= 2; lim += step; step /= 2; }
+    return dt;
+  }
   let recording = false, recFrames = [], recStart = 0, recAccum = 0;
   /* Nauhoituksen äänet: nopan kolahdukset [aika ms nauhoituksen alusta,
      voimakkuus] edellisen kehyksen jälkeen. Ne kulkevat seuraavan kehyksen
@@ -441,7 +454,7 @@ window.Dice3D = (function () {
       d.ring.visible = d.held;
     });
     diceValues = activeDice().map(d => d.value);
-    settleT = 0; nudges = 0; rollT = 0; activeDice().forEach(d => { d.stuckT = 0; });
+    settleT = 0; rollT = 0; activeDice().forEach(d => { d.stuckT = 0; });
     /* Jatka SAMAA nauhoitusta (recFrames) alkuperäisestä taulukosta —
        recStart siirretään taaksepäin niin että seuraava captureFrame
        laskee ajan jatkuvasti siitä mihin viimeinen tallennettu kehys jäi. */
@@ -565,13 +578,16 @@ window.Dice3D = (function () {
   }
   function isNudgeAvailable() { return nudgeAvailable; }
 
-  /* ---------- Nauhoitus ---------- */
+  /* ---------- Nauhoitus ----------
+     Kehyksen luvut pyöristetään (sijainti 0,001, kiertymä 0,0001), jotta
+     pitkäkin nauhoitus mahtuu yhteen viestiin. */
+  const r3 = (x) => Math.round(x * 1e3) / 1e3, r4 = (x) => Math.round(x * 1e4) / 1e4;
   function captureFrame(t) {
     const frame = {
-      t,
+      t: Math.round(t),
       dice: activeDice().map(d => ({
-        p: [d.body.position.x, d.body.position.y, d.body.position.z],
-        q: [d.body.quaternion.x, d.body.quaternion.y, d.body.quaternion.z, d.body.quaternion.w],
+        p: [r3(d.body.position.x), r3(d.body.position.y), r3(d.body.position.z)],
+        q: [r4(d.body.quaternion.x), r4(d.body.quaternion.y), r4(d.body.quaternion.z), r4(d.body.quaternion.w)],
       })),
     };
     if (recSounds.length) { frame.s = recSounds; recSounds = []; }
@@ -651,7 +667,7 @@ window.Dice3D = (function () {
       b.velocity.set((Math.random()-.5)*4*P, -1-Math.random()*2, (-7-Math.random()*4)*P);
       randSpin(b,P);
     });
-    settleT=0; rollT=0; nudges=0; activeDice().forEach(d=>{ d.stuckT=0; });
+    settleT=0; rollT=0; activeDice().forEach(d=>{ d.stuckT=0; });
     if (record) beginRecording(); else recording = false;
   }
 
@@ -701,7 +717,7 @@ window.Dice3D = (function () {
       b.velocity.set((Math.random()-.5)*4*P, -1-Math.random()*2, (-6-Math.random()*4)*P);
       randSpin(b,P);
     });
-    settleT=0; rollT=0; nudges=0; activeDice().forEach(d=>{ d.stuckT=0; });
+    settleT=0; rollT=0; activeDice().forEach(d=>{ d.stuckT=0; });
     if (!record) recording = false;
     else if (!recording) beginRecording();
   }
@@ -711,22 +727,27 @@ window.Dice3D = (function () {
     charging=false; releasePending=null;
   }
 
-  /* Heiton asettuminen. Noppaa ei koskaan pysäytetä eikä oikaista: heitto
-     päättyy vasta, kun nopat ovat itse pysähtyneet. Ainoa väliintulo on
-     lisävauhti (nudgeStuck) nopalle, joka on vinossa (yläpinta ei
-     vaakatasossa) tai toisen päällä.
+  /* Heiton asettuminen. Heitolla ei ole aikarajaa: heitto päättyy vasta, kun
+     jokainen vapaa noppa on pysähtynyt ja makaa suorassa lattialla.
+     Liikkuvaa noppaa odotetaan. Vauhdikasta noppaa ei pysäytetä eikä
+     mitään noppaa oikaista. Väliintuloja on kaksi:
 
-     Jumiutunut noppa tönäistään heti, kun se on liikkunut vain vähän
-     STUCK_NUDGE_S yhtäjaksoisesti, vaikka muut nopat tai se itse värisisi
-     yli pysähtymisrajan (.12/.15). Rajat STUCK_V/STUCK_AV ovat väljemmät
-     kuin pysähtymisen: jumissa olevan nopan värinä on mitattuna 0,02–0,3.
-     SETTLE_TIMEOUT_S:n jälkeen pysähtymiseksi riittää värinä STUCK_V/STUCK_AV:n
-     alla, jotta seinää vasten väräjävä noppa ei pidä heittoa auki; oikeasti
-     pyörivä noppa pitää. HARD_TIMEOUT_S ja MAX_NUDGES ovat vain
-     varmistuksia fysiikan virhetilaa vastaan: silloin heitto päättyy nopat
-     siinä asennossa kuin ne ovat, ja silmäluku on ylimpänä oleva sivu. */
-  const STUCK_NUDGE_S = 1, STUCK_V = 0.45, STUCK_AV = 0.6, SETTLE_TIMEOUT_S = 6.5;
-  const HARD_TIMEOUT_S = 20, MAX_NUDGES = 20;
+     - Jumiutunut noppa (vinossa eli yläpinta ei vaakatasossa, tai toisen
+       päällä) saa lisävauhtia (nudgeStuck), kun se on liikkunut vain vähän
+       STUCK_NUDGE_S yhtäjaksoisesti, vaikka muut nopat tai se itse värisisi
+       yli pysähtymisrajan (REST_V/REST_AV). Tönäisyjä annetaan niin monta
+       kuin tarvitaan.
+     - SLOW_AFTER_S:n jälkeen pysähtymiseksi riittää hidas liike, alle
+       STUCK_V/STUCK_AV: seinää vasten väräjävä tai hiljaa valuva noppa ei
+       pidä heittoa auki. Heiton päättyessä tällaisen nopan jäljellä oleva
+       liike nollataan, jotta heittäjän ruudulla ei tapahdu mitään, mitä
+       nauhoituksessa ei ole.
+
+     Rajat STUCK_V/STUCK_AV ovat väljemmät kuin pysähtymisen: jumissa olevan
+     nopan värinä on mitattuna 0,02–0,3. Tönäisy aloittaa SLOW_AFTER_S:n
+     alusta (rollT). */
+  const STUCK_NUDGE_S = 1, STUCK_V = 0.45, STUCK_AV = 0.6, SLOW_AFTER_S = 6.5;
+  const REST_V = .12, REST_AV = .15;
   /* Heitto on asettunut, kun mikään vapaa noppa ei ole liikkunut tähän aikaan. */
   const SETTLE_REST_S = 25/60;
   const REST_Y = HALF + 0.06;
@@ -772,8 +793,8 @@ window.Dice3D = (function () {
     if(!rolling) return;
     const free = activeDice().filter(d=>!d.held);
     rollT += dt;
-    const late = rollT>SETTLE_TIMEOUT_S;
-    const limV = late ? STUCK_V : .12, limAV = late ? STUCK_AV : .15;
+    const slowOk = rollT > SLOW_AFTER_S;
+    const limV = slowOk ? STUCK_V : REST_V, limAV = slowOk ? STUCK_AV : REST_AV;
     const moving = free.some(d=>
       d.body.velocity.length()>limV || d.body.angularVelocity.length()>limAV
     );
@@ -783,19 +804,18 @@ window.Dice3D = (function () {
       d.stuckT = slow && isStuckPose(d) ? (d.stuckT||0)+dt : 0;
     });
     const stuck = free.filter(d=>d.stuckT>=STUCK_NUDGE_S);
-    if(stuck.length && nudges<MAX_NUDGES){
-      nudges++;
+    if(stuck.length){
       nudgeStuck(stuck);
       return;
     }
-    if(settleT<SETTLE_REST_S && rollT<HARD_TIMEOUT_S) return;
+    if(settleT<SETTLE_REST_S) return;
     const bad = free.filter(isStuckPose);
-    if(bad.length && nudges<MAX_NUDGES && rollT<HARD_TIMEOUT_S){
-      nudges++;
+    if(bad.length){
       nudgeStuck(bad);
       return;
     }
     rolling=false; settled=true;
+    free.forEach(d=>{ d.body.velocity.setZero(); d.body.angularVelocity.setZero(); });
     activeDice().forEach(d=>{ d.value = topFace(d.mesh).val; });
     diceValues = activeDice().map(d=>d.value);
     let trajectory = null;
@@ -875,10 +895,17 @@ window.Dice3D = (function () {
   function playTrajectory(trajectory, values, streamId) {
     /* Striimattu toisto on jo käynnissä tälle heitolle: lopullinen nauhoitus
        korvaa kertyneet kehykset (samat kehykset, vähintään yhtä monta), ja
-       toisto saa päättyä kun se ehtii loppuun. Vanha palvelin ei välitä
-       streamId:tä, joten sen puuttuessa käynnissä oleva striimi on tämä. */
+       toisto saa päättyä kun se ehtii loppuun. Palvelimen harventama
+       nauhoitus (server/roll-memory.js, thinFrames) on striimiä lyhyempi:
+       silloin striimin perään otetaan sen jälkeiset kehykset, jotta toisto
+       päättyy noppien loppuasentoon. Vanha palvelin ei välitä streamId:tä,
+       joten sen puuttuessa käynnissä oleva striimi on tämä. */
     if (playback && playback.live && (streamId === undefined || streamId === playback.streamId)) {
       if (Array.isArray(trajectory) && trajectory.length >= playback.frames.length) playback.frames = trajectory;
+      else if (Array.isArray(trajectory) && trajectory.length) {
+        const lastT = playback.frames[playback.frames.length - 1].t;
+        playback.frames.push(...trajectory.filter(f => f.t > lastT));
+      }
       playback.diceValues = values.slice();
       playback.live = false;
       return;
@@ -1149,8 +1176,9 @@ window.Dice3D = (function () {
     });
     if (recording) {
       recAccum += dt;
-      if (recAccum >= RECORD_DT) {
-        recAccum -= RECORD_DT;
+      const interval = recordInterval(recFrames.length);
+      if (recAccum >= interval) {
+        recAccum -= interval;
         captureFrame(performance.now() - recStart);
       }
     }
