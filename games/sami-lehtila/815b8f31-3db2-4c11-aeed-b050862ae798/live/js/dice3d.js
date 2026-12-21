@@ -742,11 +742,13 @@ window.Dice3D = (function () {
      Liikkuvaa noppaa odotetaan. Vauhdikasta noppaa ei pysäytetä eikä
      mitään noppaa oikaista. Väliintuloja on kaksi:
 
-     - Jumiutunut noppa (vinossa eli yläpinta ei vaakatasossa, tai toisen
-       päällä) saa lisävauhtia (nudgeStuck), kun se on liikkunut vain vähän
-       STUCK_NUDGE_S yhtäjaksoisesti, vaikka muut nopat tai se itse värisisi
-       yli pysähtymisrajan (REST_V/REST_AV). Tönäisyjä annetaan niin monta
-       kuin tarvitaan.
+     - Jumiutunut noppa saa lisävauhtia (nudgeStuck), kun se on liikkunut
+       vain vähän STUCK_NUDGE_S yhtäjaksoisesti, vaikka muut nopat tai se
+       itse värisisi yli pysähtymisrajan (REST_V/REST_AV). Jumiutunut noppa
+       on toisen nopan päällä, tai se on vinossa (yläpinta ei vaakatasossa)
+       ja nojaa seinään tai toiseen noppaan (needsNudge). Yksin vinossa
+       olevaa noppaa odotetaan, vaikka se olisi hidas: fysiikka kaataa sen
+       itse. Tönäisyjä annetaan niin monta kuin tarvitaan.
      - SLOW_AFTER_S:n jälkeen pysähtymiseksi riittää hidas liike, alle
        STUCK_V/STUCK_AV: seinää vasten väräjävä tai hiljaa valuva noppa ei
        pidä heittoa auki. Heiton päättyessä tällaisen nopan jäljellä oleva
@@ -761,14 +763,20 @@ window.Dice3D = (function () {
   /* Heitto on asettunut, kun mikään vapaa noppa ei ole liikkunut tähän aikaan. */
   const SETTLE_REST_S = 25/60;
   const REST_Y = HALF + 0.06;
+  /* Noppa ei makaa suorassa lattialla: heitto ei voi päättyä. */
   function isStuckPose(d) {
     return topFace(d.mesh).dot < .98 || d.body.position.y > REST_Y;
   }
-  /* Johonkin (seinään tai toiseen noppaan) nojaava noppa saa täyden
-     tönäisyn. Yksin keskellä pöytää särmällään oleva noppa saa vain pienen
-     hypyn: täysi tönäisy heitti sen lentoon, koska särmällään olevan nopan
-     keskipiste on korkealla ja se näytti "toisen päällä olevalta".
-     Kosketus mitataan nopan pinnan pisteistä (kulmat ja särmien pisteet):
+  /* Toisen nopan päällä: keskipiste on lepokorkeuden yläpuolella ja noppa
+     koskee toiseen noppaan. Yksin särmällään olevan nopan keskipiste on myös
+     korkealla, mutta se ei koske mihinkään. */
+  function isOnDie(d) {
+    return d.body.position.y > REST_Y && touchesDie(d);
+  }
+  function needsNudge(d) {
+    return isOnDie(d) || (topFace(d.mesh).dot < .98 && touchesSomething(d));
+  }
+  /* Kosketus mitataan nopan pinnan pisteistä (kulmat ja särmien pisteet):
      piste on seinän tasossa tai toisen nopan sisällä TOUCH_EPS:n tarkkuudella.
      Mittaus on geometrinen eikä fysiikan kosketuslistasta, joten se toimii
      myös nukkuvalle kappaleelle. */
@@ -789,14 +797,19 @@ window.Dice3D = (function () {
     const m = HALF + TOUCH_EPS;
     return Math.abs(l.x) <= m && Math.abs(l.y) <= m && Math.abs(l.z) <= m;
   }
-  function touchesSomething(d) {
+  function touchesWall(d) {
+    return touchPts(d).some(w => Math.abs(w.x) >= TRAY_W/2 - TOUCH_EPS || Math.abs(w.z) >= TRAY_D/2 - TOUCH_EPS);
+  }
+  function touchesDie(d) {
     const mine = touchPts(d);
-    if (mine.some(w => Math.abs(w.x) >= TRAY_W/2 - TOUCH_EPS || Math.abs(w.z) >= TRAY_D/2 - TOUCH_EPS)) return true;
     return activeDice().some(o => {
       if (o === d) return false;
       if (o.body.position.distanceTo(d.body.position) > DIE*1.75 + TOUCH_EPS) return false;
       return mine.some(w => insideDie(o, w)) || touchPts(o).some(w => insideDie(d, w));
     });
+  }
+  function touchesSomething(d) {
+    return touchesWall(d) || touchesDie(d);
   }
 
   function checkSettle(dt) {
@@ -811,7 +824,7 @@ window.Dice3D = (function () {
     settleT = moving ? 0 : settleT + dt;
     free.forEach(d=>{
       const slow = d.body.velocity.length()<STUCK_V && d.body.angularVelocity.length()<STUCK_AV;
-      d.stuckT = slow && isStuckPose(d) ? (d.stuckT||0)+dt : 0;
+      d.stuckT = slow && isStuckPose(d) && needsNudge(d) ? (d.stuckT||0)+dt : 0;
     });
     const stuck = free.filter(d=>d.stuckT>=STUCK_NUDGE_S);
     if(stuck.length){
@@ -821,7 +834,8 @@ window.Dice3D = (function () {
     if(settleT<SETTLE_REST_S) return;
     const bad = free.filter(isStuckPose);
     if(bad.length){
-      nudgeStuck(bad);
+      const push = bad.filter(needsNudge);
+      if(push.length) nudgeStuck(push);
       return;
     }
     rolling=false; settled=true;
@@ -857,14 +871,7 @@ window.Dice3D = (function () {
     bad.forEach(d=>{
       d.body.wakeUp();
       d.stuckT = 0;
-      if(!touchesSomething(d)){
-        /* Yksin särmällään: pieni hyppy ja kierre, joka kaataa sen. */
-        const ang=Math.random()*Math.PI*2;
-        d.body.applyImpulse(new CANNON.Vec3(Math.cos(ang)*2, Math.sqrt(2*GRAVITY_Y*HALF), Math.sin(ang)*2), d.body.position);
-        randSpin(d.body, .3);
-        return;
-      }
-      const onTop=d.body.position.y>REST_Y;
+      const onTop=isOnDie(d);
       const h=(onTop?3:1.8)*10;
       const hopHeight = DIE * (3 + Math.random()); // 3x-4x nopan särmän pituus
       const up = Math.sqrt(2 * GRAVITY_Y * hopHeight);
