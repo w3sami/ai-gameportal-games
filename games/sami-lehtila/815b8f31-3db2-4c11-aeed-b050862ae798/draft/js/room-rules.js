@@ -56,8 +56,8 @@
    CEE-LO (variant.ceelo): kolme noppaa, ei pöytäkirjaa eikä lukitusta.
    Vuorossa on enintään Scoring.CEELO.ROLLS heittoa. Tuloksen
    (Scoring.ceeloHand) voi pitää (score) tai yrittää uudestaan, ja
-   viimeisin heitto jää voimaan. 4-5-6 ja viimeinen heitto päättävät vuoron
-   itse. Kierroksen aloittaja vaihtuu joka kierroksella. Kun kaikki ovat heittäneet, paras tulos voittaa
+   viimeisin heitto jää voimaan. 4-5-6, 1-2-3 ja viimeinen heitto päättävät
+   vuoron itse. Kierroksen aloittaja vaihtuu joka kierroksella. Kun kaikki ovat heittäneet, paras tulos voittaa
    kierroksen ja saa yhden voiton (seat.total). Tasatuloksessa parhaan
    tuloksen saaneet heittävät uudestaan, kunnes voittaja selviää. Pelin
    voittaa ensimmäinen, jolla on Scoring.CEELO.TARGET voittoa.
@@ -486,7 +486,7 @@
     room.rollSeq = (room.rollSeq || 0) + 1;
     room.lastScore = null;
     const hand = Scoring.ceeloHand(diceValues);
-    if (room.rollsUsed >= Scoring.CEELO.ROLLS || (hand && hand.kind === '456')) ceEndTurn(room, false);
+    if (room.rollsUsed >= Scoring.CEELO.ROLLS || (hand && (hand.kind === '456' || hand.kind === '123'))) ceEndTurn(room, false);
     return room.diceValues;
   }
 
