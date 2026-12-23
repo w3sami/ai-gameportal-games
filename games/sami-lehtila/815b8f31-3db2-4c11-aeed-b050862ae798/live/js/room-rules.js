@@ -54,8 +54,10 @@
    heiton parhaista 5 (6) nopasta; silloin pankkia ei ole.
 
    CEE-LO (variant.ceelo): kolme noppaa, ei pöytäkirjaa eikä lukitusta.
-   Vuorossa heitetään, kunnes tulee tulos (Scoring.ceeloHand), ja tulos
-   päättää vuoron. Kun kaikki ovat heittäneet, paras tulos voittaa
+   Vuorossa on enintään Scoring.CEELO.ROLLS heittoa. Tuloksen
+   (Scoring.ceeloHand) voi pitää (score) tai yrittää uudestaan, ja
+   viimeisin heitto jää voimaan. 4-5-6 ja viimeinen heitto päättävät vuoron
+   itse. Kierroksen aloittaja vaihtuu joka kierroksella. Kun kaikki ovat heittäneet, paras tulos voittaa
    kierroksen ja saa yhden voiton (seat.total). Tasatuloksessa parhaan
    tuloksen saaneet heittävät uudestaan, kunnes voittaja selviää. Pelin
    voittaa ensimmäinen, jolla on Scoring.CEELO.TARGET voittoa.
@@ -111,7 +113,7 @@
   function diceCountFor(variant) { return variant.ceelo ? Scoring.CEELO.DICE : variant.quick ? Scoring.QUICK_DICE : variant.sixDice ? 6 : 5; }
   /* Heittoja vuorolla ennen pankkia. Vanhat tallennetut huoneet ilman
      quick-kenttää ovat tavallisia (3). */
-  function maxRollsFor(variant) { return variant.quick ? 1 : 3; }
+  function maxRollsFor(variant) { return variant.ceelo ? Scoring.CEELO.ROLLS : variant.quick ? 1 : 3; }
   /* Pelit ilman pöytäkirjaa: paikalla on summa (total) ja pelatut vuorot (turns). */
   const turnScored = (variant) => !!(variant.fiveK || variant.twenty || variant.ceelo);
   /* Vähimmäismäärä pelaajia: Cee-lossa kierros on aina toista vastaan. */
@@ -437,11 +439,18 @@
   const curRound = (room) => room.rounds[room.rounds.length - 1];
   const lastHand = (r, seatId) => { const h = r.hands[seatId]; return h[h.length - 1]; };
 
-  /* Seuraava heittäjä: ensimmäinen kierroksella mukana oleva, joka ei ole
-     vielä heittänyt. */
+  /* Seuraava heittäjä: kierroksen aloittajasta alkaen ensimmäinen mukana
+     oleva, joka ei ole vielä heittänyt. Aloittaja vaihtuu joka kierroksella,
+     koska myöhemmin heittävä tietää, mikä tulos pitää voittaa. */
   function ceNext(room) {
     const r = curRound(room);
-    return room.players.findIndex(p => r.alive.includes(p.seatId) && !r.done.includes(p.seatId));
+    const n = room.players.length;
+    for (let k = 0; k < n; k++) {
+      const i = (r.no - 1 + k) % n;
+      const id = room.players[i].seatId;
+      if (r.alive.includes(id) && !r.done.includes(id)) return i;
+    }
+    return -1;
   }
 
   /* Kierroksen ratkaisu, kun kaikki mukana olevat ovat heittäneet:
@@ -452,7 +461,7 @@
     if (r.alive.length > 1 && r.alive.some(id => !r.done.includes(id))) return null;
     let top = r.alive;
     if (top.length > 1) {
-      const rank = (id) => Scoring.ceeloHand(lastHand(r, id).dice).rank;
+      const rank = (id) => Scoring.ceeloResult(lastHand(r, id).dice).rank;
       const best = Math.max(...top.map(rank));
       top = top.filter(id => rank(id) === best);
     }
@@ -476,18 +485,29 @@
     room.rollsUsed++;
     room.rollSeq = (room.rollSeq || 0) + 1;
     room.lastScore = null;
-    if (!Scoring.ceeloHand(diceValues)) return room.diceValues;
-    /* Tulos päättää vuoron. Silmäluvut jäävät näkyviin seuraavaan heittoon. */
+    const hand = Scoring.ceeloHand(diceValues);
+    if (room.rollsUsed >= Scoring.CEELO.ROLLS || (hand && hand.kind === '456')) ceEndTurn(room, false);
+    return room.diceValues;
+  }
+
+  /* Vuoron loppu viimeisimmän heiton tulokseen. kept = pelaaja piti
+     tuloksen itse. Silmäluvut jäävät näkyviin seuraavaan heittoon. */
+  function ceEndTurn(room, kept) {
     const p = currentPlayer(room);
     const r = curRound(room);
-    const dice = diceValues.slice().sort((a, b) => a - b);
+    const dice = room.diceValues.slice().sort((a, b) => a - b);
     (r.hands[p.seatId] = r.hands[p.seatId] || []).push({ n: room.rollSeq, dice });
     r.done.push(p.seatId);
     p.turns = (p.turns || 0) + 1;
-    room.lastMark = { seatId: p.seatId, n: room.rollSeq, dice, rolls: room.rollsUsed, end: ceSettle(room) };
+    room.lastMark = { seatId: p.seatId, n: room.rollSeq, dice, kept, rolls: room.rollsUsed, end: ceSettle(room) };
     room.rollsUsed = 0;
     if (room.status === 'playing') room.current = ceNext(room);
-    return room.diceValues;
+  }
+
+  function keepCeelo(room) {
+    if (!Scoring.ceeloHand(room.diceValues)) throw new Error('Heitossa ei ole tulosta — heitä uudestaan.');
+    ceEndTurn(room, true);
+    return 0;
   }
 
   /* Pelaajan lähdettyä: hän ei ole enää mukana kierroksella, ja viimeinen
@@ -556,8 +576,8 @@
     if (room.status !== 'playing') throw new Error('Peli ei ole käynnissä.');
     requireTurn(room, userId);
     if (room.variant.fiveK) throw new Error('5000-pelissä ei merkitä rivejä.');
-    if (room.variant.ceelo) throw new Error('Cee-lossa ei merkitä rivejä.');
     if (room.rollsUsed === 0) throw new Error('Heitä ensin.');
+    if (room.variant.ceelo) return keepCeelo(room);
     const six = room.variant.sixDice;
     const p = currentPlayer(room);
     if (room.variant.twenty) return scoreTwenty(room, p);
@@ -671,7 +691,7 @@
       variant: room.variant,
       diceCount: diceCountFor(room.variant),
       /* 5000:ssa heittoja ei ole rajattu (0); vuoron tilanne on fiveK-kentässä. */
-      maxRolls: room.variant.fiveK || room.variant.ceelo ? 0 : maxRollsFor(room.variant),
+      maxRolls: room.variant.fiveK ? 0 : maxRollsFor(room.variant),
       fiveK: room.variant.fiveK ? Object.assign(fkTurn(room), {
         locked: room.locked || [], batch: room.batch || [], target: FK.TARGET, open: FK.OPEN, rollSeq: room.rollSeq || 0,
       }) : null,
@@ -686,7 +706,7 @@
       /* Viimeisin merkintä: { seatId, col, categoryId, pts } tai null.
          5000:ssa vuoron loppu: { seatId, n, pts, bank } tai { seatId, n, bust, lost }.
          20 heitossa { seatId, n, categoryId, pts }, n = paikan vuoron numero.
-         Cee-lossa { seatId, n, dice, rolls, end }, end = ceSettle:n tulos. */
+         Cee-lossa { seatId, n, dice, kept, rolls, end }, end = ceSettle:n tulos. */
       lastMark: room.lastMark || null,
       players: room.players.map(p => ({
         seatId: p.seatId, guest: !!p.guest,

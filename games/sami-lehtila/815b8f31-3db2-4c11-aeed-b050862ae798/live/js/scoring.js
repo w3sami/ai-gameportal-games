@@ -234,14 +234,14 @@
   }
 
   /* ---------- Cee-lo ----------
-     Kolme noppaa, heitetään kunnes tulee tulos (ks. room-rules.js).
+     Kolme noppaa, enintään ROLLS heittoa vuorossa (ks. room-rules.js).
      Tulokset parhaasta huonoimpaan:
        4-5-6
        kolme samaa, suurempi silmäluku voittaa
        piste: pari ja irtonoppa, irtonopan silmäluku ratkaisee
        1-2-3
-     Muu heitto ei ole tulos. TARGET = kierrosvoitot, joilla peli voitetaan. */
-  const CEELO = { DICE: 3, TARGET: 5 };
+     Muu heitto ei ole tulos, ja se häviää kaikille tuloksille. TARGET = kierrosvoitot, joilla peli voitetaan. */
+  const CEELO = { DICE: 3, ROLLS: 3, TARGET: 5 };
   const CEELO_TRIPS = ['', 'Kolme ykköstä', 'Kolme kakkosta', 'Kolme kolmosta', 'Kolme nelosta', 'Kolme viitosta', 'Kolme kuutosta'];
   /* Heiton tulos { kind, rank, name, short } tai null, kun tulosta ei tullut. */
   function ceeloHand(dice) {
@@ -256,8 +256,11 @@
     return null;
   }
 
+  /* Vuoron lopputulos: heiton tulos tai "Ei tulosta". */
+  const ceeloResult = (dice) => ceeloHand(dice) || { kind: 'none', rank: -1, name: 'Ei tulosta', short: '—' };
+
   const api = {
-    CEELO, ceeloHand,
+    CEELO, ceeloHand, ceeloResult,
     FIVEK, fkScoreSet, fkBest, TWENTY_TURNS, bestCat, nextOrdered,
     UPPER, LOWER, LOWER6, QUICK_DICE,
     setSixMode, getSixMode,
