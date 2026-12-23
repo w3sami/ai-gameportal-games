@@ -580,11 +580,11 @@
   const ROUND_BANNER_MS = 1300;
   function announceCeelo(state, seat, m) {
     const UI = window.UI, D3 = window.Dice3D;
-    const hand = window.Scoring.ceeloHand(m.dice);
+    const hand = window.Scoring.ceeloResult(m.dice);
     UI.showBanner(hand.name.toUpperCase());
     if (hand.kind === '456') { UI.sndYatzy(); UI.burst(140, true); D3.shakeCamera(12); }
     else if (hand.kind === 'trips') { UI.sndBig(); UI.burst(60, false); }
-    else if (hand.kind === '123') D3.shakeCamera(6);
+    else if (hand.kind === '123' || hand.kind === 'none') D3.shakeCamera(6);
     else UI.sndScore();
     if (!m.end || state.status !== 'playing') return;
     const w = state.players.find((p) => p.seatId === m.end.winner);
@@ -753,7 +753,7 @@
           window.MpGame.bank((res) => { if (!res.ok) window.MpUI.dialog({ title: 'Ei onnistunut', text: res.error }); });
           return;
         }
-        celebrateScore(state, categoryId, el);
+        if (!state.variant.ceelo) celebrateScore(state, categoryId, el);
         window.MpGame.scoreCategory(categoryId, col, (res) => { if (!res.ok) setLobbyError(res.error); });
       };
       const onToggleHideUsed = () => {

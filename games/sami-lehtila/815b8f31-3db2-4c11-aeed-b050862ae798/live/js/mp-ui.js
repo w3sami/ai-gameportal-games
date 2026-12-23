@@ -109,7 +109,7 @@ window.MpUI = (function () {
     const p = state.players.find((x) => x.seatId === m.seatId);
     if (state.variant.ceelo) {
       if (!p) return '';
-      return `<span class="pdot" style="background:${p.color}"></span>${esc(p.username)}: <b>${S().ceeloHand(m.dice).name}</b>`;
+      return `<span class="pdot" style="background:${p.color}"></span>${esc(p.username)}: <b>${S().ceeloResult(m.dice).name}</b>`;
     }
     if (state.variant.twenty) {
       const tc = S().allCats(state.variant.sixDice).find((c) => c.id === m.categoryId);
@@ -678,7 +678,7 @@ window.MpUI = (function () {
         const out = open && !r.alive.includes(p.seatId);
         const next = open && curSeat && curSeat.seatId === p.seatId;
         h += `<td class="${r.winner === p.seatId ? 'ceWin' : ''}${out ? ' ceOut' : ''}${next ? ' twNext' : ''}">` + hands.map((x) => {
-          const hand = S_.ceeloHand(x.dice);
+          const hand = S_.ceeloResult(x.dice);
           const key = p.seatId + '|fk|' + x.n;
           const rp = replayOn() && window.Replay.hasKey(key);
           return `<span class="ceHand${rp ? ' rp' : ''}" title="${hand.name} (${x.dice.join('-')})${rp ? ' · toista heitot' : ''}"` +
@@ -691,30 +691,40 @@ window.MpUI = (function () {
     const rule = (name, note) => `<tr class="fkRule"><td colspan="${span}"><div class="fkRuleIn"><span>${name}</span><span>${note}</span></div></td></tr>`;
     h += `<tr class="section"><th colspan="${span}">Tulokset parhaasta alkaen</th></tr>`;
     h += rule('4-5-6', 'paras') + rule('Kolme samaa', 'suurempi voittaa') +
-      rule('Pari + piste', 'irtonoppa ratkaisee') + rule('1-2-3', 'huonoin') + rule('Muu heitto', 'heitä uudestaan');
-    h += rule('Tasatulos', 'parhaat uusivat') + rule('Pelin voittaa', `${c.target} kierrosta`);
+      rule('Pari + piste', 'irtonoppa ratkaisee') + rule('1-2-3', 'huonoin') + rule('Muu heitto', 'ei tulosta');
+    h += rule('Vuorossa', `enintään ${S_.CEELO.ROLLS} heittoa`) + rule('Pidä tulos tai yritä uudestaan', 'viimeisin jää') +
+      rule('Tasatulos', 'parhaat uusivat') + rule('Pelin voittaa', `${c.target} kierrosta`);
     return h + '</tbody>';
   }
 
-  /* Cee-lon tilanne pikavalintojen paikalla: tulokseton heitto tai kierroksen
-     johtaja tai uusinnan pelaajat. */
-  function ceeloPicks(state, rolling, qpEl, hintEl) {
+  /* Cee-lon tilanne pikavalintojen paikalla: heiton tulos, jonka vuorossa
+     oleva pitää napauttamalla, ja kierroksen johtaja tai uusinnan pelaajat. */
+  function ceeloPicks(state, isMyTurn, rolling, qpEl, hintEl, onPick) {
     const S_ = S();
     const r = state.ceelo && state.ceelo.rounds[state.ceelo.rounds.length - 1];
     if (hintEl) hintEl.style.display = '';
     if (state.status !== 'playing' || rolling || !r) return;
     const name = (id) => { const p = state.players.find((x) => x.seatId === id); return p ? p.username : ''; };
     const texts = [];
-    if (state.rollsUsed > 0) texts.push(`${state.diceValues.join('-')} · ei tulosta`);
+    if (state.rollsUsed > 0) {
+      const now = S_.ceeloHand(state.diceValues);
+      if (now && isMyTurn) {
+        const b = document.createElement('button');
+        b.className = 'qp blink';
+        b.textContent = `✓ Pidä: ${now.name}`;
+        b.addEventListener('click', () => onPick('ceelo', 0, b));
+        qpEl.appendChild(b);
+      } else texts.push(now ? now.name : `${state.diceValues.join('-')} · ei tulosta`);
+    }
     if (r.done.length) {
-      const hand = (id) => S_.ceeloHand(r.hands[id][r.hands[id].length - 1].dice);
+      const hand = (id) => S_.ceeloResult(r.hands[id][r.hands[id].length - 1].dice);
       const best = Math.max(...r.done.map((id) => hand(id).rank));
       const top = r.done.filter((id) => hand(id).rank === best);
-      texts.push(`Johdossa ${top.map(name).join(', ')} · ${hand(top[0]).name}`);
+      if (best >= 0) texts.push(`Johdossa ${top.map(name).join(', ')} · ${hand(top[0]).name}`);
     } else if (r.alive.length < state.players.length || Object.keys(r.hands).length) {
       texts.push(`Uusinta: ${r.alive.map(name).join(', ')}`);
     }
-    if (!texts.length) return;
+    if (!texts.length && !qpEl.children.length) return;
     texts.forEach((t) => {
       const e = document.createElement('button');
       e.className = 'qp watch';
@@ -776,7 +786,7 @@ window.MpUI = (function () {
     const rolling = isMyTurn ? myRollActive()
       : !!(window.Dice3D && window.Dice3D.isRolling && window.Dice3D.isRolling());
     const watch = !isMyTurn;
-    if (state.variant.ceelo) { ceeloPicks(state, rolling, qpEl, hintEl); return; }
+    if (state.variant.ceelo) { ceeloPicks(state, isMyTurn, rolling, qpEl, hintEl, onPick); return; }
     if (state.variant.fiveK) { fiveKPicks(state, isMyTurn, rolling, qpEl, hintEl, onPick); return; }
     if (state.status !== 'playing' || state.rollsUsed === 0 || rolling) { if (hintEl) hintEl.style.display = ''; return; }
     const six = state.variant.sixDice;
@@ -881,7 +891,7 @@ window.MpUI = (function () {
         : `HEITÄ ${left} ${left === 1 ? 'NOPPA' : 'NOPPAA'}`;
     } else if (state.variant.ceelo) {
       rollBtn.disabled = !isMyTurn || busy;
-      rollBtn.textContent = watching ? 'KATSOT' : busy ? '…' : state.rollsUsed === 0 ? 'HEITÄ NOPAT' : 'HEITÄ UUDELLEEN';
+      rollBtn.textContent = watching ? 'KATSOT' : busy ? '…' : state.rollsUsed === 0 ? 'HEITÄ NOPAT' : 'YRITÄ UUDESTAAN';
     } else {
     rollBtn.disabled = !isMyTurn || busy || (state.rollsUsed >= maxR && !bank);
     rollBtn.textContent = watching ? 'KATSOT' : busy ? '…' :
@@ -890,7 +900,7 @@ window.MpUI = (function () {
       'HEITÄ UUDELLEEN';
     }
     rollsEl.innerHTML = '';
-    for (let i = 0; i < (f || state.variant.ceelo ? 0 : maxR); i++) {
+    for (let i = 0; i < (f ? 0 : maxR); i++) {
       const dot = document.createElement('div');
       dot.className = 'rollDot' + (i < state.rollsUsed ? ' used' : '');
       rollsEl.appendChild(dot);

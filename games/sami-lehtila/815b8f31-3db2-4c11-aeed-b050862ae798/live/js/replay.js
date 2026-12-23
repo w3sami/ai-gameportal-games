@@ -326,7 +326,7 @@ window.Replay = (function () {
     game.turns.push(entry);
     game.marks.set(key, entry);
     const prev = game.state, prevCur = prev && prev.players && prev.players[prev.current];
-    game.await = (lm.bust || lm.dice) && prev !== state && prevCur && prevCur.seatId === lm.seatId && rolls.length <= (prev.rollsUsed || 0) ? entry : null;
+    game.await = (lm.bust || (lm.dice && !lm.kept)) && prev !== state && prevCur && prevCur.seatId === lm.seatId && rolls.length <= (prev.rollsUsed || 0) ? entry : null;
     game.pending = noPending();
   }
 
@@ -405,7 +405,7 @@ window.Replay = (function () {
       return [seat ? seat.username : '', entry.fk.pts && c ? `${c.name} ${entry.fk.pts}` : 'ei yhdistelmää'].filter(Boolean).join(' · ');
     }
     if (entry.fk) {
-      const what = entry.fk.dice ? window.Scoring.ceeloHand(entry.fk.dice).name : entry.fk.bust ? 'tyhjä heitto' + (entry.fk.lost ? ` −${entry.fk.lost}` : '') : `pankkiin +${entry.fk.pts}`;
+      const what = entry.fk.dice ? window.Scoring.ceeloResult(entry.fk.dice).name : entry.fk.bust ? 'tyhjä heitto' + (entry.fk.lost ? ` −${entry.fk.lost}` : '') : `pankkiin +${entry.fk.pts}`;
       return [seat ? seat.username : '', what].filter(Boolean).join(' · ');
     }
     const cat = window.Scoring.allCats(!!game.state.variant.sixDice).find((c) => c.id === entry.categoryId);

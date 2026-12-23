@@ -51,8 +51,7 @@ window.MpGame = (function () {
      siirtää vuoron ennen kuin heiton nauhoitus saapuu, joten nauhoituksen
      paikka luetaan tästä eikä huoneen tilasta. */
   let streamSeat = { id: null, seatId: null };
-  /* Cee-lon tilat, jotka saapuivat toisen heiton toiston aikana. Jokainen
-     tulos päättää vuoron, ja sen tila saapuu ennen kuin toisto on lopussa:
+  /* Cee-lon tilat, jotka saapuivat toisen heiton toiston aikana. Heiton tila saapuu ennen kuin toisto on lopussa:
      tila odottaa noppien pysähtymistä, ettei tulos paljastu ennen niitä. */
   let deferredStates = [];
   let armed = false; // ravistustila viritetty
@@ -173,7 +172,7 @@ window.MpGame = (function () {
       window.Dice3D.streamFrames(id, from, frames);
       noteSeat();
       if (newStream) colorForRoll();
-      if (!wasRolling && window.Dice3D.isRolling()) rerender();
+      if ((!wasRolling || newStream) && window.Dice3D.isRolling()) rerender();
     });
     socket.on('connect_error', (e) => {
       if (e.message === 'AUTH_REQUIRED') {
@@ -226,7 +225,7 @@ window.MpGame = (function () {
   /* Onko vuorossa heitettävää: heittoja jäljellä tai pankissa; 5000:ssa
      ensimmäinen heitto tai kelvollinen sivuun siirto (state.fiveK.canRoll). */
   function rollAllowed(state) {
-    if (isCeelo(state)) return true; // vuoro päättyy tulokseen, ei heittomäärään
+    if (isCeelo(state)) return true; // viimeinen heitto päättää vuoron itse
     if (isFiveK(state)) return state.rollsUsed === 0 || !!(state.fiveK && state.fiveK.canRoll);
     return state.rollsUsed < maxRolls(state) || state.bankAvailable;
   }
@@ -371,7 +370,7 @@ window.MpGame = (function () {
         : 'Katsot peliä • isäntä voi päästää sinut seuraavaan peliin';
       hintEl.classList.remove('nudge');
     } else if (isCeelo(lastState)) {
-      hintEl.textContent = 'Heitä, kunnes tulee tulos: 4-5-6, kolme samaa, pari + piste tai 1-2-3';
+      hintEl.textContent = 'Enintään 3 heittoa • pidä tulos tai yritä uudestaan, viimeisin jää voimaan';
       hintEl.classList.remove('nudge');
     } else if (isFiveK(lastState)) {
       hintEl.textContent = 'Napauta pisteitä tuottavat nopat sivuun • heitä loput tai vie potti pankkiin';
