@@ -698,7 +698,9 @@ window.MpUI = (function () {
   }
 
   /* Cee-lon tilanne pikavalintojen paikalla: heiton tulos, jonka vuorossa
-     oleva pitää napauttamalla, ja kierroksen johtaja tai uusinnan pelaajat. */
+     oleva pitää napauttamalla, ja kierroksen johtaja tai uusinnan pelaajat.
+     Pitämistä tarjotaan vain, kun tulos on vähintään yhtä hyvä kuin
+     kierroksen paras: huonompi häviäisi varmasti. */
   function ceeloPicks(state, isMyTurn, rolling, qpEl, hintEl, onPick) {
     const S_ = S();
     const r = state.ceelo && state.ceelo.rounds[state.ceelo.rounds.length - 1];
@@ -706,19 +708,19 @@ window.MpUI = (function () {
     if (state.status !== 'playing' || rolling || !r) return;
     const name = (id) => { const p = state.players.find((x) => x.seatId === id); return p ? p.username : ''; };
     const texts = [];
+    const hand = (id) => S_.ceeloResult(r.hands[id][r.hands[id].length - 1].dice);
+    const best = Math.max(-1, ...r.done.map((id) => hand(id).rank));
     if (state.rollsUsed > 0) {
       const now = S_.ceeloHand(state.diceValues);
-      if (now && isMyTurn) {
+      if (now && isMyTurn && now.rank >= best) {
         const b = document.createElement('button');
         b.className = 'qp blink';
         b.textContent = `✓ Pidä: ${now.name}`;
         b.addEventListener('click', () => onPick('ceelo', 0, b));
         qpEl.appendChild(b);
-      } else texts.push(now ? now.name : `${state.diceValues.join('-')} · ei tulosta`);
+      } else texts.push(now ? now.name + (now.rank < best ? ' · ei riitä' : '') : `${state.diceValues.join('-')} · ei tulosta`);
     }
     if (r.done.length) {
-      const hand = (id) => S_.ceeloResult(r.hands[id][r.hands[id].length - 1].dice);
-      const best = Math.max(...r.done.map((id) => hand(id).rank));
       const top = r.done.filter((id) => hand(id).rank === best);
       if (best >= 0) texts.push(`Johdossa ${top.map(name).join(', ')} · ${hand(top[0]).name}`);
     } else if (r.alive.length < state.players.length || Object.keys(r.hands).length) {
