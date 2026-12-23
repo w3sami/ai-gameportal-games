@@ -691,7 +691,7 @@ window.MpUI = (function () {
     const rule = (name, note) => `<tr class="fkRule"><td colspan="${span}"><div class="fkRuleIn"><span>${name}</span><span>${note}</span></div></td></tr>`;
     h += `<tr class="section"><th colspan="${span}">Tulokset parhaasta alkaen</th></tr>`;
     h += rule('4-5-6', 'paras') + rule('Kolme samaa', 'suurempi voittaa') +
-      rule('Pari + piste', 'irtonoppa ratkaisee') + rule('1-2-3', 'huonoin') + rule('Muu heitto', 'ei tulosta');
+      rule('Pari + piste', 'irtonoppa ratkaisee') + rule('Muu heitto', 'ei tulosta') + rule('1-2-3', 'häviää, vuoro päättyy');
     h += rule('Vuorossa', `enintään ${S_.CEELO.ROLLS} heittoa`) + rule('Pidä tulos tai yritä uudestaan', 'viimeisin jää') +
       rule('Tasatulos', 'parhaat uusivat') + rule('Pelin voittaa', `${c.target} kierrosta`);
     return h + '</tbody>';

@@ -239,15 +239,15 @@
        4-5-6
        kolme samaa, suurempi silmäluku voittaa
        piste: pari ja irtonoppa, irtonopan silmäluku ratkaisee
-       1-2-3
-     Muu heitto ei ole tulos, ja se häviää kaikille tuloksille. TARGET = kierrosvoitot, joilla peli voitetaan. */
+       ei tulosta (muu heitto)
+       1-2-3, joka häviää kaikille. TARGET = kierrosvoitot, joilla peli voitetaan. */
   const CEELO = { DICE: 3, ROLLS: 3, TARGET: 5 };
   const CEELO_TRIPS = ['', 'Kolme ykköstä', 'Kolme kakkosta', 'Kolme kolmosta', 'Kolme nelosta', 'Kolme viitosta', 'Kolme kuutosta'];
   /* Heiton tulos { kind, rank, name, short } tai null, kun tulosta ei tullut. */
   function ceeloHand(dice) {
     const [a, b, c] = dice.slice().sort((x, y) => x - y);
     if (a === 4 && b === 5 && c === 6) return { kind: '456', rank: 20, name: '4-5-6', short: '4-5-6' };
-    if (a === 1 && b === 2 && c === 3) return { kind: '123', rank: 0, name: '1-2-3', short: '1-2-3' };
+    if (a === 1 && b === 2 && c === 3) return { kind: '123', rank: -2, name: '1-2-3', short: '1-2-3' };
     if (a === c) return { kind: 'trips', rank: 10 + a, name: CEELO_TRIPS[a], short: `${a}-${a}-${a}` };
     if (a === b || b === c) {
       const p = a === b ? c : a;
