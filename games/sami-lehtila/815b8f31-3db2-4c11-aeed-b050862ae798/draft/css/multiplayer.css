@@ -223,3 +223,21 @@ table.twGrid { table-layout:fixed; }
 .twGrid td.twNext { border-radius:6px;box-shadow:inset 0 0 0 1px rgba(224,169,61,.45);background:rgba(224,169,61,.08); }
 .twGrid tr.twNow td:first-child { color:var(--gold-bright);font-weight:700; }
 .twGrid .fkRule td { text-align:left;white-space:normal;font-size:.8rem;line-height:1.35;padding:10px 6px; }
+
+/* ---------- Cee-lo: kierrosruudukko (MpUI.ceeloTable) ----------
+   Sama otsikko ja sarakejako kuin 20 heiton ruudukossa. */
+table.ceGrid { table-layout:fixed; }
+.ceGrid th, .ceGrid td { padding:4px 2px;font-variant-numeric:tabular-nums; }
+.ceGrid th:first-child, .ceGrid tr:not(.fkRule) td:first-child { width:2.1em;text-align:center;font-size:.75rem; }
+.ceGrid thead th { vertical-align:top;padding:5px 2px 7px;font-weight:600;border-bottom:none;box-shadow:inset 0 -1px 0 var(--gold); }
+.ceGrid thead th:first-child { vertical-align:middle;color:var(--dim); }
+.ceGrid .twTot small { font-size:.7rem;font-weight:500;color:var(--dim); }
+.ceGrid .section th { width:auto;text-align:left; }
+.ceHand { display:block;font-weight:600;color:var(--text);white-space:nowrap; }
+.ceHand.rp { cursor:pointer; }
+.ceHand .rpMark { font-size:.7em;margin-left:2px; }
+.ceGrid td.ceWin .ceHand:last-child { color:var(--gold-bright);font-weight:800; }
+.ceGrid td.ceOut .ceHand { color:var(--dim); }
+.ceGrid td.twNext { border-radius:6px;box-shadow:inset 0 0 0 1px rgba(224,169,61,.45);background:rgba(224,169,61,.08); }
+.ceGrid tr.twNow td:first-child { color:var(--gold-bright);font-weight:700; }
+.ceGrid .fkRule td { padding:4px 6px;font-size:.8rem;text-align:left; }
