@@ -56,6 +56,11 @@ export function createAurora() {
       }
       current.last = to;
     },
+    /** Lets everything painted fade away, ready for a new sky. */
+    clear() {
+      for (const s of strokes) { s.gone = true; s.held = false; }
+      painted.fill(0); current = null; begun = 0;
+    },
     end() { if (current) current.held = false; current = null; },
     /** Share of the sky's width that has been painted. */
     coverage() {
@@ -69,6 +74,7 @@ export function createAurora() {
         for (let i = 0; i < COLS; i++) {
           // Painted light stays until the sky moves by itself, then fades away.
           if (autoTarget && !s.held) s.power[i] *= 1 - dt * .035;
+          if (s.gone) s.power[i] *= Math.max(0, 1 - dt * 6);
           if (s.power[i] < .02) continue;
           const wave = Math.sin(i * .07 + t * .7 + s.hue) * 3 + Math.sin(i * .19 - t * .5) * 1.5;
           const ray = .62 + .38 * Math.sin(i * .55 + Math.sin(i * .13 + t * .6) * 3 + t * .8);
