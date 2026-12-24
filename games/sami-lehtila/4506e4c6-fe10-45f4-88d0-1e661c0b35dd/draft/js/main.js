@@ -14,7 +14,11 @@ import { reportDone } from "./report.js";
 const stage = document.getElementById("stage"), overlay = document.getElementById("overlay"), mute = document.getElementById("mute");
 const CODE_KEY = "joulukortti.code";
 // #testi plays from the start every time and reports nothing.
-const TRIAL = location.hash === "#testi";
+const TRIAL = location.hash.startsWith("#testi");
+// #testi-<name> starts at one stage, with a sample card instead of a code.
+const TRIAL_STAGE = ["#testi-arpa", "#testi-valot", "#testi-tonttu", "#testi-revontulet"].indexOf(location.hash);
+const SAMPLE = { index: 0, name: "Testaaja", gifts: [1, 2, 3, 4].map((n) => ({ big: `${n}.`, small: "testilahja" })) };
+addEventListener("hashchange", () => location.reload());
 
 addEventListener("pointerdown", unlock, true);
 addEventListener("click", unlock, true); // iOS unlocks audio on the click, not on the press
@@ -73,7 +77,7 @@ function addGiftList(card) {
 }
 
 async function play(card) {
-  const key = `joulukortti.card${card.index + 1}`, saved = { step: 0, colors: {}, sent: false, ...(TRIAL ? {} : read(key)) };
+  const key = `joulukortti.card${card.index + 1}`, saved = { step: 0, colors: {}, sent: false, ...(TRIAL ? { step: Math.max(0, TRIAL_STAGE) } : read(key)) };
   const save = (change) => { Object.assign(saved, change); if (!TRIAL) localStorage.setItem(key, JSON.stringify(saved)); };
   // A gift counts from the moment it opens, so closing the page there loses nothing.
   const gift = (n, button) => revealGift(overlay, card.gifts[n], { onOpen: () => save({ step: n + 1 }), button });
@@ -95,4 +99,4 @@ if (location.hash === "#tv") {
   setSnow(false);
   createScene(stage, { finished: true, wish: "Hyvää joulua!" });
   restUndisturbed();
-} else play(await askCode());
+} else play(TRIAL_STAGE >= 0 ? SAMPLE : await askCode());
