@@ -28,19 +28,21 @@
     {id:'chance',   name:'Sattuma'},
     {id:'yatzy',    name:'YATZY'},
   ];
-  /* 6 nopan variantin voittoluokat */
+  /* 6 nopan variantin voittoluokat. Suorat ovat vierekkäin ja mökit
+     vierekkäin, ja kaikki kuusi noppaa käyttävät 2×3 ja 3×2 tulevat niiden
+     jälkeen, jotta järjestysjatsin kohteet vaikenevat alaspäin. */
   const LOWER6 = [
     {id:'pair',       name:'Pari'},
     {id:'twopairs',   name:'Kaksi paria'},
-    {id:'threepairs', name:'3× pari'},
     {id:'three',      name:'Kolme samaa'},
-    {id:'twotriples', name:'2× kolme samaa'},
     {id:'four',       name:'Neljä samaa'},
     {id:'small',      name:'Pieni suora'},
     {id:'large',      name:'Suuri suora'},
     {id:'straight6',  name:'Pitkä suora 1–6'},
     {id:'full',       name:'Mökki'},
     {id:'bighouse',   name:'Iso mökki (4+2)'},
+    {id:'twotriples', name:'2× kolme samaa'},
+    {id:'threepairs', name:'3× pari'},
     {id:'chance',     name:'Sattuma'},
     {id:'yatzy',      name:'YATZY (5)'},
     {id:'yatzy6',     name:'ISO YATZY (6)'},
