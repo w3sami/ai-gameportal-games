@@ -57,8 +57,9 @@
    Vuorossa on enintään Scoring.CEELO.ROLLS heittoa. Tuloksen
    (Scoring.ceeloHand) voi pitää (score) tai yrittää uudestaan, ja
    viimeisin heitto jää voimaan. 4-5-6, 1-2-3 ja viimeinen heitto päättävät
-   vuoron itse. Kierroksen aloittaja vaihtuu joka kierroksella. Kun kaikki ovat heittäneet, paras tulos voittaa
-   kierroksen ja saa yhden voiton (seat.total). Tasatuloksessa parhaan
+   vuoron itse. 4-5-6 voittaa kierroksen heti, vaikka muut eivät olisi vielä
+   heittäneet. Kierroksen aloittaja vaihtuu joka kierroksella. Kun kaikki
+   ovat heittäneet, paras tulos voittaa kierroksen ja saa yhden voiton (seat.total). Tasatuloksessa parhaan
    tuloksen saaneet heittävät uudestaan, kunnes voittaja selviää. Pelin
    voittaa ensimmäinen, jolla on Scoring.CEELO.TARGET voittoa.
    room.rounds on lista kierroksista, viimeinen on menossa:
@@ -453,13 +454,16 @@
     return -1;
   }
 
-  /* Kierroksen ratkaisu, kun kaikki mukana olevat ovat heittäneet:
+  /* Kierroksen ratkaisu, kun joku on heittänyt 4-5-6:n tai kaikki mukana
+     olevat ovat heittäneet. 4-5-6 ei odota muita: se tasoittaa myöhemmin
+     heittävän etua, kun hän tietää voitettavan tuloksen.
      { round, winner } tai tasatuloksessa { round, tie: [seatId] }; null, kun
      kierros on kesken. */
   function ceSettle(room) {
     const r = curRound(room);
-    if (r.alive.length > 1 && r.alive.some(id => !r.done.includes(id))) return null;
-    let top = r.alive;
+    const instant = r.alive.filter(id => r.done.includes(id) && Scoring.ceeloResult(lastHand(r, id).dice).kind === '456');
+    if (!instant.length && r.alive.length > 1 && r.alive.some(id => !r.done.includes(id))) return null;
+    let top = instant.length ? instant.slice(0, 1) : r.alive;
     if (top.length > 1) {
       const rank = (id) => Scoring.ceeloResult(lastHand(r, id).dice).rank;
       const best = Math.max(...top.map(rank));

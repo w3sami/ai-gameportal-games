@@ -238,7 +238,7 @@
   /* ---------- Cee-lo ----------
      Kolme noppaa, enintään ROLLS heittoa vuorossa (ks. room-rules.js).
      Tulokset parhaasta huonoimpaan:
-       4-5-6
+       4-5-6, joka voittaa kierroksen heti
        kolme samaa, suurempi silmäluku voittaa
        piste: pari ja irtonoppa, irtonopan silmäluku ratkaisee
        ei tulosta (muu heitto)
