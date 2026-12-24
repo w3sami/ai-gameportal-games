@@ -2,7 +2,7 @@ import { el, wait, shuffle, buzz } from "./dom.js";
 import { bell, noise, pop, fanfare } from "./audio.js";
 
 const COLORS = ["#ff4d5e", "#ffc83d", "#4fd97f", "#4fb4ff", "#ff8ad1"];
-const SPACING = 74, INSET = 30, FAULTY = 4, TAPS_TO_CHANGE = 4;
+const SPACING = 74, INSET = 30, FAULTY = 4, TAPS_TO_CHANGE = 4, MAX_TILT = 20;
 const BULB = `<svg viewBox="0 0 50 50" aria-hidden="true"><circle class="glow" cx="25" cy="28" r="26"/><rect x="18" y="3" width="14" height="12" rx="2" fill="#1d5637"/>
   <path class="glass" d="M18 14H32C40 24 36 40 25 47C14 40 10 24 18 14Z"/><path d="M20 20Q16 28 20 35" stroke="#fff9" stroke-width="3" fill="none" stroke-linecap="round"/>
   <path class="crack" d="M24 16L28 24L21 29L27 36L24 43"/></svg>`;
@@ -28,6 +28,8 @@ function sparks(view, x, y) {
   }
 }
 
+const tilt = (node) => node.style.setProperty("--tilt", (Math.random() * 2 - 1) * MAX_TILT + "deg");
+
 /** Every bulb has to stay lit. A few burn out and need tapping until replaced. */
 export function playLights(stage) {
   const count = Math.max(14, Math.min(44, Math.round(2 * (innerWidth + innerHeight - INSET * 4) / SPACING)));
@@ -42,7 +44,7 @@ export function playLights(stage) {
     const node = el(`<button class="bulb" aria-label="Lamppu ${i + 1}">${BULB}</button>`);
     node.style.setProperty("--c", COLORS[i % COLORS.length]);
     node.style.setProperty("--delay", (i % 4) * -.3 + "s");
-    view.append(node);
+    tilt(node); view.append(node);
     return { node, state: "off", taps: 0, x: 0, y: 0 };
   });
   const place = () => {
@@ -87,6 +89,7 @@ export function playLights(stage) {
       light(b);
     };
     for (const b of bulbs) b.node.onclick = () => {
+      tilt(b.node); // a touch leaves it hanging another way
       if (b.state === "dead") unscrew(b);
       else if (b.state === "off") faultyTaps.has(tapped++) ? burn(b) : light(b);
     };
