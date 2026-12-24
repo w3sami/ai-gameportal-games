@@ -1,7 +1,7 @@
 import { el, wait, buzz } from "./dom.js";
 import { bell, fanfare } from "./audio.js";
 import { createAurora } from "./aurora.js";
-import { drawScenery } from "./scenery.js";
+import { drawScenery, drawGnome } from "./scenery.js";
 import { gnomeSvg, DEFAULT_COLORS } from "./gnome.js";
 
 const WARM = "255,190,95", COVERAGE = .7;
@@ -28,10 +28,10 @@ function starPath(g, x, y, r) {
  */
 export function createScene(stage, { colors, finished, wish }) {
   const view = el(`<div style="position:absolute;inset:0"><canvas class="scene"></canvas><div class="wish"><h1></h1></div>
-    <p class="hint">Maalaa revontulet taivaalle ja naputa valot palamaan</p></div>`);
+    <p class="hint">Maalaa revontulet taivaalle ja naputa valot palamaan</p><button class="redo" aria-label="Tyhjennä taivas" hidden></button></div>`);
   view.querySelector("h1").textContent = wish;
   stage.replaceChildren(view);
-  const canvas = view.querySelector("canvas"), g = canvas.getContext("2d"), hint = view.querySelector(".hint"), wishBox = view.querySelector(".wish");
+  const canvas = view.querySelector("canvas"), g = canvas.getContext("2d"), hint = view.querySelector(".hint"), redo = view.querySelector(".redo"), wishBox = view.querySelector(".wish");
   const still = document.createElement("canvas"), aurora = createAurora(), glows = {};
   const glow = (rgb) => glows[rgb] ??= glowSprite(rgb);
   const gnome = new Image();
@@ -54,51 +54,87 @@ export function createScene(stage, { colors, finished, wish }) {
     const s = still.getContext("2d");
     scenery = drawScenery(s, W, H);
     const { gnome: b } = scenery;
-    s.fillStyle = "#3a4c80"; s.beginPath(); s.ellipse(b.x + b.w / 2, b.y + b.h * .97, b.w * .5, b.h * .035, 0, 0, 7); s.fill();
-    if (gnome.complete && gnome.naturalWidth) s.drawImage(gnome, b.x, b.y, b.w, b.h);
-    scenery.lights.push({ kind: "bulb", x: b.x + b.w * 270 / 320, y: b.y + b.h * 410 / 480, r: b.h * .4, size: b.h * .035, color: "#ffc266" });
+    if (gnome.complete && gnome.naturalWidth) drawGnome(s, gnome, b);
+    scenery.lights.push({ kind: "bulb", x: b.x + b.w * 270 / 320, y: b.y + b.h * 410 / 480, r: b.h * .4, size: b.h * .026, color: "#ffc266", pool: { y: b.y + b.h, r: b.h * .55 } });
     scenery.lights.forEach((_, i) => { lit[i] ??= finished ? 1 : 0; level[i] ??= lit[i]; });
     skyFill = g.createLinearGradient(0, 0, 0, scenery.horizon);
     skyFill.addColorStop(0, "#050a1e"); skyFill.addColorStop(.6, "#0f1d45"); skyFill.addColorStop(1, "#28407a");
   }
 
+  function drawWindow(l, k) {
+    const { w, h } = l, x = l.x - w / 2, y = l.y - h / 2;
+    const dark = g.createLinearGradient(x, y, x + w, y + h); dark.addColorStop(0, "#2a3a68"); dark.addColorStop(.45, "#131c3a"); dark.addColorStop(1, "#1b2750");
+    g.fillStyle = dark; g.fillRect(x, y, w, h);
+    if (k > .01) {
+      const lit = g.createRadialGradient(l.x, y + h * .62, 0, l.x, y + h * .6, w * .85); lit.addColorStop(0, "#fff0b6"); lit.addColorStop(.5, "#ffc765"); lit.addColorStop(1, "#d97b2c");
+      g.globalAlpha = k; g.fillStyle = lit; g.fillRect(x, y, w, h);
+    }
+    g.globalAlpha = .35 + k * .45; g.fillStyle = k > .4 ? "#c4503c" : "#4a3a56";
+    for (const side of [-1, 1]) { g.beginPath(); g.moveTo(l.x + side * w / 2, y); g.lineTo(l.x + side * w * .1, y); g.quadraticCurveTo(l.x + side * w * .24, y + h * .55, l.x + side * w / 2, y + h * .72); g.fill(); }
+    g.globalAlpha = 1; g.strokeStyle = "#cdb890"; g.lineWidth = Math.max(1, w * .035);
+    g.beginPath(); g.moveTo(l.x, y); g.lineTo(l.x, y + h); g.moveTo(x, y + h * .42); g.lineTo(x + w, y + h * .42); g.stroke();
+    g.lineWidth = Math.max(1, w * .085); g.strokeRect(x, y, w, h);
+    g.strokeStyle = "rgba(60,34,30,.55)"; g.lineWidth = Math.max(.5, w * .018); g.strokeRect(x - w * .045, y - h * .045, w * 1.09, h * 1.09);
+    g.fillStyle = "#e6eefe"; g.beginPath(); g.moveTo(x - w * .1, y + h * 1.07); g.quadraticCurveTo(x, y + h * .93, x + w * .4, y + h * .97); g.quadraticCurveTo(x + w, y + h * .91, x + w * 1.1, y + h * 1.07); g.fill();
+  }
+
+  /** An invitation to touch: the lamp breathes faintly and glints in its turn. */
+  function drawInvitation(l, i, t, alpha) {
+    const breath = (Math.sin(t * 1.7 + i * 1.3) + 1) / 2, r = (15 + breath * 7) * scale;
+    g.globalCompositeOperation = "lighter"; g.globalAlpha = alpha * (.22 + breath * .3);
+    g.drawImage(glow("255,206,130"), l.x - r, l.y - r, r * 2, r * 2);
+    const phase = (t * .42 + i * .37) % 1, flash = phase < .32 ? Math.sin(phase / .32 * Math.PI) : 0;
+    if (flash > 0) {
+      const d = 13 * scale * flash, thin = 1.5 * scale * flash;
+      g.globalAlpha = alpha * flash; g.fillStyle = "#fff4d6"; g.beginPath();
+      for (let q = 0; q < 8; q++) { const a = q * Math.PI / 4 + phase * .8, e = q % 2 ? thin : d; g.lineTo(l.x + Math.cos(a) * e, l.y + Math.sin(a) * e); }
+      g.fill();
+    }
+    g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+  }
+
   function drawLight(l, i, t) {
     const k = level[i];
     const flick = l.kind === "candle" ? .88 + .12 * Math.sin(t * 9 + i) * Math.sin(t * 5.3 + i * 2) : .94 + .06 * Math.sin(t * 1.3 + i * 2);
-    if (l.kind === "window") {
-      const x = l.x - l.w / 2, y = l.y - l.h / 2;
-      g.fillStyle = "#141d3a"; g.fillRect(x, y, l.w, l.h);
-      g.globalAlpha = k * flick; g.fillStyle = "#ffcf7a"; g.fillRect(x, y, l.w, l.h); g.globalAlpha = 1;
-      g.strokeStyle = "#d9c7a5"; g.lineWidth = Math.max(1, l.w * .07); g.strokeRect(x, y, l.w, l.h);
-      g.beginPath(); g.moveTo(l.x, y); g.lineTo(l.x, y + l.h); g.moveTo(x, l.y); g.lineTo(x + l.w, l.y); g.stroke();
-    } else if (l.kind === "candle") {
-      g.fillStyle = "#e8dcc4"; g.fillRect(l.x - l.size * .1, l.y, l.size * .2, l.size * .45);
-      g.globalAlpha = k; g.fillStyle = "#fff0b8"; g.beginPath(); g.ellipse(l.x, l.y - l.size * .14, l.size * .09, l.size * .2 * flick, 0, 0, 7); g.fill(); g.globalAlpha = 1;
+    if (l.pool && k > .01) {
+      g.globalCompositeOperation = "lighter"; g.globalAlpha = k * flick * .6;
+      g.drawImage(glow(WARM), l.x - l.pool.r, l.pool.y - l.pool.r * .26, l.pool.r * 2, l.pool.r * .52);
+      g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+    }
+    if (l.kind === "window") drawWindow(l, k * flick);
+    else if (l.kind === "candle") {
+      const wax = g.createLinearGradient(l.x - l.size * .13, 0, l.x + l.size * .13, 0); wax.addColorStop(0, "#fff4dc"); wax.addColorStop(1, "#b9a78c");
+      g.fillStyle = wax; g.fillRect(l.x - l.size * .13, l.y, l.size * .26, l.size * .47);
+      g.globalAlpha = k; const top = l.y - l.size * .42 * flick, sway = Math.sin(t * 3 + i) * l.size * .02;
+      for (const [part, color] of [[1, "#ff9d38"], [.6, "#fff6cf"]]) {
+        const half = l.size * .1 * part, tip = l.y - (l.y - top) * part;
+        g.fillStyle = color; g.beginPath(); g.moveTo(l.x + sway, tip); g.quadraticCurveTo(l.x + half * 1.9, l.y - l.size * .06, l.x, l.y); g.quadraticCurveTo(l.x - half * 1.9, l.y - l.size * .06, l.x + sway, tip); g.fill();
+      }
+      g.globalAlpha = 1;
     } else {
       const color = l.kind === "star" ? "#ffe07a" : l.color ?? "#ffd890";
-      l.kind === "star" ? starPath(g, l.x, l.y, l.size) : (g.beginPath(), g.arc(l.x, l.y, l.size, 0, 7));
-      g.fillStyle = "#5a6484"; g.fill(); g.globalAlpha = k; g.fillStyle = color; g.fill(); g.globalAlpha = 1;
+      const shape = () => l.kind === "star" ? starPath(g, l.x, l.y, l.size) : (g.beginPath(), g.arc(l.x, l.y, l.size, 0, 7));
+      shape(); g.fillStyle = l.kind === "star" ? "#8d8468" : "#465077"; g.fill();
+      if (l.kind !== "star") { g.globalAlpha = .4; g.fillStyle = color; g.fill(); }
+      g.globalAlpha = k; g.fillStyle = color; shape(); g.fill(); g.globalAlpha = .3 + k * .6;
+      g.fillStyle = "#fff"; g.beginPath(); g.arc(l.x - l.size * .3, l.y - l.size * .32, l.size * .24, 0, 7); g.fill(); g.globalAlpha = 1;
     }
     if (k > .01) {
       const r = l.r * (1.5 + .1 * flick);
-      g.globalCompositeOperation = "lighter"; g.globalAlpha = k * flick * .75;
+      g.globalCompositeOperation = "lighter"; g.globalAlpha = k * flick * (l.kind === "window" ? .5 : .75);
       g.drawImage(glow(l.color ? hexRgb(l.color) : WARM), l.x - r, l.y - r, r * 2, r * 2);
       g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
     }
-    if (k < .99 && state === "play") {
-      const pulse = (Math.sin(t * 2.6 + i) + 1) / 2;
-      g.globalAlpha = (1 - k) * (.25 + pulse * .5); g.strokeStyle = "#ffe9b8"; g.lineWidth = 1.6 * scale;
-      g.beginPath(); g.arc(l.x, l.y, (9 + pulse * 5) * scale, 0, 7); g.stroke(); g.globalAlpha = 1;
-    }
+    if (k < .99 && state === "play") drawInvitation(l, i, t, 1 - k);
   }
 
   function drawSmoke(dt) {
     const { x, y, s } = scenery.chimney;
-    if (Math.random() < dt * 2.2) smoke.push({ a: 0, d: Math.random() * 7 });
+    if (Math.random() < dt * 4) smoke.push({ a: 0, d: Math.random() * 7 });
     for (const p of smoke) {
       p.a += dt / 7;
-      g.globalAlpha = Math.max(0, .16 * Math.sin(Math.min(1, p.a) * Math.PI)); g.fillStyle = "#cdd8f2";
-      g.beginPath(); g.arc(x + Math.sin(p.a * 4 + p.d) * s * .03 + p.a * p.a * s * .2, y - p.a * s * .7, s * (.02 + p.a * .07), 0, 7); g.fill();
+      const r = s * (.05 + p.a * .17), px = x + Math.sin(p.a * 4 + p.d) * s * .03 + p.a * p.a * s * .2, py = y - p.a * s * .7;
+      g.globalAlpha = Math.max(0, .2 * Math.sin(Math.min(1, p.a) * Math.PI)); g.drawImage(glow("188,202,236"), px - r, py - r, r * 2, r * 2);
     }
     while (smoke[0]?.a >= 1) smoke.shift();
     g.globalAlpha = 1;
@@ -155,11 +191,20 @@ export function createScene(stage, { colors, finished, wish }) {
     const dark = lit.filter((v) => !v).length, sky = aurora.coverage();
     if (dark) { hint.textContent = sky < COVERAGE ? "Maalaa revontulet taivaalle ja naputa valot palamaan" : dark === 1 ? "Vielä yksi valo" : `Vielä ${dark} valoa`; return; }
     if (sky < COVERAGE) { hint.textContent = "Maalaa vielä lisää revontulia"; return; }
-    state = "won"; aurora.end(); hint.style.opacity = 0; fanfare();
+    state = "won"; redo.hidden = true; aurora.end(); hint.style.opacity = 0; fanfare();
     await wait(1300);
     falling = { a: 0 };
     for (let i = 0; i < 9; i++) bell(96 - i * 3, i * .15, .1, .8);
     await wait(1900); win();
+  };
+
+  // The first press asks and the second clears, so that a stray touch costs nothing.
+  let asking = null;
+  const calm = () => { clearTimeout(asking); asking = null; redo.textContent = "↺"; redo.classList.remove("ask"); hint.style.visibility = ""; };
+  calm();
+  redo.onclick = () => {
+    if (!asking) { redo.textContent = "Tyhjennä taivas?"; redo.classList.add("ask"); hint.style.visibility = "hidden"; asking = setTimeout(calm, 3500); return; }
+    calm(); redo.hidden = true; aurora.clear(); bell(67, 0, .14, 1); bell(60, .12, .14, 1.4); check();
   };
 
   let painting = false, tone = 0;
@@ -174,7 +219,7 @@ export function createScene(stage, { colors, finished, wish }) {
     let best = -1, reach = 34 * scale;
     scenery.lights.forEach((l, i) => { const d = Math.hypot(l.x - p.x, l.y - p.y); if (!lit[i] && d < reach) { reach = d; best = i; } });
     if (best >= 0) { lit[best] = 1; bell(72 + [0, 4, 7, 12][best % 4], 0, .22); buzz(12); check(); return; }
-    if (p.y < scenery.horizon) { painting = true; canvas.setPointerCapture(e.pointerId); aurora.begin(); paint(p); }
+    if (p.y < scenery.horizon) { painting = true; canvas.setPointerCapture(e.pointerId); aurora.begin(); paint(p); redo.hidden = false; }
   };
   canvas.onpointermove = (e) => { if (painting && state !== "won") paint(point(e)); };
   canvas.onpointerup = canvas.onpointercancel = () => { if (painting) { painting = false; aurora.end(); check(); } };
@@ -183,7 +228,10 @@ export function createScene(stage, { colors, finished, wish }) {
   const greet = async () => {
     while (view.isConnected) { await wait(1500); wishBox.classList.add("show"); await wait(16000); wishBox.classList.remove("show"); await wait(120000); }
   };
-  resize(); addEventListener("resize", resize);
+  resize();
+  // Repainting is slow, and a phone's address bar resizes the page step by step.
+  let settling;
+  addEventListener("resize", () => { clearTimeout(settling); settling = setTimeout(() => { if (view.isConnected) resize(); }, 180); });
   requestAnimationFrame(frame);
   if (finished) greet();
   return { won, settle() { falling = null; state = "auto"; aurora.setAuto(true); greet(); } };
