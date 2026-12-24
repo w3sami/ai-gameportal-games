@@ -51,14 +51,14 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 
 /* 1: the scratch ticket */
 .ticket {
-  width: min(90vw, 400px, 62vh); background: var(--red); border-radius: 22px; padding: 18px 16px 14px;
+  width: min(90vw, 400px, 52vh); background: var(--red); border-radius: 22px; padding: 18px 16px 14px;
   box-shadow: 0 20px 50px #0008; border: 3px dashed #ffffff55;
 }
 .ticket p { margin-top: 10px; font-size: .95rem; }
-.scratch { position: relative; margin-top: 12px; aspect-ratio: 3 / 2.3; border-radius: 12px; overflow: hidden; background: var(--cream); }
-.cells { position: absolute; inset: 0; display: grid; grid-template: 1fr 1fr / 1fr 1fr 1fr; }
+.scratch { position: relative; margin-top: 12px; aspect-ratio: 3 / 3.7; border-radius: 12px; overflow: hidden; background: var(--cream); }
+.cells { position: absolute; inset: 0; display: grid; grid-template: repeat(4, 1fr) / repeat(3, 1fr); }
 .cell { display: grid; place-items: center; border: 1px solid #e6d5b3; }
-.cell svg { width: 66%; height: 78%; }
+.cell svg { width: 74%; height: 80%; }
 .cell.win { background: #ffe39a; }
 .cell.win svg { animation: pop .5s ease-in-out infinite alternate; }
 @keyframes pop { to { transform: scale(1.18) rotate(4deg); } }
