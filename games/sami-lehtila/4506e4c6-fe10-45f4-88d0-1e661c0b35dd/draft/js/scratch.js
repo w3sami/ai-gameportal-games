@@ -4,13 +4,17 @@ import { SYMBOLS } from "./symbols.js";
 
 const GRID = 8; // sub-squares per cell side; a cell is open when most of them are
 const COLS = 3, ROWS = 4;
+const GIFT_ROWS = [0, 1, 3]; // the last one waits on the bottom row
 
-/** Three gifts, and no more than two of anything else. */
+/** One gift on each of the gift rows, and no more than two of anything else. */
 function deal() {
   const others = shuffle(Object.keys(SYMBOLS).filter((s) => s !== "gift"));
   const pairs = COLS * ROWS - 3 - others.length + 2;
   const rest = [...others.slice(0, pairs), ...others].slice(0, COLS * ROWS - 3);
-  return shuffle(["gift", "gift", "gift", ...rest]);
+  const cells = shuffle(rest);
+  // Top row first, so that each insertion lands on the row it is meant for.
+  for (const row of GIFT_ROWS) cells.splice(row * COLS + Math.floor(Math.random() * COLS), 0, "gift");
+  return cells;
 }
 
 /** Three alike win, and every ticket wins. */
@@ -43,7 +47,7 @@ export function playScratch(stage) {
         for (let r = 0; r < GRID; r++) for (let c = 0; c < GRID; c++) n += open[(Math.floor(i / COLS) * GRID + r) * cols + (i % COLS) * GRID + c];
         if (n < GRID * GRID * .55) return;
         found.add(i);
-        if (symbols[i] === "gift") { cell.classList.add("win"); bell(72 + 4 * [...found].filter((k) => symbols[k] === "gift").length); buzz(20); }
+        bell(76, 0, .12, .6); // the same for every picture: only the third gift tells
       });
       if ([...found].filter((k) => symbols[k] === "gift").length === 3) finish();
     };
@@ -59,7 +63,8 @@ export function playScratch(stage) {
     let done = false;
     const finish = async () => {
       if (done) return;
-      done = true;
+      done = true; buzz([30, 40, 60]);
+      cells.forEach((cell, i) => cell.classList.toggle("win", symbols[i] === "gift"));
       canvas.style.opacity = 0; canvas.style.pointerEvents = "none";
       view.querySelector("p").textContent = "Kolme lahjaa. Voitit!"; fanfare();
       await wait(2000); resolve();
