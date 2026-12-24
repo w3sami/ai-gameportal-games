@@ -18,7 +18,7 @@ function sprite([r, g, b]) {
 export function createAurora() {
   const canvas = document.createElement("canvas"); canvas.width = COLS; canvas.height = ROWS;
   const g = canvas.getContext("2d"), sprites = HUES.map(sprite), strokes = [], painted = new Uint8Array(COLS);
-  let begun = 0;
+  let begun = 0, hush = 0; // seconds the automatic curtains still stay away
   let auto = 0, autoTarget = 0, current = null;
 
   const column = (hue, x, base, height, alpha) => {
@@ -59,7 +59,7 @@ export function createAurora() {
     /** Lets everything painted fade away, ready for a new sky. */
     clear() {
       for (const s of strokes) { s.gone = true; s.held = false; }
-      painted.fill(0); current = null; begun = 0;
+      painted.fill(0); current = null; begun = 0; hush = 6;
     },
     end() { if (current) current.held = false; current = null; },
     /** Share of the sky's width that has been painted. */
@@ -67,7 +67,8 @@ export function createAurora() {
       return painted.reduce((a, b) => a + b, 0) / COLS;
     },
     draw(t, dt) {
-      auto += (autoTarget - auto) * Math.min(1, dt * .4);
+      hush = Math.max(0, hush - dt);
+      auto += ((hush ? 0 : autoTarget) - auto) * Math.min(1, dt * (hush ? 3 : .4));
       g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, COLS, ROWS);
       g.globalCompositeOperation = "lighter";
       for (const s of strokes) {

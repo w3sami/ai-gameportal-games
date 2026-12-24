@@ -64,18 +64,6 @@ function restUndisturbed() {
   stir(); startMusic();
 }
 
-function addGiftList(card) {
-  const button = el(`<button class="corner left" aria-label="Omat lahjat">🎁</button>`);
-  button.onclick = () => {
-    const view = el(`<div class="center enter"><h2>Lahjasi</h2><ul class="list"></ul><p></p><button class="button">Takaisin</button></div>`);
-    for (const gift of card.gifts) { const li = document.createElement("li"); li.textContent = `${gift.big} ${gift.small}`; view.querySelector("ul").append(li); }
-    view.querySelector("p").textContent = card.gifts.at(-1).note ?? "";
-    view.querySelector("button").onclick = () => { overlay.hidden = true; };
-    overlay.replaceChildren(view); overlay.hidden = false;
-  };
-  document.body.append(button);
-}
-
 async function play(card) {
   const key = `joulukortti.card${card.index + 1}`, saved = { step: 0, colors: {}, sent: false, ...(TRIAL ? { step: Math.max(0, TRIAL_STAGE) } : read(key)) };
   const save = (change) => { Object.assign(saved, change); if (!TRIAL) localStorage.setItem(key, JSON.stringify(saved)); };
@@ -94,7 +82,7 @@ async function play(card) {
   const scene = createScene(stage, { colors: saved.colors, finished, wish: `Hyvää joulua, ${card.name}!` });
   if (!finished) { await scene.won; await gift(3, { button: "Katso revontulia" }); scene.settle(); }
   if (!TRIAL) reportDone(card.index, () => saved.sent, () => save({ sent: true }));
-  addGiftList(card); restUndisturbed();
+  restUndisturbed();
 }
 
 // #tv shows the finished landscape alone, for a screen without a keyboard.
