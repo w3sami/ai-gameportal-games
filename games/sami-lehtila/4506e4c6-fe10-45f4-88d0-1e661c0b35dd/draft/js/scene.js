@@ -56,7 +56,7 @@ export function createScene(stage, { colors, finished, wish }) {
     const { gnome: b } = scenery;
     s.fillStyle = "#3a4c80"; s.beginPath(); s.ellipse(b.x + b.w / 2, b.y + b.h * .97, b.w * .5, b.h * .035, 0, 0, 7); s.fill();
     if (gnome.complete && gnome.naturalWidth) s.drawImage(gnome, b.x, b.y, b.w, b.h);
-    scenery.lights.push({ kind: "bulb", x: b.x + b.w * 270 / 320, y: b.y + b.h * 410 / 445, r: b.h * .4, size: b.h * .035, color: "#ffc266" });
+    scenery.lights.push({ kind: "bulb", x: b.x + b.w * 270 / 320, y: b.y + b.h * 410 / 480, r: b.h * .4, size: b.h * .035, color: "#ffc266" });
     scenery.lights.forEach((_, i) => { lit[i] ??= finished ? 1 : 0; level[i] ??= lit[i]; });
     skyFill = g.createLinearGradient(0, 0, 0, scenery.horizon);
     skyFill.addColorStop(0, "#050a1e"); skyFill.addColorStop(.6, "#0f1d45"); skyFill.addColorStop(1, "#28407a");
