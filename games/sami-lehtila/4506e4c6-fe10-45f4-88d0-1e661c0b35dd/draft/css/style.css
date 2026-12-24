@@ -35,8 +35,7 @@ h2 { font-size: clamp(1.6rem, 6.5vw, 2.4rem); }
   cursor: pointer; transition: opacity .8s;
 }
 .corner.off { text-decoration: line-through; opacity: .6; }
-.corner.left { right: auto; left: 12px; }
-.idle .corner { opacity: 0; }
+.idle .corner, .idle .redo { opacity: 0; }
 .idle { cursor: none; }
 button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 
@@ -120,7 +119,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 }
 .redo {
   position: absolute; left: 12px; top: max(12px, env(safe-area-inset-top)); z-index: 2; height: 44px; min-width: 44px; padding: 0 12px; border: 0;
-  border-radius: 999px; background: #0b1530b0; color: var(--cream); font: 700 22px var(--body); cursor: pointer; touch-action: manipulation;
+  border-radius: 999px; background: #0b1530b0; color: var(--cream); font: 700 22px var(--body); cursor: pointer; touch-action: manipulation; transition: opacity .8s;
 }
 .redo.ask { background: var(--gold); color: #4a1017; font-size: 1rem; padding: 0 18px; }
 .wish {
@@ -154,8 +153,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 .voucher span { font-weight: 700; }
 .after { min-height: 110px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .confetti { position: absolute; left: 50%; top: 45%; width: 10px; height: 14px; pointer-events: none; }
-.list { list-style: none; padding: 0; display: grid; gap: 10px; }
-.list li { background: var(--cream); color: #4a1017; border-radius: 12px; padding: 10px 26px; font-weight: 700; }
 
 @media (max-height: 560px) {
   .book { display: grid; grid-template: auto 1fr auto / 1fr 1fr; align-items: center; justify-items: center; }
