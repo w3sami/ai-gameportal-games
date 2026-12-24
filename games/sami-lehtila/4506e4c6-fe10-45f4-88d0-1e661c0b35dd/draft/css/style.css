@@ -27,6 +27,7 @@ h2 { font-size: clamp(1.6rem, 6.5vw, 2.4rem); }
   padding: .8em 1.8em; box-shadow: 0 5px 0 #c08a34, 0 12px 30px #0006; cursor: pointer; touch-action: manipulation;
 }
 .button:active { transform: translateY(4px); box-shadow: 0 1px 0 #c08a34; }
+.button.plain { background: none; color: var(--cream); box-shadow: inset 0 0 0 2px #fff6e399; }
 .button:disabled { opacity: .6; }
 .corner {
   position: fixed; z-index: 30; top: max(12px, env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px;
@@ -88,6 +89,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 .spark { position: absolute; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #ffe9a8; pointer-events: none; }
 .count { font-size: 1.3rem; font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums; }
 .lights-text { padding: 80px; pointer-events: none; }
+.lights-text .button { pointer-events: auto; }
 
 /* 3: the colouring page */
 .book { justify-content: space-evenly; gap: 8px; padding: max(16px, env(safe-area-inset-top)) 12px max(14px, env(safe-area-inset-bottom)); }
