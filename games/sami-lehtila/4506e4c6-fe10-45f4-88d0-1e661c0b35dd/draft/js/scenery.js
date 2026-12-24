@@ -75,6 +75,6 @@ export function drawScenery(g, w, h) {
     g.strokeStyle = "#1c2238"; g.lineWidth = u * .09; g.strokeRect(lx - u * .4, ly - u * 1.22, u * .8, u * 1.12);
     lights.push({ kind: "candle", x: lx, y: ly - u * .6, r: s * .32 * k, size: u });
   }
-  const gh = Math.min(h * .19, w * .36), gx = w * .56, gy = h * .945;
-  return { lights, horizon, gnome: { x: gx - gh * .36, y: gy - gh, w: gh * .72, h: gh }, chimney: { x: cx + s * .735, y: cy - s * .87, s } };
+  const gh = Math.min(h * .2, w * .38), gx = w * .56, gy = h * .945;
+  return { lights, horizon, gnome: { x: gx - gh / 3, y: gy - gh, w: gh * 2 / 3, h: gh }, chimney: { x: cx + s * .735, y: cy - s * .87, s } };
 }
