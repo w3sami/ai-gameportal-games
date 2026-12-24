@@ -30,7 +30,11 @@ function sparks(view, x, y) {
 
 const tilt = (node) => node.style.setProperty("--tilt", (Math.random() * 2 - 1) * MAX_TILT + "deg");
 
-/** Every bulb has to stay lit. A few burn out and need tapping until replaced. */
+/**
+ * Every bulb has to stay lit. A few burn out and need tapping until replaced.
+ * Resolves with admire(), which leaves the lights alone on the screen until the
+ * player goes on.
+ */
 export function playLights(stage) {
   const count = Math.max(14, Math.min(44, Math.round(2 * (innerWidth + innerHeight - INSET * 4) / SPACING)));
   const view = el(`<div class="enter" style="position:absolute;inset:0"><svg class="wire"><rect rx="14"/></svg>
@@ -48,6 +52,7 @@ export function playLights(stage) {
     return { node, state: "off", taps: 0, x: 0, y: 0 };
   });
   const place = () => {
+    if (view.parentNode !== stage) { removeEventListener("resize", place); return; }
     layout(count).forEach((p, i) => {
       Object.assign(bulbs[i], { x: p.x, y: p.y });
       bulbs[i].node.style.left = p.x + "px"; bulbs[i].node.style.top = p.y + "px";
@@ -55,11 +60,18 @@ export function playLights(stage) {
     });
     for (const [k, v] of Object.entries({ x: INSET - 20, y: INSET - 20, width: innerWidth - INSET * 2 + 40, height: innerHeight - INSET * 2 + 40 })) wire.setAttribute(k, v);
   };
-  place(); addEventListener("resize", place);
   document.getElementById("mute").hidden = true; // it would cover the corner bulb
   stage.replaceChildren(view);
+  place(); addEventListener("resize", place);
   const show = () => { counter.textContent = `${lit} / ${count}`; };
   show();
+
+  const admire = () => new Promise((resolve) => {
+    const mute = document.getElementById("mute"), next = el(`<button class="button enter">Jatka</button>`);
+    mute.hidden = true;
+    view.querySelector(".lights-text").replaceChildren(next);
+    next.onclick = () => { mute.hidden = false; resolve(); };
+  });
 
   return new Promise((resolve) => {
     const light = async (b) => {
@@ -68,8 +80,8 @@ export function playLights(stage) {
       if (lit < count) return;
       tip.textContent = "Kaikki palaa!"; view.classList.add("party"); fanfare();
       await wait(2600);
-      removeEventListener("resize", place); document.getElementById("mute").hidden = false;
-      resolve();
+      document.getElementById("mute").hidden = false;
+      resolve({ admire });
     };
     const burn = async (b) => {
       b.state = "busy"; b.node.classList.add("on", "flicker"); noise(.4, .12, 5000);
