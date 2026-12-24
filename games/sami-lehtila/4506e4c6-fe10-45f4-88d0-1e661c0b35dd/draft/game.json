@@ -1,7 +1,8 @@
 {
   "title": "Joulukortti",
-  "tags": [
-    "joulu"
-  ],
-  "description": "Interaktiivinen joulukortti: arpa, jouluvalot, värityskirja ja revontulet."
+  "tags": ["joulu"],
+  "description": {
+    "fi": "Interaktiivinen joulukortti: arpa, jouluvalot, värityskirja ja revontulet.",
+    "en": "An interactive Christmas card: a scratch ticket, fairy lights, a colouring page and northern lights."
+  }
 }
