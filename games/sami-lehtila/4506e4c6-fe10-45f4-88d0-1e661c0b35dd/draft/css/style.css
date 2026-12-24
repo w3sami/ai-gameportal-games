@@ -67,7 +67,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 .wire { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; stroke: #16402a; stroke-width: 4; }
 .bulb {
   position: absolute; width: 50px; height: 50px; margin: -25px; padding: 0; border: 0; background: none;
-  cursor: pointer; touch-action: manipulation; transform: rotate(var(--turn));
+  cursor: pointer; touch-action: manipulation;
+  /* The tilt pivots at the socket, so the bulb hangs askew but stays on the wire. */
+  transform: rotate(var(--turn)) translateY(-20px) rotate(var(--tilt)) translateY(20px); transition: transform .45s cubic-bezier(.3, 1.8, .5, 1);
 }
 .bulb svg { width: 100%; height: 100%; overflow: visible; transition: transform .12s; }
 .bulb .glass { fill: color-mix(in srgb, var(--c) 32%, #26304a); }
