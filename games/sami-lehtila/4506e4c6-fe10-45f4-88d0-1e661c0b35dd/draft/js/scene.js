@@ -78,14 +78,31 @@ export function createScene(stage, { colors, finished, wish }) {
     g.fillStyle = "#e6eefe"; g.beginPath(); g.moveTo(x - w * .1, y + h * 1.07); g.quadraticCurveTo(x, y + h * .93, x + w * .4, y + h * .97); g.quadraticCurveTo(x + w, y + h * .91, x + w * 1.1, y + h * 1.07); g.fill();
   }
 
+  /** Light runs down the strings like melting water, each in its own time. */
+  function drawIcicles(l, k, t) {
+    g.fillStyle = "#7f8fbd";
+    for (const p of l.leds) g.fillRect(p.x - p.size * .6, p.y - p.size * .6, p.size * 1.2, p.size * 1.2);
+    if (k < .01) return;
+    g.globalCompositeOperation = "lighter";
+    const halo = glow("176,212,255"), core = glow("240,248,255");
+    for (const p of l.leds) {
+      const run = ((t * .45 + p.beat * .37) % 1.5) - p.drop, shine = k * (.5 + .5 * Math.max(0, 1 - Math.abs(run) * 4)), r = p.size * 5.5, c = p.size * 2.1;
+      g.globalAlpha = shine * .5; g.drawImage(halo, p.x - r, p.y - r, r * 2, r * 2);
+      g.globalAlpha = Math.min(1, shine * 1.2); g.drawImage(core, p.x - c, p.y - c, c * 2, c * 2);
+    }
+    g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+  }
+
   /** An invitation to touch: the lamp breathes faintly and glints in its turn. */
-  function drawInvitation(l, i, t, alpha) {
-    const breath = (Math.sin(t * 1.7 + i * 1.3) + 1) / 2, r = (15 + breath * 7) * scale;
+  function drawInvitation(light, i, t, alpha) {
+    const cycle = t * .42 + i * .37, phase = cycle % 1, flash = phase < .32 ? Math.sin(phase / .32 * Math.PI) : 0;
+    // A long string of lamps glints at a new place every time.
+    const l = light.points?.[Math.floor(cycle) * 5 % light.points.length] ?? light;
+    const breath = light.points ? flash : (Math.sin(t * 1.7 + i * 1.3) + 1) / 2, r = (17 + breath * 9) * scale;
     g.globalCompositeOperation = "lighter"; g.globalAlpha = alpha * (.22 + breath * .3);
     g.drawImage(glow("255,206,130"), l.x - r, l.y - r, r * 2, r * 2);
-    const phase = (t * .42 + i * .37) % 1, flash = phase < .32 ? Math.sin(phase / .32 * Math.PI) : 0;
     if (flash > 0) {
-      const d = 13 * scale * flash, thin = 1.5 * scale * flash;
+      const d = 21 * scale * flash, thin = 2.1 * scale * flash;
       g.globalAlpha = alpha * flash; g.fillStyle = "#fff4d6"; g.beginPath();
       for (let q = 0; q < 8; q++) { const a = q * Math.PI / 4 + phase * .8, e = q % 2 ? thin : d; g.lineTo(l.x + Math.cos(a) * e, l.y + Math.sin(a) * e); }
       g.fill();
@@ -100,6 +117,11 @@ export function createScene(stage, { colors, finished, wish }) {
       g.globalCompositeOperation = "lighter"; g.globalAlpha = k * flick * .6;
       g.drawImage(glow(WARM), l.x - l.pool.r, l.pool.y - l.pool.r * .26, l.pool.r * 2, l.pool.r * .52);
       g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+    }
+    if (l.kind === "icicles") {
+      drawIcicles(l, k, t);
+      if (k < .99 && state === "play") drawInvitation(l, i, t, 1 - k);
+      return;
     }
     if (l.kind === "window") drawWindow(l, k * flick);
     else if (l.kind === "candle") {
@@ -217,7 +239,7 @@ export function createScene(stage, { colors, finished, wish }) {
     if (state === "won") return;
     const p = point(e);
     let best = -1, reach = 34 * scale;
-    scenery.lights.forEach((l, i) => { const d = Math.hypot(l.x - p.x, l.y - p.y); if (!lit[i] && d < reach) { reach = d; best = i; } });
+    scenery.lights.forEach((l, i) => { const d = Math.min(...(l.points ?? [l]).map((q) => Math.hypot(q.x - p.x, q.y - p.y))); if (!lit[i] && d < reach) { reach = d; best = i; } });
     if (best >= 0) { lit[best] = 1; bell(72 + [0, 4, 7, 12][best % 4], 0, .22); buzz(12); check(); return; }
     if (p.y < scenery.horizon) { painting = true; canvas.setPointerCapture(e.pointerId); aurora.begin(); paint(p); redo.hidden = false; }
   };
