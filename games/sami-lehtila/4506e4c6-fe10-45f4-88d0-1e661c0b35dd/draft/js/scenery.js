@@ -91,6 +91,27 @@ function wreath(g, x, y, r, random) {
   g.fillStyle = "#c9293a"; g.beginPath(); g.moveTo(x, y + r); g.lineTo(x - r * .5, y + r * .7); g.lineTo(x - r * .5, y + r * 1.3); g.lineTo(x + r * .5, y + r * .7); g.lineTo(x + r * .5, y + r * 1.3); g.fill();
 }
 
+/**
+ * Icicle lights: strings of uneven length along both eaves. One touch anywhere
+ * on them lights them all, so they are a single light with many `points`.
+ */
+function icicles(g, x, y, s, random) {
+  const peak = { x: x + s * .5, y: y - s * .795 }, leds = [], points = [], lengths = [.045, .085, .06, .11, .05, .095, .07];
+  g.strokeStyle = "rgba(16,22,48,.8)"; g.lineWidth = Math.max(.6, s * .0028);
+  for (const side of [-1, 1]) {
+    const ex = peak.x + side * s * .52, ey = y - s * .372, count = 15;
+    g.beginPath(); g.moveTo(peak.x, peak.y); g.lineTo(ex, ey); g.stroke();
+    for (let n = side < 0 ? 0 : 1; n <= count; n++) {
+      const u = n / count, px = peak.x + (ex - peak.x) * u, py = peak.y + (ey - peak.y) * u, long = s * lengths[(n * 3 + (side > 0 ? 2 : 0)) % lengths.length];
+      g.beginPath(); g.moveTo(px, py); g.lineTo(px, py + long); g.stroke();
+      const lamps = Math.max(2, Math.round(long / (s * .02)));
+      for (let k = 0; k <= lamps; k++) leds.push({ x: px, y: py + long * k / lamps, size: s * .0056 * (1 - k / lamps * .35), beat: n * 1.7 + side + random(), drop: k / lamps });
+      if (n % 2) points.push({ x: px, y: py + long * .4 });
+    }
+  }
+  return { kind: "icicles", x: peak.x, y: peak.y, r: s * .5, leds, points };
+}
+
 function cottage(g, x, y, s, random) {
   const w = s, wall = s * .44, roof = s * .42, left = x + w * .06, inner = w * .88;
   blob(g, x + w * .5, y + s * .02, s * .8, s * .1, "20,30,72", .7);
@@ -123,12 +144,9 @@ function cottage(g, x, y, s, random) {
     g.quadraticCurveTo(e + side * w * .03, eave + s * .035, e - side * w * .035, eave + s * .04);
     for (let i = bumps; i >= 0; i--) { const u = i / bumps * .94; g.lineTo(mid + (e - mid) * u, top + s * (.062 + random() * .016) + (eave - top) * u); }
     g.fill();
-    for (let i = 0; i < 6; i++) {
-      const u = .72 + i * .045, ix = mid + (e - mid) * u, iy = top + s * .06 + (eave - top) * u, l = s * (.015 + random() * .035);
-      g.fillStyle = "rgba(206,224,255,.75)"; g.beginPath(); g.moveTo(ix - s * .005, iy); g.lineTo(ix + s * .005, iy); g.lineTo(ix, iy + l); g.fill();
-    }
   };
   slope(1); slope(-1);
+  const roofLights = icicles(g, x, y, s, random);
 
   // Door with planks, frame, wreath and a snowy step
   const dx = x + w * .42, dy = y - wall * .72, dw = w * .16, dh = wall * .72;
@@ -148,7 +166,7 @@ function cottage(g, x, y, s, random) {
 
   const windows = [[.15, .62, .18, .36], [.67, .62, .18, .36], [.43, 1.28, .14, .3]];
   return windows.map(([wx, wy, ww, wh], i) => ({ kind: "window", x: x + w * (wx + ww / 2), y: y - wall * (wy - wh / 2), w: w * ww, h: wall * wh, r: s * .3, pool: i < 2 ? { y: y + s * .13, r: s * .3 } : null }))
-    .concat({ kind: "lamp", x: x + w * .625, y: y - wall * .68, r: s * .16, size: s * .017, pool: { y: y + s * .09, r: s * .24 } });
+    .concat(roofLights);
 }
 
 function path(g, cx, cy, s, h, random) {
