@@ -3,6 +3,7 @@
 // tools made in `tools` below.
 import { on } from './events.js';
 import { setCue } from './moments.js';
+import TUNES from './sounds/music.js';
 
 const HEARD = 14, VOLUME = .7, KEY = 'hangover.mute'; // HEARD: tiles to half as loud
 const common = new Map(), byLabel = new Map(), samples = new Map(), latest = new Map(), broken = new Set();
@@ -27,7 +28,7 @@ function wake() {
     master.connect(ctx.createDynamicsCompressor()).connect(ctx.destination);
     hiss = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    fetchSoon();
+    fetchSoon(); drawTunes();
   }
   settle();
 }
@@ -53,6 +54,9 @@ function tools(at) {
   const out = ctx.createGain(); out.gain.value = 1 / (1 + (far / HEARD) ** 2 * 2);
   const side = ctx.createStereoPanner(); side.pan.value = Math.max(-.8, Math.min(.8, dx / 14));
   out.connect(side).connect(master);
+  return toolsOf(ctx, out);
+}
+function toolsOf(ctx, out) {
   // quick up, then a fade to nothing
   const shape = (gain, start, time) => { const g = ctx.createGain(); g.gain.setValueAtTime(0, start); g.gain.linearRampToValueAtTime(gain, start + Math.min(.008, time / 4)); g.gain.exponentialRampToValueAtTime(.0001, start + time); g.connect(out); return g; };
   const slide = (param, from, to, start, time) => { param.setValueAtTime(from, start); param.exponentialRampToValueAtTime(Math.max(1, to), start + time); };
@@ -79,6 +83,34 @@ function tools(at) {
       if (reverb > 0) { const wet = ctx.createGain(), hall = ctx.createConvolver(); wet.gain.value = reverb; hall.buffer = echo(tail); g.connect(hall).connect(wet).connect(out); }
     },
   };
+}
+// Music: a tune is drawn once into a buffer, as soon as there is sound, and the
+// buffer then goes round and round. The notes still ringing at the end of the tune
+// are added to its beginning, so that the seam is not heard.
+const FADE = { in: .25, out: .5 }, RINGS = 2, RATE = 24000; // seconds; RINGS: the longest a note goes on after the end
+const drawn = new Map(), left = new Map(); // left: where in the tune it was when it stopped
+let music = null; // { name, source, gain, began }
+async function drawTune({ length, play }) {
+  const n = Math.round(length * RATE), off = new OfflineAudioContext(1, n + RINGS * RATE, RATE);
+  play(toolsOf(off, off.destination));
+  const all = (await off.startRendering()).getChannelData(0), one = ctx.createBuffer(1, n, RATE), d = one.getChannelData(0);
+  d.set(all.subarray(0, n)); for (let i = n; i < all.length; i++) d[i - n] += all[i];
+  return one;
+}
+const drawTunes = () => { for (const [name, tune] of Object.entries(TUNES)) drawTune(tune).then((b) => drawn.set(name, b)).catch((e) => console.error(`music ${name}`, e)); };
+/** The tune of sounds/music.js that is to be heard now, or null for none. May be
+ *  called all the time: it fades in and out, and goes on from where it stopped. */
+export function playMusic(name) {
+  if (ctx?.state !== 'running' || (music?.name ?? null) === name) return;
+  const now = ctx.currentTime;
+  if (music) {
+    const { source, gain, began } = music; left.set(music.name, (now - began) % source.buffer.duration); music = null;
+    gain.gain.cancelAndHoldAtTime?.(now); gain.gain.setTargetAtTime(0, now, FADE.out / 4); source.stop(now + FADE.out * 1.5);
+  }
+  const buffer = drawn.get(name); if (!buffer) return;
+  const source = ctx.createBufferSource(), gain = ctx.createGain(), from = left.get(name) ?? 0; source.buffer = buffer; source.loop = true;
+  gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(1, now + FADE.in);
+  source.connect(gain).connect(master); source.start(now, from); music = { name, source, gain, began: now - from };
 }
 /** Plays one sound function; one that throws is told once and left out. */
 export function play(sound, detail = {}, name = sound.name) {

@@ -1,6 +1,6 @@
 // preserves store: what moves there, when and where, and how it looks
 import { THINGS_GREY, eyes, greyed, line, place, poly, rect, ring, shade } from '../props.js';
-import { BATH, CLOTH, JAR, MOUTHS, PATHS, RED, blob, clamp, mix, smooth } from '../rooms/preserves-plan.js';
+import { BATH, CLOTH, JAR, MOUTHS, RED, blob, clamp, mix, smooth } from '../rooms/preserves-plan.js';
 
 const TAU = Math.PI * 2, wrap = (t, loop) => ((t % loop) + loop) % loop;
 
@@ -118,24 +118,6 @@ export const looseLid = { w: 1.3, h: 1.3, keen: .16, cuts: round(.42), draw(g) {
   for (const x of checks) for (const y of checks) rect(g, RED, x - .07, y - .07, .14, .14);
   g.restore(); level(g);
 } };
-
-// ---- a slice of pickled beetroot. It rises whirling out of its tipped jar and sinks back,
-// and juice drips after it. period: seconds up and down again; spin: radians a second
-const beetUp = (t, period) => { const [[, low], [, top]] = PATHS.beet; return mix(low, top, (1 - Math.cos((t + 1.1) / period * TAU)) / 2); };
-export const beetAt = (period, spin) => (t) => {
-  const up = beetUp(t, period), drops = [];
-  // each drop leaves the slice where it was then, and falls
-  for (let i = 0; i < 9; i++) { const n = Math.floor(t / .11) - i, born = n * .11, age = t - born, side = (n * 7 % 5 + 5) % 5 / 2 - 1; drops.push({ x: side * (.32 + age * .5), y: up - beetUp(born, period) + age * age * 5, k: age / .99 }); }
-  return { x: PATHS.beet[0][0], up, r: .66, turn: t * spin, drops: drops.filter((d) => up - d.y > .08) };
-};
-export function beet(g, s) {
-  for (const { x, y, k } of s.drops) { const r = .13 * (1 - k * .6); poly(g, '#e0186e', x - r, y, x, y - r * 2.4, x + r, y, x + r * .6, y + r * .9, x - r * .6, y + r * .9); }
-  g.save(); g.rotate(s.turn);
-  // rings as in a tree, a little off the middle, inside a dark skin
-  for (const [r, c, d] of [[.65, '#5c0b34', 0], [.58, '#c2155f', 0], [.49, '#ff7fb4', .01], [.44, '#c2155f', .01], [.34, '#ff7fb4', .02], [.29, '#c2155f', .02], [.18, '#ff7fb4', .03], [.13, '#c2155f', .03]]) blob(g, c, d, d, r, 16, 0);
-  poly(g, '#ffd0e4', -.5, -.14, -.36, -.38, -.14, -.5, -.3, -.32);
-  g.restore(); place(g, 0, 0, 1.9, () => eyes(g, [0, 0], 1));
-}
 
 /** The long fork for fishing pickles out, with a terrified gherkin on its prongs. The prongs and
  *  the shaft hurt, the handle does not. */

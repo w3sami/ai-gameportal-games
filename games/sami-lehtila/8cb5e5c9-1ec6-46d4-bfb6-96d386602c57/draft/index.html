@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Over the Hangover</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/style.css">
+<link rel="modulepreload" href="https://plugins.game.bigbools.fi/portal-events/v1/index.js">
+<link rel="modulepreload" href="https://plugins.game.bigbools.fi/gamepad/v1/index.js">
+<link rel="modulepreload" href="https://plugins.game.bigbools.fi/joystick/v1/index.js">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="bar"><div id="lives" role="img"></div><div id="items" role="img"></div></div>
+<div id="msg" hidden></div>
+<div id="wait" hidden></div>
+<div id="hint">Nuolet: napautus kävelee, pohjassa juoksee · Shift: pelkkä kävely · välilyönti: hyppy · alas: kyykky · alas + hyppy: pudottaudu tasolta · M: koko talo · N: reittinuolet · C: ohjaimet</div>
+<div id="buttons"><button id="pause" aria-pressed="false">Tauko</button><button id="map">Kartta</button><button id="arrows">Nuolet</button><button id="sound">Äänet</button><button id="controls">Ohjaimet</button></div>
+<button id="jump" aria-label="Hyppy">Hyppy</button>
+<script>
+// development server: what is on the disk as the page loads, for devtools/live.js
+if (location.port === '8795') { window.onDisk = fetch('/versions').then((r) => r.json()); setTimeout(() => { if (!window.hangover) import('./devtools/broken.js'); }, 4000); }
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

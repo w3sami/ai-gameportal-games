@@ -46,18 +46,6 @@ export function openJars(g) {
     for (const n of [-.13, -.03]) rect(g, '#d6eaec', n, -.41, .05, .82);
   }, 0, flip);
 }
-/** The beetroot jar tipped against the bath: its slice has got out, and its juice too. 0,0 is
- *  the middle of its foot on the floor. */
-export function beetJar(g) {
-  poly(g, '#d82a80', -.5, 0, -.2, -.07, .7, -.09, 1.2, -.05, 1.4, 0);
-  place(g, 0, -.32, 1, () => {
-    poly(g, '#9fc4c8', -.42, .02, -.5, -.1, -.5, -.8, -.34, -1, -.34, -1.16, .34, -1.16, .34, -1, .5, -.8, .5, -.1, .42, .02);
-    poly(g, '#3f2a3c', -.36, -.04, -.43, -.12, -.43, -.78, -.28, -.96, -.28, -1.1, .28, -1.1, .28, -.96, .43, -.78, .43, -.12, .36, -.04);
-    poly(g, '#d82a80', -.36, -.04, -.43, -.12, -.43, -.34, .43, -.82, .43, -.12, .36, -.04);
-    for (const [x, y] of [[-.18, -.25], [.2, -.42]]) { blob(g, '#7a1046', x, y, .2, 10); blob(g, '#ff9cc6', x, y, .15, 10); blob(g, '#d82a80', x, y, .1, 10); }
-    rect(g, '#c4dcde', -.38, -1.2, .76, .09);
-  }, .85);
-}
 /** A bare board in the air: nothing stands on it but the trash. */
 export function board(g, { w }) { cloth(g, .1, w); rect(g, DARK, 0, .05, w, .2); }
 /** The range, and the copper bath on it. The jars in it are drawn as hazards. */

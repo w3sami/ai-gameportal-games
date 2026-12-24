@@ -1,6 +1,6 @@
 // tv-room: what comes out of the television and what else moves there
 import { eyes, line, place, poly, rect, ring, rnd } from '../props.js';
-import { BOWL, CABLE, KICK, LEVELS, OUT, TAU, TUBE, TUNED_IN, moving } from '../rooms/tv-room-plan.js';
+import { BOWL, CABLE, KICK, LEVELS, OUT, TAU, TUBE, TUNED_IN, TV, moving } from '../rooms/tv-room-plan.js';
 
 const smooth = (k) => { const f = Math.max(0, Math.min(1, k)); return f * f * (3 - 2 * f); };
 // What is on its way out is seen small and far away in the tube first, and grows.
@@ -73,7 +73,7 @@ export function flake(g, s) {
   });
 }
 // The small snow that blows out with them harms nobody.
-export const blizzardAt = (air) => (t) => { const { show, s } = air(t); return { x: 10, up: 0, s: show === 'snow' ? s : 0 }; };
+export const blizzardAt = (air) => (t) => { const { show, s } = air(t); return { x: 10, up: 0, r: .1, safe: true, s: show === 'snow' ? s : 0 }; };
 export function blizzard(g, { s }) {
   for (let i = 0; i < 70; i++) {
     const up = s - OUT - rnd(i) * 1.9, x = 1.5 + rnd(i + .3) * 17, top = 7 + rnd(i + .6) * 4, fall = top / (2.4 + rnd(i + .8) * 1.4);
@@ -212,10 +212,11 @@ export function surge(g, s, t) {
 }
 
 // ---- the television after a goal: the net shakes, then a test card and eyes that go round
-export const dazedAt = (t, mind) => ({ x: TUBE.x, up: TUBE.up - TUBE.h / 2, w: TUBE.w, h: TUBE.h, safe: true, since: mind?.until > t && mind.goal <= t ? t - mind.goal : -1, left: mind?.until - t });
+export const dazedAt = (t, mind) => ({ x: TUBE.x, up: 0, w: TV.left + TV.right, h: TV.top, safe: true, since: mind?.until > t && mind.goal <= t ? t - mind.goal : -1, left: mind?.until - t });
 export function dazed(g, { since, left }, t) {
   if (since < 0) return;
   const w = TUBE.w / 2, h = TUBE.h;
+  g.translate(0, TUBE.h / 2 - TUBE.up);
   g.save(); g.beginPath(); g.rect(-w, -h, w * 2, h); g.clip();
   ['#e6ebf2', '#f2d13c', '#3cc8d8', '#3fbf5a', '#d14fc0', '#e0463c', '#3a5fd0'].forEach((c, i) => rect(g, c, -w + i * w * 2 / 7, -h, w * 2 / 7 + .01, h));
   rect(g, '#1a1c26', -w, -.42, w * 2, .42); for (let i = 0; i < 6; i++) rect(g, ['#1a1c26', '#4a4f5e', '#7d8494', '#aab1bf', '#d5dae3', '#ffffff'][i], -w + i * w / 3, -.42, w / 3 + .01, .2);
