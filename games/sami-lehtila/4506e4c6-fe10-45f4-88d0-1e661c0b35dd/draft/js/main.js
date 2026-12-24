@@ -80,16 +80,19 @@ async function play(card) {
   const key = `joulukortti.card${card.index + 1}`, saved = { step: 0, colors: {}, sent: false, ...(TRIAL ? { step: Math.max(0, TRIAL_STAGE) } : read(key)) };
   const save = (change) => { Object.assign(saved, change); if (!TRIAL) localStorage.setItem(key, JSON.stringify(saved)); };
   // A gift counts from the moment it opens, so closing the page there loses nothing.
-  const gift = (n, button) => revealGift(overlay, card.gifts[n], { onOpen: () => save({ step: n + 1 }), button });
+  const gift = (n, labels) => revealGift(overlay, card.gifts[n], { onOpen: () => save({ step: n + 1 }), ...labels });
 
   if (saved.step < 1) { await playScratch(stage); await gift(0); }
-  if (saved.step < 2) { await playLights(stage); await gift(1); }
+  if (saved.step < 2) {
+    const lights = await playLights(stage);
+    if (await gift(1, { extra: "Näytä valot" })) await lights.admire();
+  }
   if (saved.step < 3) { save({ colors: await playColoring(stage, { colors: saved.colors, onChange: (colors) => save({ colors }) }) }); await gift(2); }
 
   setSnow(false);
   const finished = saved.step >= 4;
   const scene = createScene(stage, { colors: saved.colors, finished, wish: `Hyvää joulua, ${card.name}!` });
-  if (!finished) { await scene.won; await gift(3, "Katso revontulia"); scene.settle(); }
+  if (!finished) { await scene.won; await gift(3, { button: "Katso revontulia" }); scene.settle(); }
   if (!TRIAL) reportDone(card.index, () => saved.sent, () => save({ sent: true }));
   addGiftList(card); restUndisturbed();
 }

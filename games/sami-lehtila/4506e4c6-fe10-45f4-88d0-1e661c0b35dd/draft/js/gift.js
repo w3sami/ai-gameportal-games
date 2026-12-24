@@ -22,8 +22,11 @@ function confetti(root) {
   }
 }
 
-/** Shows one wrapped gift; resolves once it has been opened and dismissed. */
-export async function revealGift(overlay, gift, { onOpen, button = "Jatka" } = {}) {
+/**
+ * Shows one wrapped gift; resolves once it has been opened and dismissed.
+ * `extra` labels a second button, and the answer tells whether it was the one pressed.
+ */
+export async function revealGift(overlay, gift, { onOpen, button = "Jatka", extra } = {}) {
   const view = el(`<div class="center enter"><h2>Sait lahjan!</h2>
     <button class="gift wait" aria-label="Avaa lahja">${BOX}<div class="voucher"><b></b><span></span></div></button>
     <div class="after"><p>Naputa paketti auki</p></div></div>`);
@@ -47,6 +50,12 @@ export async function revealGift(overlay, gift, { onOpen, button = "Jatka" } = {
   await wait(1300);
   if (gift.note) { const p = el(`<p class="enter"></p>`); p.textContent = gift.note; after.append(p); }
   const next = el(`<button class="button enter"></button>`); next.textContent = button; after.append(next);
-  await new Promise((resolve) => { next.onclick = resolve; });
+  const chosen = await new Promise((resolve) => {
+    next.onclick = () => resolve(false);
+    if (!extra) return;
+    const other = el(`<button class="button plain enter"></button>`); other.textContent = extra; next.before(other);
+    other.onclick = () => resolve(true);
+  });
   overlay.hidden = true; overlay.replaceChildren();
+  return chosen;
 }
