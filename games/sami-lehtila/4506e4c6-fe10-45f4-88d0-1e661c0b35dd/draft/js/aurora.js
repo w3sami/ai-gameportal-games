@@ -17,7 +17,8 @@ function sprite([r, g, b]) {
 
 export function createAurora() {
   const canvas = document.createElement("canvas"); canvas.width = COLS; canvas.height = ROWS;
-  const g = canvas.getContext("2d"), sprites = HUES.map(sprite), strokes = [];
+  const g = canvas.getContext("2d"), sprites = HUES.map(sprite), strokes = [], painted = new Uint8Array(COLS);
+  let begun = 0;
   let auto = 0, autoTarget = 0, current = null;
 
   const column = (hue, x, base, height, alpha) => {
@@ -30,9 +31,13 @@ export function createAurora() {
     canvas,
     setAuto(on, instantly) { autoTarget = on ? 1 : 0; if (instantly) auto = autoTarget; },
     begin() {
-      current = { y: new Float32Array(COLS), power: new Float32Array(COLS), hue: strokes.length % HUES.length, last: null, held: true };
+      current = { y: new Float32Array(COLS), power: new Float32Array(COLS), hue: begun++ % HUES.length, last: null, held: true };
+      // The faintest stroke gives way, so that dabs never wipe out a long curtain.
+      if (strokes.length >= 9) {
+        const sum = (s) => s.power.reduce((a, b) => a + b, 0);
+        strokes.splice(strokes.indexOf(strokes.reduce((a, b) => (sum(b) < sum(a) ? b : a))), 1);
+      }
       strokes.push(current);
-      if (strokes.length > 9) strokes.shift();
     },
     /** x and y run 0..1 across the sky. */
     paint(x, y) {
@@ -46,6 +51,7 @@ export function createAurora() {
           const w = 1 - Math.abs(k) / 8;
           current.y[i] = current.power[i] ? current.y[i] + (cy - current.y[i]) * w * .5 : cy;
           current.power[i] = Math.min(1, current.power[i] + w * .3);
+          if (current.power[i] > .2) painted[i] = 1;
         }
       }
       current.last = to;
@@ -53,9 +59,7 @@ export function createAurora() {
     end() { if (current) current.held = false; current = null; },
     /** Share of the sky's width that has been painted. */
     coverage() {
-      let n = 0;
-      for (let i = 0; i < COLS; i++) if (strokes.some((s) => s.power[i] > .2)) n++;
-      return n / COLS;
+      return painted.reduce((a, b) => a + b, 0) / COLS;
     },
     draw(t, dt) {
       auto += (autoTarget - auto) * Math.min(1, dt * .4);
