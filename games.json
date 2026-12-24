@@ -738,5 +738,25 @@
     "sizeBytes": 97233,
     "createdAt": "2026-12-24T08:25:49.917Z",
     "updatedAt": "2026-12-24T10:21:45.955Z"
+  },
+  {
+    "id": "8cb5e5c9-1ec6-46d4-bfb6-96d386602c57",
+    "slug": "over-the-hangover",
+    "title": "Over the Hangover",
+    "description": "Sivulta kuvattu tasohyppely, jossa krapulainen Ilmari siivoaa kartanon roskista. Työn alla oleva versio testattavaksi.",
+    "descriptions": {},
+    "author": "Sami Lehtilä",
+    "tags": [
+      "tasohyppely",
+      "prototyyppi"
+    ],
+    "status": "draft",
+    "ownerId": "37e50cb7-b238-4c41-92f2-bf40662fdc40",
+    "ownerFolder": "sami-lehtila",
+    "entryFile": "index.html",
+    "revision": 0,
+    "sizeBytes": 229,
+    "createdAt": "2026-12-24T12:16:39.794Z",
+    "updatedAt": "2026-12-24T12:16:39.816Z"
   }
 ]
