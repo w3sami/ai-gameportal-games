@@ -1,5 +1,5 @@
 import { LIFT, TRASH, ITEMS, reaches, allIn, CHECKPOINTS, GATES, ROOM_LIST, START, X_MIN, X_MAX } from './level.js';
-import { createPlayer, createLift, step } from './player.js';
+import { createPlayer, createLift, inCar, step } from './player.js';
 import { createBooks } from './books.js';
 import { LIVES, MATCH_TIME, SAFE_TIME, hitBy, heldAt, think, checkpointAt, roomOf } from './danger.js';
 import { loadHouse } from './loading.js';
@@ -7,7 +7,7 @@ import { trashIn } from './registry.js';
 import { arrived, bring, inRow, isBringing, isCarried, take } from './carried.js';
 import { emit, on } from './events.js';
 import { createMoments, watchHazards } from './moments.js';
-import { hearFrom, isMuted, setMuted, setPaused } from './audio.js';
+import { hearFrom, isMuted, playMusic, setMuted, setPaused } from './audio.js';
 import { createInput } from './input.js';
 import { createFall, stepFall, carry } from './ragdoll.js';
 import { drawHead } from './hero.js';
@@ -170,7 +170,7 @@ function update(dt) {
   look(player, world, hero.phase); think(player, t);
   state.checkpoint = checkpointAt(player) ?? state.checkpoint;
   state.safe -= dt;
-  const cause = state.safe > 0 ? null : hitBy(player, t, world.items);
+  const cause = state.safe > 0 || world.lift.shelter > 0 ? null : hitBy(player, t, world.items);
   if (cause) { die(cause); return; }
 
   if (world.burn > 0 && (world.burn -= dt) <= 0) { world.items.delete('flame'); emit('match-out', player); say('Tikku paloi loppuun. Hae liedeltä uusi', 3); }
@@ -220,6 +220,7 @@ function frame(now) {
     if (input.pressed('controls')) input.open();
     if (!paused && !input.isOpen()) update(DT);
   }
+  playMusic(world.items.has('power') && !state.fall && !state.over && !notes?.room && inCar(player, world.lift) ? 'lift' : null);
   const ratio = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
   if (canvas.width !== Math.round(W * ratio) || canvas.height !== Math.round(H * ratio)) { canvas.width = Math.round(W * ratio); canvas.height = Math.round(H * ratio); }
   g.setTransform(ratio, 0, 0, ratio, 0, 0);

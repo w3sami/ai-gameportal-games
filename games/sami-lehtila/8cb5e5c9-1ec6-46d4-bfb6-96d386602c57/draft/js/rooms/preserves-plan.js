@@ -21,5 +21,5 @@ export const RIGHT = { x: 16.6, w: 2.8, up: 5.2 };
 /** The mouths of the two jars between which the rubber ring shoots, over a crouching man on the high shelves. */
 export const MOUTHS = { a: 2.3, b: 13.2, up: 8.98 };
 /** The straight paths of what whirls to and fro, [x, up] at either end: one along the floor,
- *  one up and down between the bath and the giant jar, one aslant over the right-hand shelves. */
-export const PATHS = { lid: [[9.1, .72], [13.4, .72]], beet: [[7.5, .85], [7.5, 6.7]], fork: [[16.55, 6.5], [19, 3.6]] };
+ *  one aslant over the right-hand shelves. */
+export const PATHS = { lid: [[9.1, .72], [13.4, .72]], fork: [[16.55, 6.5], [19, 3.6]] };

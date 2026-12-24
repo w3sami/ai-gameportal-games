@@ -41,7 +41,8 @@ function touchGate(p, g, world) {
 export const overShaft = (p) => p.x > LIFT.x && p.x < LIFT.x + LIFT.w && LIFT.stops.some((y) => Math.abs(p.y - y) < .3);
 // `blown` and `sparked`: seconds since the top button's lamp blew and since its wire was
 // last set sparking; undefined while the lamp is whole. js/lift.js draws them.
-export const createLift = () => ({ y: LIFT.home, target: LIFT.home, riding: false });
+export const createLift = () => ({ y: LIFT.home, target: LIFT.home, riding: false, shelter: 0 });
+const SHELTER = .5; // seconds after a ride during which nothing hurts him yet
 
 const CALL = 1; // tiles from the shaft: where the call buttons on its right side are reached
 /** The stop he is at, its height, or undefined between the floors. */
@@ -49,6 +50,8 @@ export const floorAt = (p) => LIFT.stops.find((y) => Math.abs(p.y - y) < .3);
 /** In the shaft or at its call buttons. */
 export const atLift = (p) => p.x > LIFT.x && p.x < LIFT.x + LIFT.w + CALL;
 export const carHere = (floor, lift) => lift.y === lift.target && lift.y === floor;
+/** In the car, on its way or at a stop, also in the middle of a jump. */
+export const inCar = (p, lift) => p.x > LIFT.x && p.x < LIFT.x + LIFT.w && (lift.riding || (lift.y === lift.target && p.y < lift.y + .3 && p.y > lift.y - 3));
 
 // Up calls the car to his floor, in the empty doorway and at the call buttons. On the
 // car up and down move it one stop. `world.items` must hold the power first; a car
@@ -70,6 +73,7 @@ function moveLift(p, input, lift, world, dt) {
       }
     }
   }
+  lift.shelter = lift.riding ? SHELTER : Math.max(0, lift.shelter - dt);
   if (lift.riding && (!inside || p.y < lift.y - .5)) lift.riding = false;
   const d = Math.max(-speed * dt, Math.min(speed * dt, lift.target - lift.y));
   lift.y = Math.abs(lift.target - lift.y - d) < 1e-6 ? lift.target : lift.y + d;

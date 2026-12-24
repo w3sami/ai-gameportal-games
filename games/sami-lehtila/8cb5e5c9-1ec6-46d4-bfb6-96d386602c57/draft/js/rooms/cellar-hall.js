@@ -2,9 +2,10 @@
 // way there and is knocked out by its chain at the threshold, so the way to be rid of it
 // is through the gate. On the left it stops by itself.
 // It takes notice of whoever steps between the two signs. One piece of trash is in its
-// kennel, over its back: lure the dog out first, or leap for it past the teeth
-import { FLEA, dog, dogAt, gate, gateAt, lantern, lanternAt, watchdog } from '../enemies/cellar-hall.js';
-import { arch, bowl, cask, corbel, crate, kennel, pipe, range, shelf, wall, window } from '../furniture/cellar-hall.js';
+// kennel, over its back: lure the dog out first, or leap for it past the teeth.
+// Whoever turns left inside the gate finds a bone behind the wall, and a bone tames the dog
+import { FLEA, dog, dogAt, gate, gateAt, keeper, lantern, lanternAt } from '../enemies/cellar-hall.js';
+import { arch, bowl, cask, corbel, crate, kennel, nook, pipe, range, shelf, wall, window } from '../furniture/cellar-hall.js';
 import { ARCH, CASK, CORBEL, CRATE, KENNEL, LEFT, NOSE, PIPES, SHELF } from './cellar-hall-plan.js';
 
 export default {
@@ -22,9 +23,10 @@ export default {
     room.furniture(kennel, KENNEL.x, KENNEL.w, KENNEL.h, [KENNEL.h]);
     room.furniture(bowl, 11.9, 0, 0, []);
     room.furniture(arch, ARCH.x, ARCH.w, ARCH.h, [ARCH.h]);
+    room.furniture(nook, 0, 0, 0, [], { mind: 'koira' });
     room.furniture(crate, CRATE.x, CRATE.w, CRATE.h, [CRATE.h]);
     room.trash([[2.1, SHELF.up, 'chips'], [4.4, PIPES[0].up, 'sock'], [8.45, 1.1, 'noodles'], [8.5, KENNEL.h, 'drumstick'], [13.4, PIPES[1].up, 'banana'], [16.9, ARCH.h, 'pizza'], [18.7, CRATE.h, 'bottle']]);
-    room.mind('koira', watchdog({ long, near, speed, daze }));
+    room.mind('koira', keeper({ long, near, speed, daze }));
     room.hazard('vahtikoira', dogAt({ long, speed, daze }), dog, { mind: 'koira' });
     room.hazard('rautaportti', gateAt(room.knob('rautaportti', 'aika auki (s)', [2.3, 1, 5])), gate);
     room.hazard('heiluva lyhty', lanternAt, lantern);
