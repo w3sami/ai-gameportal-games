@@ -719,5 +719,24 @@
     "sizeBytes": 1222114,
     "createdAt": "2026-12-05T13:32:06.430Z",
     "updatedAt": "2026-12-05T21:47:47.846Z"
+  },
+  {
+    "id": "4506e4c6-fe10-45f4-88d0-1e661c0b35dd",
+    "slug": "joulukortti",
+    "title": "Joulukortti",
+    "description": "Interaktiivinen joulukortti: arpa, jouluvalot, värityskirja ja revontulet.",
+    "descriptions": {},
+    "author": "Sami Lehtilä",
+    "tags": [
+      "joulu"
+    ],
+    "status": "draft",
+    "ownerId": "37e50cb7-b238-4c41-92f2-bf40662fdc40",
+    "ownerFolder": "sami-lehtila",
+    "entryFile": "index.html",
+    "revision": 0,
+    "sizeBytes": 154,
+    "createdAt": "2026-12-24T08:25:49.917Z",
+    "updatedAt": "2026-12-24T08:25:49.955Z"
   }
 ]
