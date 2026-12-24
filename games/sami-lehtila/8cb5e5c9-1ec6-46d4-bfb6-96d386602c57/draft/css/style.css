@@ -1,0 +1,17 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1026; color: #fff; font: 15px system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+#bar { position: fixed; top: 8px; left: 10px; pointer-events: none; }
+#lives { display: grid; grid-template-columns: repeat(5, 38px); gap: 2px; }
+#lives i { height: 38px; background: var(--head) center / contain no-repeat; filter: drop-shadow(0 1px 2px #000a); }
+#lives i.lost { opacity: 0; transform: translateY(70px) rotate(200deg); transition: transform .7s cubic-bezier(.5, -.6, .9, .6), opacity .7s ease-in; }
+#hint { position: fixed; bottom: 8px; left: 12px; right: 12px; font-size: 13px; text-shadow: 0 1px 3px #000; pointer-events: none; }
+#msg { position: fixed; top: 22%; left: 50%; transform: translateX(-50%); padding: 10px 16px; background: #000c; border-radius: 6px; font-size: 18px; text-align: center; pointer-events: none; }
+#wait { position: fixed; top: 50%; left: 50%; width: 44px; height: 44px; margin: -22px; border: 5px solid #fff3; border-top-color: #ffd24a; border-radius: 50%; animation: turn .9s linear infinite; pointer-events: none; }
+@keyframes turn { to { transform: rotate(360deg); } }
+#buttons { position: fixed; top: 10px; right: 12px; display: flex; gap: 6px; }
+.debug #buttons { right: 316px; }
+button { font: inherit; color: #fff; background: #000a; border: 1px solid #fff6; border-radius: 6px; padding: 7px 10px; }
+#pause[aria-pressed=true] { color: #111; background: #ffd24a; border-color: #ffd24a; }
+#jump { display: none; position: fixed; right: 24px; bottom: 40px; width: 88px; height: 88px; border-radius: 50%; }
+@media (pointer: coarse) { #jump { display: block; } #hint { display: none; } }
+[hidden] { display: none !important; }
