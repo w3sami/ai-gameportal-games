@@ -13,6 +13,8 @@ import { reportDone } from "./report.js";
 
 const stage = document.getElementById("stage"), overlay = document.getElementById("overlay"), mute = document.getElementById("mute");
 const CODE_KEY = "joulukortti.code";
+// #testi plays from the start every time and reports nothing.
+const TRIAL = location.hash === "#testi";
 
 addEventListener("pointerdown", unlock, true);
 addEventListener("click", unlock, true); // iOS unlocks audio on the click, not on the press
@@ -71,8 +73,8 @@ function addGiftList(card) {
 }
 
 async function play(card) {
-  const key = `joulukortti.card${card.index + 1}`, saved = { step: 0, colors: {}, sent: false, ...read(key) };
-  const save = (change) => { Object.assign(saved, change); localStorage.setItem(key, JSON.stringify(saved)); };
+  const key = `joulukortti.card${card.index + 1}`, saved = { step: 0, colors: {}, sent: false, ...(TRIAL ? {} : read(key)) };
+  const save = (change) => { Object.assign(saved, change); if (!TRIAL) localStorage.setItem(key, JSON.stringify(saved)); };
   // A gift counts from the moment it opens, so closing the page there loses nothing.
   const gift = (n, button) => revealGift(overlay, card.gifts[n], { onOpen: () => save({ step: n + 1 }), button });
 
@@ -84,7 +86,7 @@ async function play(card) {
   const finished = saved.step >= 4;
   const scene = createScene(stage, { colors: saved.colors, finished, wish: `Hyvää joulua, ${card.name}!` });
   if (!finished) { await scene.won; await gift(3, "Katso revontulia"); scene.settle(); }
-  reportDone(card.index, () => saved.sent, () => save({ sent: true }));
+  if (!TRIAL) reportDone(card.index, () => saved.sent, () => save({ sent: true }));
   addGiftList(card); restUndisturbed();
 }
 
