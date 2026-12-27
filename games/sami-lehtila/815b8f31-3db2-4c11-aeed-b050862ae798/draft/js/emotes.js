@@ -289,6 +289,23 @@ window.Emotes = (function () {
     [-.55, .25].forEach((x) => { g.beginPath(); g.moveTo(x * r, r * .08); g.lineTo((x + .16) * r, -r * .1); g.stroke(); });
     g.restore();
   }
+  /* Käsi kämmenselkä edessä; up on keskisormen nousu 0–1. Peukalo on
+     vasemmalla, ja peilattu käsi saadaan skaalaamalla. */
+  function fingerHand(g, r, up) {
+    const s = g.createLinearGradient(0, -r * 1.6, 0, r);
+    s.addColorStop(0, SKIN.yellow[0]); s.addColorStop(.5, SKIN.yellow[1]); s.addColorStop(1, SKIN.yellow[2]);
+    const part = (x, y, w, h, q) => { g.beginPath(); g.roundRect(x * r, y * r, w * r, h * r, q * r); g.fill(); g.stroke(); };
+    g.save(); g.fillStyle = s; g.strokeStyle = '#8a5a0c'; g.lineWidth = r * .06; g.lineJoin = 'round';
+    g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = r * .2;
+    part(-.38, .55, .76, 1.4, .1);
+    const h = .45 + 1.25 * up; part(-.27, .15 - h, .32, h + .3, .16);
+    g.shadowBlur = 0;
+    if (up > .5) { g.save(); g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.roundRect(-r * .2, (.22 - h) * r, r * .18, r * .24, r * .08); g.fill(); g.restore(); }
+    part(-.62, -.05, 1.24, .95, .3);
+    [-.62, .05, .35].forEach((x) => part(x, -.24, .3, .52, .14));
+    g.save(); g.translate(-r * .55, r * .42); g.rotate(-.5); part(-.12, -.16, .75, .3, .15); g.restore();
+    g.restore();
+  }
   /* Musta kissa kävelee oikealle; vaalea reuna erottaa sen pöydästä. */
   function cat(g, r, t) {
     const body = () => {
@@ -472,6 +489,33 @@ window.Emotes = (function () {
         n.map((x) => x.map((v) => v / a.rate)).forEach(([at, d]) => { const o = a.ctx.createOscillator(), g = a.ctx.createGain(); o.frequency.value = 1000; g.gain.setValueAtTime(.13, a.t + at); g.gain.setValueAtTime(0, a.t + at + d); o.connect(g); g.connect(a.out); o.start(a.t + at); o.stop(a.t + at + d + .02); });
         (big ? [.45, 1.2, 1.95, 2.8] : [.5, 1.35]).forEach((at) => thunder(a, at, big ? .5 : .28));
         if (big) noise(a, 'highpass', 2500, 2300, 0, 4, .05, .7, .5);
+      } },
+
+    { id: 'finger', emoji: '🖕', label: 'Keskisormi', dur: 2.6, bigDur: 4,
+      POP: .75,
+      hands: (s) => (s.big ? [[-1, s.u * 1.15], [1, s.u * 1.15]] : [[1, 0]]),
+      step(s, t) {
+        once(s, 'pop', t, this.POP, () => {
+          shake(.2);
+          this.hands(s).forEach(([d, x]) => burst(s, 16, () => { const a = rnd(-2.7, -.44); return { k: 'spark', x: s.x + d * x, y: s.y - s.u * .9, vx: Math.cos(a) * rnd(2, 5) * s.u, vy: Math.sin(a) * rnd(2, 5) * s.u, g: 300, d: 1.6, s: 3, life: .6, c: pick(['#ffd66b', '#fff2c8', '#ff7a3c']) }; }));
+        });
+      },
+      back(g, s, t) {
+        const k = prog(t, this.POP, this.POP + .25) * (1 - prog(t, s.dur - .4, s.dur)); if (!k) return;
+        g.save(); g.globalAlpha = k * .8; this.hands(s).forEach(([d, x]) => rays(g, s.x + d * x, s.y, s.u * 2.4, d * t * .5, 'rgba(255,110,70,A)', 12)); g.restore();
+      },
+      front(g, s, t) {
+        const rise = smooth(prog(t, 0, .4)) * (1 - smooth(prog(t, s.dur - .35, s.dur))), up = outBack(prog(t, this.POP - .1, this.POP + .15)), on = t > this.POP + .15;
+        this.hands(s).forEach(([d, x]) => {
+          g.save(); g.translate(s.x + d * x, s.y + s.u * .55 + (1 - rise) * s.u * 3.4 - (on ? Math.abs(Math.sin(t * 7)) * s.u * .14 : 0));
+          g.rotate(d * (s.big ? .12 : 0) + (on ? Math.sin(t * 7) * .1 * d : 0)); g.scale(d, 1); fingerHand(g, s.u, up); g.restore();
+        });
+      },
+      sound(a, big) {
+        tone(a, 'sine', 320, 1250, .15, .55, .13, .05);
+        (big ? [.75, .85] : [.75]).forEach((at) => { tone(a, 'square', 260, 900, at, .07, .16); noise(a, 'bandpass', 1800, 700, at, .08, .3); });
+        const razz = (at, d) => { const o = tone(a, 'sawtooth', 105, 72, at, d, .2, .03); vibrato(a, o, at, d, 34, 22); noise(a, 'bandpass', 420, 260, at, d, .18, 1.2, .03); };
+        razz(1.1, big ? .6 : .85); if (big) razz(1.9, 1.2);
       } },
 
     { id: 'congrats', emoji: '🎉', label: 'Onnea!', dur: 3, bigDur: 5,
