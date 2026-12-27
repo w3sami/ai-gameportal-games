@@ -72,6 +72,10 @@
 }
 #modeBadge { position:absolute;top:46px;left:10px;z-index:3;display:flex;align-items:center;gap:6px;pointer-events:none;
   padding:3px 12px;border-radius:20px;background:rgba(0,0,0,.45);font-size:.8rem;color:var(--text); }
+#modeBadge { max-width:calc(100% - 66px);white-space:nowrap; }
+.modeBest { display:flex;gap:4px;min-width:0;padding-left:8px;border-left:1px solid rgba(224,169,61,.4);color:var(--gold); }
+.modeBestName { overflow:hidden;text-overflow:ellipsis; }
+.chipScore { color:var(--gold-bright);font-variant-numeric:tabular-nums; }
 #practiceNote { position:absolute;left:0;right:0;bottom:8px;display:none;text-align:center;pointer-events:none;
   font-weight:700;color:var(--gold-bright);text-shadow:0 1px 3px #000; }
 #practiceBtn { font:inherit;font-weight:700;padding:11px 18px;border-radius:12px;cursor:pointer;touch-action:none;
@@ -112,7 +116,11 @@
 #mpGuestNote:empty { display:none; }
 .mpWatchBox { margin:0 !important;text-transform:none !important;letter-spacing:normal !important;display:flex;align-items:center;gap:4px;font-size:.75rem;color:var(--dim);white-space:nowrap;cursor:pointer; }
 .mpWatchBox:has(input:disabled) { cursor:default;opacity:.7; }
-#peopleBtn { position:absolute;top:8px;right:130px;width:36px;height:36px;border-radius:50%;
+#lbBtn { right:168px; }
+#peopleBtn { right:130px; }
+/* Ylärivin viisi nappia vievät oikealta 204 px. */
+#roomView #turnBadge { max-width:calc(100% - 222px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+#peopleBtn, #lbBtn { position:absolute;top:8px;width:36px;height:36px;border-radius:50%;
   background:rgba(0,0,0,.45);border:1px solid rgba(224,169,61,.4);color:var(--gold);font-size:1rem;
   cursor:pointer;backdrop-filter:blur(3px);padding:0;line-height:1; }
 #peopleList { text-align:left;margin-top:8px; }
@@ -156,7 +164,7 @@
 #canvasWrap.rpSide #quickPicks, #canvasWrap.rpSide #hint { right:50%; }
 #canvasWrap.rpBelow #quickPicks { bottom:calc(50% + 6px); }
 #canvasWrap.rpBelow #hint { bottom:calc(50% + 8px); }
-#canvasWrap #turnBadge, #canvasWrap #gearBtn, #canvasWrap #fsBtn, #canvasWrap #peopleBtn, #canvasWrap #leaveRoomBtn { z-index:6; }
+#canvasWrap #turnBadge, #canvasWrap #gearBtn, #canvasWrap #fsBtn, #canvasWrap #peopleBtn, #canvasWrap #lbBtn, #canvasWrap #leaveRoomBtn { z-index:6; }
 #replayPane {
   position:absolute;left:0;top:0;right:0;bottom:0;z-index:4;display:none;flex-direction:column;
   background:radial-gradient(ellipse at 50% 30%, #2a2015 0%, var(--bg) 75%);

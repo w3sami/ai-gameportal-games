@@ -17,6 +17,12 @@
    - replay: pöytäkirjan merkinnöissä ▶, joka avaa vuoron heittojen
      uusinnan (js/replay.js). Oletuksena päällä; pois kytkeminen sulkee
      soittimen.
+   - chipScore: pelaajan pistetilanne pelaajasiruissa (mp-ui.js:n
+     renderPlayers).
+
+   - emotes, emoteFx, emoteSound: emootiot kokonaan, niiden animaatiot
+     (pois: pelkkä hymiö ja nimi) ja niiden äänet (Emotes.configure).
+     sound mykistää myös emootiot.
 
    hideUsed ja ownCols EIVÄT ole tässä tiedostossa `wire()`:atun
    hammasratas-paneelin kytkimiä (kuten yllä) vaan pistetaulukon omia
@@ -27,7 +33,7 @@
    ============================================================ */
 window.MpSettings = (function () {
   const KEY = 'yatzy-mp-settings';
-  const settings = { nudge: false, sound: true, devUpper: true, parkHeld: true, replay: true, hideUsed: false, ownCols: false };
+  const settings = { nudge: false, sound: true, devUpper: true, parkHeld: true, replay: true, chipScore: true, emotes: true, emoteFx: true, emoteSound: true, hideUsed: false, ownCols: false };
 
   function load() {
     try {
@@ -42,14 +48,17 @@ window.MpSettings = (function () {
   function apply() {
     if (window.Dice3D) window.Dice3D.configure({ nudge: settings.nudge, parkHeld: settings.parkHeld, sound: settings.sound });
     if (window.UI) window.UI.setSoundEnabled(settings.sound);
+    if (window.Emotes) window.Emotes.configure({ enabled: settings.emotes, animations: settings.emoteFx, sounds: settings.emoteSound && settings.sound });
     applyUI();
   }
   function applyUI() {
-    const map = { swNudge: 'nudge', swSound: 'sound', swDev: 'devUpper', swPark: 'parkHeld', swReplay: 'replay' };
+    const map = { swNudge: 'nudge', swSound: 'sound', swDev: 'devUpper', swPark: 'parkHeld', swReplay: 'replay', swChipScore: 'chipScore',
+      swEmotes: 'emotes', swEmoteFx: 'emoteFx', swEmoteSound: 'emoteSound' };
     Object.keys(map).forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.classList.toggle('on', !!settings[map[id]]);
     });
+    document.querySelectorAll('.setSub').forEach((row) => row.classList.toggle('dim', !settings.emotes));
   }
 
   function wire(onDevChange) {
@@ -64,7 +73,7 @@ window.MpSettings = (function () {
       el.addEventListener('click', () => {
         settings[key] = !settings[key];
         applyUI(); save();
-        if (key === 'nudge' || key === 'parkHeld' || key === 'sound') apply();
+        if (key === 'nudge' || key === 'parkHeld' || key === 'sound' || key.startsWith('emote')) apply();
         if (after) after();
       });
     };
@@ -72,6 +81,10 @@ window.MpSettings = (function () {
     bind('swSound', 'sound');
     bind('swDev', 'devUpper', onDevChange);
     bind('swPark', 'parkHeld');
+    bind('swEmotes', 'emotes');
+    bind('swEmoteFx', 'emoteFx');
+    bind('swEmoteSound', 'emoteSound');
+    bind('swChipScore', 'chipScore', onDevChange);
     bind('swReplay', 'replay', () => {
       if (!settings.replay && window.Replay) window.Replay.close();
       if (onDevChange) onDevChange();

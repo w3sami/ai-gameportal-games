@@ -6,6 +6,8 @@
 <title>3D-Jatsi</title>
 <link rel="stylesheet" href="css/styles.css">
 <link rel="stylesheet" href="css/multiplayer.css">
+<link rel="stylesheet" href="css/emotes.css">
+<link rel="stylesheet" href="css/day-wins.css">
 </head>
 <body>
 
@@ -83,6 +85,7 @@
       <h1 style="font-size:1.6rem">AULA</h1>
       <div>
         <span id="lobbyColorDot" class="pdot"></span><span id="lobbyUsername" class="mpUser"></span>
+        <button class="hdrBtn dayWinsBtn" title="Päivän voitot">🏅</button>
         <button id="historyBtn" class="hdrBtn" title="Pelihistoria">🕑</button>
         <button id="logoutBtn" class="hdrBtn" title="Kirjaudu ulos">⎋</button>
       </div>
@@ -150,7 +153,9 @@
     <div id="practiceNote"></div>
     <button id="gearBtn" title="Asetukset">⚙</button>
     <button id="fsBtn" title="Koko näyttö">⛶</button>
+    <button id="dayWinsRoomBtn" class="dayWinsBtn" title="Päivän voitot">🏅</button>
     <button id="peopleBtn" title="Huoneen ihmiset">👥</button>
+    <button id="lbBtn" title="Tulostaulu" style="display:none">🏆</button>
     <button id="leaveRoomBtn" class="hdrBtn mpLeaveBtn" title="Poistu huoneesta" style="right:54px">✕</button>
     <div id="hint">Heitä nopat • napauta noppaa lukitaksesi sen</div>
     <div id="quickPicks"></div>
@@ -197,6 +202,7 @@
     <div id="winnerName"></div>
     <div id="winnerScore"></div>
     <div id="finalList"></div>
+    <div id="dayWinsBox" style="display:none"></div>
     <div id="lbWrap" class="lbBox" style="display:none"></div>
     <div id="rematchVariantRow" style="display:none;text-align:left;margin-top:10px">
       <label style="margin-top:0">Uuden pelin säännöt</label>
@@ -244,6 +250,15 @@
   </div>
 </div>
 
+<!-- ---------- Päivän voitot (js/day-wins.js) ---------- -->
+<div class="overlay" id="dayWinsOverlay" style="display:none">
+  <div class="panel">
+    <button id="closeDayWins" class="hdrBtn" title="Sulje">✕</button>
+    <h1>🏅 Päivän voitot</h1>
+    <div id="dayWinsView"></div>
+  </div>
+</div>
+
 <!-- ---------- Varmistus / ilmoitus (MpUI.dialog) ---------- -->
 <div class="overlay" id="dialogOverlay" style="display:none;z-index:200">
   <div class="panel">
@@ -280,6 +295,22 @@
       <span class="lbl">Uusinnat<small>Pöytäkirjan merkinnöissä ▶ toistaa vuoron heitot</small></span>
       <button class="switch" id="swReplay"></button>
     </div>
+    <div class="setRow">
+      <span class="lbl">Pisteet pelaajissa<small>Pelin alla olevissa pelaajissa näkyy nimen perässä pistetilanne</small></span>
+      <button class="switch" id="swChipScore"></button>
+    </div>
+    <div class="setRow">
+      <span class="lbl">Emootiot<small>😀-nappi verkkopelissä · kaksoisnapautus lähettää ison version</small></span>
+      <button class="switch" id="swEmotes"></button>
+    </div>
+    <div class="setRow setSub">
+      <span class="lbl">Emootioiden animaatiot<small>Pois: näkyy vain pieni hymiö ja nimi</small></span>
+      <button class="switch" id="swEmoteFx"></button>
+    </div>
+    <div class="setRow setSub">
+      <span class="lbl">Emootioiden äänet<small>Noppien äänet jäävät päälle</small></span>
+      <button class="switch" id="swEmoteSound"></button>
+    </div>
     <button class="bigBtn" id="closeSettings">VALMIS</button>
   </div>
 </div>
@@ -295,8 +326,10 @@
 <script src="js/replay.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/mp-api.js"></script>
+<script src="js/emotes.js"></script>
 <script src="js/mp-settings.js"></script>
 <script src="js/mp-ui.js"></script>
+<script src="js/day-wins.js"></script>
 <script src="js/practice.js"></script>
 <script src="js/mp-game.js"></script>
 <script src="js/mp-main.js"></script>

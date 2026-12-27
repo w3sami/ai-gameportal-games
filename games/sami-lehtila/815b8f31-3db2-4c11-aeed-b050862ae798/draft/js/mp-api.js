@@ -59,6 +59,8 @@ window.MpApi = (function () {
     logout: async () => { try { return await call('/logout', 'POST'); } finally { setToken(null); } },
     me: () => call('/me', 'GET'),
     history: () => call('/history', 'GET'),
+    dayWins: (date) => call('/day-wins' + (date ? '?date=' + date : ''), 'GET'),
+    resetDayWins: () => call('/day-wins/reset', 'POST'),
     setColor: (color) => call('/color', 'POST', { color }),
   };
 })();

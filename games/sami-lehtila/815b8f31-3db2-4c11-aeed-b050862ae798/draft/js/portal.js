@@ -274,6 +274,21 @@ window.JatsiPortal = (function () {
     return [...sel].every((f) => t.includes(f));
   }
 
+  /* Paremmuus: suurin tulos ensin; vuoroissa pienin, ja tasatilanteessa suurin summa. */
+  const compareEntries = (turns) => (x, y) => (turns ? x.score - y.score || (ptsOf(y) || 0) - (ptsOf(x) || 0) : y.score - x.score);
+
+  /* Paras tulos pelin omilla säännöillä: { name, text } tai null. Heittopankin
+     tulokset ovat omansa (ks. matches). Cee-lolla ei ole taulua. */
+  async function bestFor(variant) {
+    if (variant.ceelo) return null;
+    const m = await lb();
+    if (!m) return null;
+    const { entries } = await m.top({ board: boardFor(variant), level: levelFor(variant), limit: 100 });
+    const best = (entries || []).filter((e) => !!(e.data && e.data.v && e.data.v.pankki) === !!variant.bank)
+      .sort(compareEntries(!!variant.fiveK))[0];
+    return best ? { name: best.name, text: variant.fiveK ? `${best.score} vuoroa` : String(best.score) } : null;
+  }
+
   /* Piirtää taulun wrap-elementtiin: tagirivi ja lista, joka rivillä
      variantit ja pelin tulos. Nimet textContentilla — ne ovat pelaajien
      kirjoittamia. Korostetaan pöydän kaikkien pelaajien rivit (ids).
@@ -290,8 +305,9 @@ window.JatsiPortal = (function () {
       cache.set(key(s), { entries, reason });
     }));
     const turns = sel.has('5000');
+    const byRank = compareEntries(turns);
     const rows = srcs.flatMap((s) => cache.get(key(s)).entries.map((entry) => ({ entry, src: s })))
-      .sort((x, y) => (turns ? x.entry.score - y.entry.score || (ptsOf(y.entry) || 0) - (ptsOf(x.entry) || 0) : y.entry.score - x.entry.score));
+      .sort((x, y) => byRank(x.entry, y.entry));
     const reason = srcs.some((s) => cache.get(key(s)).reason) && !rows.length ? 'error' : null;
     wrap.style.display = '';
     wrap.innerHTML = '';
@@ -392,5 +408,5 @@ window.JatsiPortal = (function () {
   /* Alkuruudun tulostaulu: aiemmat valinnat, aluksi oletukset. */
   function openBoard(wrap) { return render(wrap, []); }
 
-  return { onPortal: ON_PORTAL, openBoard, wireFullscreen, toggleFullscreen, submitLocalGame, showBoard, levelFor };
+  return { onPortal: ON_PORTAL, openBoard, openOn, bestFor, wireFullscreen, toggleFullscreen, submitLocalGame, showBoard, levelFor };
 })();

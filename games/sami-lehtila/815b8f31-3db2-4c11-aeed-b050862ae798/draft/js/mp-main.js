@@ -59,6 +59,30 @@
     lobbyView.style.display = v === 'lobby' ? 'flex' : 'none';
     roomView.style.display = v === 'room' ? 'flex' : 'none';
     offlineView.style.display = v === 'offline' ? 'flex' : 'none';
+    if (v !== 'room') window.Emotes.stop();
+  }
+
+  /* ---------- Emootiot (js/emotes.js) ----------
+     Voittoikkuna peittää pöydän, joten sen ajaksi kerros nousee koko
+     ikkunan ylle. */
+  window.Emotes.mount({
+    host: document.getElementById('canvasWrap'),
+    send: (id, big) => window.MpGame.sendEmote(id, big),
+    audio: () => window.UI.audioContext(),
+  });
+  {
+    const win = document.getElementById('winnerOverlay');
+    new MutationObserver(() => window.Emotes.setRaised(win.style.display !== 'none')).observe(win, { attributes: true, attributeFilter: ['style'] });
+  }
+
+  /* Emootion suunta: pelaajalla vuorojärjestyksen mukainen paikka, joka on
+     sama kaikkien ruudulla; katsojat tulevat pelaajien perään. */
+  function emoteSlot(msg) {
+    const st = lastState0;
+    if (!st) return 0;
+    const i = st.players.findIndex((p) => p.seatId === msg.seatId);
+    if (i >= 0) return i;
+    return st.players.length + Math.max(0, (st.spectators || []).findIndex((s) => s.userId === msg.userId));
   }
 
   function setAuthError(msg) { document.getElementById('authError').textContent = msg || ''; }
@@ -406,6 +430,7 @@
       showView('lobby');
       setLobbyError('Isäntä esti sinut huoneesta.');
     });
+    window.MpGame.onEmote((msg) => window.Emotes.play(msg, emoteSlot(msg)));
     window.MpGame.onNotice((message) => window.MpUI.dialog({ title: 'Huoneessa', text: message }));
   }
 
@@ -653,6 +678,8 @@
     if (state.status !== 'finished') document.getElementById('winnerOverlay').style.display = 'none';
     roomStatus = state.status;
     lastState0 = state;
+    window.Emotes.setAvailable(!state.local);
+    window.DayWins.onRoomState(state);
     renderPeopleList(state);
     if (requestedFiveK !== null && !state.local) {
       if (requestedFiveK && !(state.variant && state.variant.fiveK)) {
@@ -704,6 +731,7 @@
     resultsBtn.style.display = finished ? 'block' : 'none';
     resultsBtn.textContent = amIHost ? '🏆 TULOKSET · UUSI PELI' : '🏆 TULOKSET';
     window.MpUI.renderMode(state);
+    showRoomBest(state);
     if (preGame) document.getElementById('turnBadge').textContent = 'Odotetaan aloitusta';
     document.getElementById('mpPreGame').style.display = preGame ? 'flex' : 'none';
     document.getElementById('controls').style.display = preGame ? 'none' : 'flex';
@@ -775,6 +803,31 @@
         renderWinnerOverlay(state);
       }
     }
+  }
+
+  /* Tulostaulun paras tulos pelin tunnuksessa ja tulostaulunappi. Paras
+     haetaan, kun säännöt vaihtuvat, peli alkaa tai loppuu ja kun pelin omat
+     rivit ovat taulussa (lbEntries); haun ajan näkyy edellinen saman sääntöjen tulos. */
+  let roomBest = { key: null, rules: null, best: null };
+  let boardState = null; // huoneen tila tulostaulunapille
+  function showRoomBest(state) {
+    boardState = state;
+    const P = window.JatsiPortal;
+    const hasBoard = P.onPortal && !state.variant.ceelo;
+    document.getElementById('lbBtn').style.display = hasBoard ? '' : 'none';
+    if (!hasBoard) { roomBest = { key: null, rules: null, best: null }; return; }
+    const rules = JSON.stringify(state.variant);
+    const key = [state.id, rules, state.status, Object.keys(state.lbEntries || {}).length].join('|');
+    if (roomBest.key !== key) {
+      const mine = roomBest = { key, rules, best: roomBest.rules === rules ? roomBest.best : null };
+      P.bestFor(state.variant).then((best) => {
+        if (roomBest !== mine) return;
+        mine.best = best;
+        document.querySelectorAll('#modeBadge .modeBest').forEach((e) => e.remove());
+        window.MpUI.renderBest(best);
+      }).catch(() => {});
+    }
+    window.MpUI.renderBest(roomBest.best);
   }
 
   /* Välitön palaute merkinnästä:
@@ -1000,6 +1053,13 @@
       lbOverlay.style.display = 'flex';
       window.JatsiPortal.openBoard(document.getElementById('lbWrapStart'));
     });
+  });
+  /* Huoneessa taulu avautuu pelin omilla säännöillä. */
+  document.getElementById('lbBtn').addEventListener('click', () => {
+    const state = boardState;
+    if (!state) return;
+    lbOverlay.style.display = 'flex';
+    window.JatsiPortal.openOn(document.getElementById('lbWrapStart'), state.variant, Object.values(state.lbEntries || {}).filter(Boolean));
   });
   document.getElementById('closeLb').addEventListener('click', () => { lbOverlay.style.display = 'none'; });
   lbOverlay.addEventListener('click', (ev) => { if (ev.target === lbOverlay) lbOverlay.style.display = 'none'; });

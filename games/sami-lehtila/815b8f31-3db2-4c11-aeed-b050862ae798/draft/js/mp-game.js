@@ -75,7 +75,7 @@ window.MpGame = (function () {
   /* Odotushuoneen harjoitusvuoro (js/practice.js) ja huone + säännöt, joille se
      on aloitettu; null, kun harjoituspöytä ei ole käytössä. */
   let practice = null, practiceKey = '';
-  const listeners = { lobby: null, roomState: null, roomError: null, rejoin: null, deleted: null, blocked: null, notice: null };
+  const listeners = { lobby: null, roomState: null, roomError: null, rejoin: null, deleted: null, blocked: null, notice: null, emote: null };
 
   function onLobby(cb) { listeners.lobby = cb; }
   function onRoomState(cb) { listeners.roomState = cb; }
@@ -90,6 +90,15 @@ window.MpGame = (function () {
   function onBlocked(cb) { listeners.blocked = cb; }
   /* Palvelimen ilmoitus tälle käyttäjälle (esim. isäntä poisti pelistä). */
   function onNotice(cb) { listeners.notice = cb; }
+  /* Jonkun huoneessa olijan emootio (myös oma): { id, big, username, color }. */
+  function onEmote(cb) { listeners.emote = cb; }
+  /* Palauttaa false, jos yhteyttä ei ole. Ilman kuittausta: hukkunut emootio
+     ei ole syy avata yhteyttä uudelleen (ks. watchAcks). */
+  function sendEmote(id, big) {
+    if (!remote || !socket || !socket.connected || !currentRoomId) return false;
+    socket.emit('room:emote', { roomId: currentRoomId, id, big });
+    return true;
+  }
   function err(msg) { if (listeners.roomError) listeners.roomError(msg); }
 
   /* transport: valinnainen socketin kaltainen olio (offline-pelissä
@@ -149,7 +158,11 @@ window.MpGame = (function () {
       disarmShake();
       if (listeners.notice) listeners.notice(message);
     });
+    socket.on('room:emote', (msg) => {
+      if (msg && msg.roomId === currentRoomId && listeners.emote) listeners.emote(msg);
+    });
     socket.on('game:rollPlayback', (payload) => handleRollPlayback(payload));
+    if (remote) ['connect', 'daywins:changed'].forEach((ev) => socket.on(ev, () => window.DayWins && window.DayWins.changed()));
     /* Merkintä peruttiin: nopat takaisin merkintää edeltäneisiin. Jos oma
        heitto oli jo alkanut (peruminen ja heitto osuivat päällekkäin), se
        keskeytetään ensin talteen — muuten nopat pysähtyisivät tähän eikä
@@ -1003,7 +1016,7 @@ window.MpGame = (function () {
   }
 
   return {
-    connect, disconnect, onLobby, onRoomState, onRoomError, onRejoin, onDeleted, onBlocked, onNotice,
+    connect, disconnect, onLobby, onRoomState, onRoomError, onRejoin, onDeleted, onBlocked, onNotice, onEmote, sendEmote,
     createRoom, joinRoom, watchRoom, admin, guest, setSeatColor, reorder, leaveRoom, localCreate, localResume, undo, startGame, rematch, deleteRoom, scoreCategory, bank,
     canUndo, myRollActive,
     getMe: () => me, getRoomId: () => currentRoomId, maxRolls,

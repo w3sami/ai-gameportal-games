@@ -75,6 +75,17 @@ window.MpUI = (function () {
       m.icons.map(([i, t]) => `<span title="${t}">${i}</span>`).join('') + `<b>${m.name}</b>`;
   }
 
+  /* Pelin sääntöjen paras tulos tulostaululta pelin tunnuksen perään;
+     best on { name, text } tai null (js/portal.js:n bestFor). */
+  function renderBest(best) {
+    if (!best) return;
+    const s = document.createElement('span');
+    s.className = 'modeBest';
+    s.title = `Tulostaulun paras: ${best.name} ${best.text}`;
+    s.innerHTML = `🏆 <span class="modeBestName">${esc(best.name)}</span> <b>${esc(best.text)}</b>`;
+    document.getElementById('modeBadge').appendChild(s);
+  }
+
   /* Paikan tarkenne nimen perään: oma tili, oma vieras tai toisen vieras. */
   function seatNote(p, myUserId) {
     if (p.guest) return p.userId === myUserId ? ' (tällä laitteella)' : ' (vieras)';
@@ -85,6 +96,7 @@ window.MpUI = (function () {
   function renderPlayers(el, state, myUserId, onOpen) {
     el.innerHTML = '';
     const bankOn = state.variant && state.variant.bank;
+    const scoreOn = !!(window.MpSettings && window.MpSettings.settings.chipScore);
     const chip = (cls, html) => {
       const c = document.createElement('div');
       c.className = 'mpPlayerChip' + cls;
@@ -95,7 +107,8 @@ window.MpUI = (function () {
     state.players.forEach((p, i) => {
       const bankTag = bankOn && (p.bank || 0) > 0 ? ' 💰' + p.bank : '';
       chip((i === state.current && state.status === 'playing' ? ' cur' : '') + (p.connected === false ? ' disconnected' : ''),
-        `<span class="pdot" style="background:${p.color}"></span>${esc(p.username)}${bankTag}` +
+        `<span class="pdot" style="background:${p.color}"></span>${esc(p.username)}` +
+        (scoreOn ? ` <b class="chipScore">${window.RoomRules.seatTotal(state.variant, p)}</b>` : '') + bankTag +
         (state.local ? '' : (p.userId === state.hostId && !p.guest ? ' 👑' : '') + seatNote(p, myUserId)));
     });
     (state.spectators || []).forEach((s) => {
@@ -1047,5 +1060,5 @@ window.MpUI = (function () {
     });
   }
 
-  return { modeParts, renderMode, renderPlayers, renderTable, renderQuickPicks, updateControls, renderRoomList, renderHistory, renderPeople, renderOrder, shuffled, dialog };
+  return { modeParts, renderMode, renderBest, renderPlayers, renderTable, renderQuickPicks, updateControls, renderRoomList, renderHistory, renderPeople, renderOrder, shuffled, dialog };
 })();
