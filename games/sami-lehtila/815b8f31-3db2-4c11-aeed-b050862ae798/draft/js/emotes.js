@@ -5,8 +5,9 @@
    (pelipöytä), lähetysfunktion ja äänikontekstin, ja kutsuu play():tä,
    kun palvelin välittää jonkun emootion (ks. mp-main.js).
 
-   - Napautus lähettää emootion, kaksoisnapautus sen ison version.
-     Napautus odottaa DOUBLE_MS, tuleeko toinen.
+   - Napautus alkaa kasvattaa hymiötä. Toinen napautus GROW_MS:n aikana
+     lähettää ison version, muuten lähtee tavallinen. Emootio, jolla ei
+     ole isoa versiota (bigDur), lähtee heti.
    - Kaikki piirretään yhdelle kanvakselle, jonka läpi osoitin kulkee
      (pointer-events:none), joten nopat ovat koko ajan napautettavissa.
    - Efekti näkyy pienessä kortissa pöydän reunalla, nimilappu alla.
@@ -20,7 +21,7 @@
    Emootioiden tunnukset ovat myös palvelimen sallimat (RoomRules.EMOTES).
    ============================================================ */
 window.Emotes = (function () {
-  const DOUBLE_MS = 320;
+  const GROW_MS = 500;
   const COOLDOWN_MS = 2200; // palvelimen raja on 2 s
   const MAX_PARTS = 90;
   const SLOTS = 6;
@@ -381,11 +382,11 @@ window.Emotes = (function () {
     g.fill(); g.restore();
   }
   function dim(g, s, color) { g.fillStyle = color; g.fillRect(0, 0, s.W, s.H); }
-  function rainbow(g, s, k) {
+  function rainbow(g, s, k, alpha = 1) {
     const R = Math.min(s.W * .46, s.H * .82), w = R * .055;
     g.save(); g.lineWidth = w + 1;
     ['#ff5a5a', '#ff9d3d', '#ffe14a', '#5fd86f', '#4fb4ff', '#8f7bff'].forEach((c, i) => {
-      g.strokeStyle = c; g.globalAlpha = .8 * Math.min(1, k * 2);
+      g.strokeStyle = c; g.globalAlpha = .8 * Math.min(1, k * 2) * alpha;
       g.beginPath(); g.arc(s.W / 2, s.H * .98, R - i * w, Math.PI, Math.PI + Math.PI * k); g.stroke();
     });
     g.restore();
@@ -592,6 +593,40 @@ window.Emotes = (function () {
         if (big) [[523, 2.8], [659, 3], [784, 3.2], [1047, 3.4], [1319, 3.65]].forEach(([f, at]) => tone(a, 'sine', f, f, at, 1.1, .13));
       } },
 
+    { id: 'comfort', emoji: '🤗', label: 'Lohdutus', dur: 2.8, bigDur: 4,
+      step(s, t, dt) {
+        if (s.big) { if (t > 1.2 && t < s.dur - .7) flow(s, 'tw', 10, dt, () => ({ k: 'img', img: 'twinkle', x: rnd(.08, .92) * s.W, y: rnd(.1, .8) * s.H, s: rnd(6, 13), vr: 2, life: .7 })); return; }
+        if (t < .8) flow(s, 'tear', 9, dt, () => { const q = Math.random() < .5 ? -1 : 1; return { k: 'rain', x: s.x + s.u * .62 + q * s.u * .35, y: s.y, vx: q * rnd(30, 80), vy: rnd(-60, -10), g: 600, s: 5, life: .6, c: '#8fd0ff' }; });
+        else if (t < s.dur - .8) flow(s, 'h', 9, dt, () => ({ k: 'img', img: 'heart', x: s.x + rnd(-1.6, 1.6) * s.u, y: s.y - s.u * .3, vx: rnd(-25, 25), vy: -rnd(60, 120), s: rnd(.16, .3) * s.u, r: rnd(-.3, .3), life: 1.2 }));
+      },
+      back(g, s, t) {
+        const out = 1 - prog(t, s.dur - .5, s.dur);
+        if (!s.big) { const k = prog(t, .5, 1.3) * out; if (k) { g.save(); g.globalAlpha = k * .8; rays(g, s.x, s.y, s.u * 2.8, t * .3, 'rgba(255,176,120,A)', 14); g.restore(); } return; }
+        /* Iso: aurinko nousee sateenkaaren alle. */
+        const up = smooth(prog(t, 0, 1.2)), y = s.H * (1.2 - .52 * up), r = s.u * .8;
+        dim(g, s, `rgba(70,130,200,${.35 * up * out})`);
+        g.save(); g.globalAlpha = out; rays(g, s.x, y, s.W * .7, t * .3, 'rgba(255,226,120,A)', 16); g.restore();
+        const k = smooth(prog(t, .5, 1.7)); if (k) { g.save(); rainbow(g, s, k, out); g.restore(); }
+        g.save(); g.globalAlpha = out; g.translate(s.x, y); g.rotate(t * .5);
+        g.fillStyle = '#ffb52e'; g.beginPath(); for (let i = 0; i < 28; i++) { const q = r * (i % 2 ? 1.08 : 1.42); g.lineTo(Math.cos(i * TAU / 28) * q, Math.sin(i * TAU / 28) * q); } g.closePath(); g.fill();
+        const c = g.createRadialGradient(0, 0, r * .1, 0, 0, r); c.addColorStop(0, '#fff6c0'); c.addColorStop(1, '#ffcf3f'); g.fillStyle = c; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); g.restore();
+      },
+      front(g, s, t) {
+        if (s.big) return;
+        const u = s.u, k = smooth(prog(t, .3, .8)), c = smooth(prog(t, .8, 1.3)), sway = Math.sin(t * 4) * .07 * k;
+        popFace(g, s, t, { skin: mixSkin(SKIN.blue, SKIN.yellow, c), eyes: c > .5 ? 'happy' : 'closed', brow: c > .5 ? undefined : -.8, mouth: c > .5 ? 'smile' : 'cry', open: .7, blush: c > .5 }, { x: u * .62, y: u * .1, sx: .85, sy: .85, r: .14 * k + sway });
+        popFace(g, s, t, { eyes: 'happy', mouth: 'smile', blush: true }, { x: -u * (.62 + 1.9 * (1 - k)), y: -u * .05, r: .2 * k + sway });
+        if (k > .8 && t < s.dur - .3) { g.fillStyle = '#ffd24a'; g.strokeStyle = '#b87812'; g.lineWidth = u * .045; g.beginPath(); g.ellipse(s.x + u * .95, s.y + u * .5, u * .24, u * .17, 0, 0, TAU); g.fill(); g.stroke(); }
+      },
+      sound(a, big) {
+        if (!big) {
+          [392, 494].forEach((f) => { const o = tone(a, 'triangle', f * 1.12, f, .4, 1.1, .13, .12); vibrato(a, o, .4, 1.1, 5, f * .008); });
+          [784, 988].forEach((f, i) => tone(a, 'sine', f, f, 1.3 + i * .18, .8, .11)); return;
+        }
+        [[523, .1], [659, .4], [784, .7], [988, 1], [1047, 1.3], [1319, 1.6], [1568, 1.95]].forEach(([f, at]) => { tone(a, 'sine', f, f, at, 1, .15); tone(a, 'sine', f * 3, f * 3, at, .2, .03); });
+        [[262, .1], [392, 1.3]].forEach(([f, at]) => tone(a, 'triangle', f, f, at, 1.3, .12));
+      } },
+
     { id: 'displeased', emoji: '😒', label: 'Tyytymätön', dur: 2.6, bigDur: 4.4,
       step(s, t, dt) {
         const jet = (o) => { const q = Math.random() < .5 ? -1 : 1; return Object.assign(smokePuff(s.x + q * s.u * .98, s.y - s.u * .05, { img: 'steam', vx: q * rnd(2.2, 3.4) * s.u, vy: rnd(-40, 10), d: 2.4, s: s.u * .14, grow: s.u * .55, life: .8, a: .8 }), o); };
@@ -763,6 +798,38 @@ window.Emotes = (function () {
         riff.forEach(([f, at, d]) => guitar(a, f, at, d, .13));
         if (big) { for (let i = 0; i < 9; i++) { const at = .85 + i * .27; if (i % 2) noise(a, 'highpass', 1800, 1200, at, .14, .22); else tone(a, 'sine', 130, 45, at, .18, .45); } [1.1, 2, 2.9].forEach((at) => noise(a, 'lowpass', 1500, 500, at, .6, .2, .7, .06)); cymbal(a, 3, .28); }
       } },
+
+    { id: 'thanks', emoji: '🙏', label: 'Kiitos', dur: 2.8, bigDur: 4.4,
+      step(s, t, dt) {
+        once(s, 'txt', t, s.big ? 1.5 : .9, () => emit(s, { k: 'text', txt: 'KIITOS!', x: s.x, y: s.y - s.u * (s.big ? 1.55 : 1.45), vy: -8, s: s.u * .6, life: s.big ? 2.4 : 1.6, c: '#ffd66b' }));
+        if (!s.big && t > .9 && t < 2) flow(s, 'h', 9, dt, () => ({ k: 'img', img: 'heart', x: s.x + rnd(-1.5, 1.5) * s.u, y: s.y + s.u * .5, vx: rnd(-20, 20), vy: -rnd(60, 110), s: rnd(.15, .26) * s.u, life: 1 }));
+        if (s.big && t > 1.3 && t < s.dur - .9) flow(s, 'pet', 26, dt, () => ({ k: 'confetti', back: true, x: rnd(0, s.W), y: -8, vx: rnd(-30, 30), vy: rnd(70, 130), g: 30, s: rnd(9, 15), r: rnd(0, TAU), vr: rnd(-3, 3), life: 1.8, c: pick(['#ff9ad1', '#ffc4e2', '#fff2c8', '#ff7aa8']) }));
+      },
+      back(g, s, t) {
+        const k = prog(t, .7, 1.1) * (1 - prog(t, s.dur - .4, s.dur)); if (!k) return;
+        g.save(); g.globalAlpha = k * .8; rays(g, s.x, s.y, s.big ? s.W * .7 : s.u * 2.6, t * .35, 'rgba(255,214,90,A)', 14); g.restore();
+      },
+      front(g, s, t) {
+        const u = s.u, bow = Math.sin(prog(t, .35, 1) * Math.PI);
+        popFace(g, s, t, { eyes: 'happy', mouth: s.big && t > 1.2 ? 'grin' : 'smile', open: .6, blush: true }, { y: bow * u * .35, r: bow * .32, sy: 1 - bow * .1 });
+        if (!s.big) return;
+        const k = outBack(prog(t, 1.1, 1.5)) * (1 - prog(t, s.dur - .3, s.dur)); if (k <= .01) return;
+        const flower = (x, y, r, c) => {
+          g.save(); g.translate(x, y); g.rotate(Math.sin(t * 3 + x) * .12); g.fillStyle = c; g.strokeStyle = 'rgba(80,20,50,.35)'; g.lineWidth = u * .025;
+          for (let i = 0; i < 6; i++) { g.save(); g.rotate(i * TAU / 6); g.beginPath(); g.ellipse(0, -r * .62, r * .36, r * .5, 0, 0, TAU); g.fill(); g.stroke(); g.restore(); }
+          g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(0, 0, r * .34, 0, TAU); g.fill(); g.restore();
+        };
+        g.save(); g.translate(s.x, s.y + u * 1.3); g.scale(k, k);
+        g.strokeStyle = '#2f9e4c'; g.lineWidth = u * .08; g.lineCap = 'round';
+        [-.6, -.3, 0, .3, .6].forEach((x) => { g.beginPath(); g.moveTo(0, u * .7); g.lineTo(x * u, -u * .1); g.stroke(); });
+        g.fillStyle = '#fbf3df'; g.strokeStyle = '#d8b98a'; g.lineWidth = u * .04; g.beginPath(); g.moveTo(-u * .55, u * .12); g.lineTo(u * .55, u * .12); g.lineTo(u * .14, u * .9); g.lineTo(-u * .14, u * .9); g.closePath(); g.fill(); g.stroke();
+        [[-.62, -.12, '#ff6b9d'], [.62, -.12, '#c79bff'], [-.32, -.3, '#fff'], [.32, -.3, '#ff9d3d'], [0, -.12, '#ff5a5a']].forEach(([x, y, c]) => flower(x * u, y * u, u * .34, c));
+        g.restore();
+      },
+      sound(a, big) {
+        [[659, .35], [988, .75]].forEach(([f, at]) => { tone(a, 'triangle', f, f, at, .7, .16); tone(a, 'sine', f * 2, f * 2, at, .4, .05); });
+        if (big) [523, 659, 784, 1047, 1319].forEach((f, i) => { tone(a, 'triangle', f, f, 1.4 + i * .13, .9, .13); tone(a, 'sine', f * 2, f * 2, 1.4 + i * .13, .4, .04); });
+      } },
   ];
   const byId = {};
   EMOTES.forEach((e) => { byId[e.id] = e; });
@@ -897,7 +964,7 @@ window.Emotes = (function () {
   }
 
   /* ---------- Nappi ja rivi ---------- */
-  let btn = null, panel = null, pending = null, coolTimer = 0;
+  let btn = null, panel = null, pending = null, grow = null, coolTimer = 0;
   const ROW_MIN = 30, PANEL_W = 56;
   const isOpen = () => panel.classList.contains('show');
   /* Yksi pystyrivi napin alla, joka saa jatkua säiliön alareunan yli. Matalassa
@@ -913,7 +980,7 @@ window.Emotes = (function () {
   function closePanel() {
     clearTimeout(pending && pending.timer); pending = null;
     if (!panel) return;
-    panel.querySelectorAll('.armed').forEach((b) => b.classList.remove('armed'));
+    disarm();
     panel.classList.remove('show'); btn.setAttribute('aria-expanded', 'false');
   }
   function submit(id, big) {
@@ -922,13 +989,27 @@ window.Emotes = (function () {
     btn.disabled = true; clearTimeout(coolTimer);
     coolTimer = setTimeout(() => { btn.disabled = false; }, COOLDOWN_MS);
   }
+  /* Kasvava hymiö on oma elementtinsä rivin päällä, koska vierivä rivi
+     leikkaisi sen. Osoitin kulkee sen läpi samaan nappiin. */
+  function arm(id, el) {
+    const r = el.getBoundingClientRect();
+    grow = document.createElement('div'); grow.className = 'emoteGrow'; grow.textContent = byId[id].emoji;
+    Object.assign(grow.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', animationDuration: GROW_MS + 'ms' });
+    root.appendChild(grow);
+    el.classList.add('armed');
+  }
+  function disarm() {
+    if (grow) { grow.remove(); grow = null; }
+    panel.querySelectorAll('.armed').forEach((b) => b.classList.remove('armed'));
+  }
   /* Rivi pysyy auki, kunnes odotus on ohi, jotta toinen napautus osuu
      samaan nappiin. */
   function tap(id, el) {
+    if (!byId[id].bigDur) { submit(id, false); return; }
     if (pending && pending.id === id) { submit(id, true); return; }
-    if (pending) { clearTimeout(pending.timer); pending.el.classList.remove('armed'); }
-    el.classList.add('armed');
-    pending = { id, el, timer: setTimeout(() => submit(id, false), DOUBLE_MS) };
+    if (pending) { clearTimeout(pending.timer); disarm(); }
+    arm(id, el);
+    pending = { id, timer: setTimeout(() => submit(id, false), GROW_MS) };
   }
 
   /* opts: host    säiliö, jonka päälle kerros tulee (position:relative)
@@ -943,7 +1024,7 @@ window.Emotes = (function () {
     panel = document.createElement('div'); panel.id = 'emotePanel';
     EMOTES.forEach((e) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'emotePick'; b.dataset.id = e.id;
-      b.title = e.label + ' — kaksoisnapautus: iso'; b.setAttribute('aria-label', e.label); b.textContent = e.emoji;
+      b.title = e.label + (e.bigDur ? ' — toinen napautus kasvun aikana: iso' : ''); b.setAttribute('aria-label', e.label); b.textContent = e.emoji;
       b.addEventListener('click', () => tap(e.id, b));
       panel.appendChild(b);
     });

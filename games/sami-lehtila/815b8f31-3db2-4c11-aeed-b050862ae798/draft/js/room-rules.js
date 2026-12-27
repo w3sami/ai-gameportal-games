@@ -77,7 +77,7 @@
   const MAX_PLAYERS = 6;
   const ROLL_MODES = ['charge', 'shake'];
   /* Emootiot, jotka palvelin välittää. Ulkoasu ja äänet: js/emotes.js. */
-  const EMOTES = ['swear', 'congrats', 'lucky', 'unlucky', 'sad', 'displeased', 'happy', 'laugh', 'shock', 'tense', 'hurry', 'boast'];
+  const EMOTES = ['swear', 'congrats', 'lucky', 'unlucky', 'sad', 'comfort', 'displeased', 'happy', 'laugh', 'shock', 'tense', 'hurry', 'boast', 'thanks'];
 
   /** Siivoa/rajaa pyydetty variantti turvalliseksi, tunnetuksi muodoksi. */
   function sanitizeVariant(v) {
