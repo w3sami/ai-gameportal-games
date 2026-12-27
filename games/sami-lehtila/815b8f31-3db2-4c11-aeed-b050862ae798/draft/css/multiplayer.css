@@ -76,6 +76,10 @@
 .modeBest { display:flex;gap:4px;min-width:0;padding-left:8px;border-left:1px solid rgba(224,169,61,.4);color:var(--gold); }
 .modeBestName { overflow:hidden;text-overflow:ellipsis; }
 .chipScore { color:var(--gold-bright);font-variant-numeric:tabular-nums; }
+.missingPop { position:fixed;z-index:90;overflow-y:auto;overscroll-behavior:contain;padding:7px 14px;border-radius:12px;cursor:pointer;
+  background:#1c150e;border:2px solid var(--gold);box-shadow:0 8px 24px rgba(0,0,0,.7);font-size:.9rem;line-height:1.38;white-space:nowrap; }
+.missingPop b { color:var(--gold-bright); }
+.missingPop small { color:var(--dim); }
 #practiceNote { position:absolute;left:0;right:0;bottom:8px;display:none;text-align:center;pointer-events:none;
   font-weight:700;color:var(--gold-bright);text-shadow:0 1px 3px #000; }
 #practiceBtn { font:inherit;font-weight:700;padding:11px 18px;border-radius:12px;cursor:pointer;touch-action:none;

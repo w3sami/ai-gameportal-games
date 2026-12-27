@@ -92,16 +92,61 @@ window.MpUI = (function () {
     return p.userId === myUserId ? ' (sinä)' : '';
   }
 
-  /* Pelaajat ja katsojat (👁) siruina; napautus avaa henkilölistan (onOpen). */
+  /* ---------- Pelaajan puuttuvat rivit ----------
+     Lista pelaajan sirun alla. Napautus mihin tahansa sulkee sen; toisen
+     pelaajan siru vaihtaa listan hänen riveihinsä. Kahden sarakkeen pelissä
+     rivin perässä on puuttuvat sarakkeet. Lista päivittyy pelin mukana. */
+  let missing = null; // { seatId, el }
+  function missingRows(state, p) {
+    const two = state.variant.twoCol;
+    return S().allCats(!!state.variant.sixDice).map((c) => {
+      const cols = p.scs.map((sc, i) => (sc[c.id] == null ? ['I', 'II'][i] : null)).filter(Boolean);
+      return cols.length ? c.name + (two ? ` <small>${cols.join(' + ')}</small>` : '') : null;
+    }).filter(Boolean);
+  }
+  function closeMissing() { if (missing) { missing.el.remove(); missing = null; } }
+  function drawMissing(state) {
+    if (!missing) return;
+    const p = state.players.find((x) => x.seatId === missing.seatId);
+    const chip = [...document.querySelectorAll('#mpPlayers .mpPlayerChip')].find((c) => c.dataset.seat === missing.seatId);
+    if (!p || !chip || window.RoomRules.turnScored(state.variant)) { closeMissing(); return; }
+    const rows = missingRows(state, p), el = missing.el, r = chip.getBoundingClientRect();
+    el.innerHTML = rows.length ? '<b>Puuttuu:</b>' + rows.map((t) => `<div>${t}</div>`).join('') : '<b>Kaikki rivit täynnä</b>';
+    el.style.borderColor = p.color;
+    el.style.top = r.bottom + 4 + 'px';
+    el.style.maxHeight = Math.max(120, window.innerHeight - r.bottom - 12) + 'px';
+    el.style.left = Math.max(6, Math.min(r.left, document.documentElement.clientWidth - el.offsetWidth - 6)) + 'px';
+  }
+  function toggleMissing(state, seatId) {
+    const same = missing && missing.seatId === seatId;
+    closeMissing();
+    if (same) return;
+    missing = { seatId, el: document.createElement('div') };
+    missing.el.className = 'missingPop';
+    missing.el.addEventListener('click', closeMissing);
+    document.body.appendChild(missing.el);
+    drawMissing(state);
+  }
+  /* Sirun oma napautus hoitaa sulkemisen itse, ja listaa saa vierittää. */
+  document.addEventListener('pointerdown', (ev) => {
+    if (missing && !missing.el.contains(ev.target) && !(ev.target.closest && ev.target.closest('.mpPlayerChip[data-seat]'))) closeMissing();
+  }, true);
+  window.addEventListener('resize', closeMissing);
+
+  /* Pelaajat ja katsojat (👁) siruina. Pelaajan napautus näyttää häneltä
+     puuttuvat rivit; katsojan, ja pelaajan peleissä joissa ei ole
+     pöytäkirjaa, avaa henkilölistan (onOpen). */
   function renderPlayers(el, state, myUserId, onOpen) {
     el.innerHTML = '';
     const bankOn = state.variant && state.variant.bank;
     const scoreOn = !!(window.MpSettings && window.MpSettings.settings.chipScore);
-    const chip = (cls, html) => {
+    const hasCard = !window.RoomRules.turnScored(state.variant);
+    const chip = (cls, html, seatId) => {
       const c = document.createElement('div');
       c.className = 'mpPlayerChip' + cls;
       c.innerHTML = html;
-      if (onOpen) { c.classList.add('clickable'); c.addEventListener('click', onOpen); }
+      if (seatId && hasCard) { c.dataset.seat = seatId; c.title = 'Näytä puuttuvat rivit'; c.classList.add('clickable'); c.addEventListener('click', () => toggleMissing(state, seatId)); }
+      else if (onOpen) { c.classList.add('clickable'); c.addEventListener('click', onOpen); }
       el.appendChild(c);
     };
     state.players.forEach((p, i) => {
@@ -109,8 +154,9 @@ window.MpUI = (function () {
       chip((i === state.current && state.status === 'playing' ? ' cur' : '') + (p.connected === false ? ' disconnected' : ''),
         `<span class="pdot" style="background:${p.color}"></span>${esc(p.username)}` +
         (scoreOn ? ` <b class="chipScore">${window.RoomRules.seatTotal(state.variant, p)}</b>` : '') + bankTag +
-        (state.local ? '' : (p.userId === state.hostId && !p.guest ? ' 👑' : '') + seatNote(p, myUserId)));
+        (state.local ? '' : (p.userId === state.hostId && !p.guest ? ' 👑' : '') + seatNote(p, myUserId)), p.seatId);
     });
+    drawMissing(state);
     (state.spectators || []).forEach((s) => {
       chip(' spectator', `👁 ${esc(s.username)}` + (s.userId === myUserId ? ' (sinä)' : ''));
     });
@@ -1060,5 +1106,5 @@ window.MpUI = (function () {
     });
   }
 
-  return { modeParts, renderMode, renderBest, renderPlayers, renderTable, renderQuickPicks, updateControls, renderRoomList, renderHistory, renderPeople, renderOrder, shuffled, dialog };
+  return { modeParts, renderMode, renderBest, renderPlayers, closeMissing, renderTable, renderQuickPicks, updateControls, renderRoomList, renderHistory, renderPeople, renderOrder, shuffled, dialog };
 })();

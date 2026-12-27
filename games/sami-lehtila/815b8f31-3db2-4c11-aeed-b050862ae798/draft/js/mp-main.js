@@ -732,6 +732,7 @@
     resultsBtn.textContent = amIHost ? '🏆 TULOKSET · UUSI PELI' : '🏆 TULOKSET';
     window.MpUI.renderMode(state);
     showRoomBest(state);
+    if (preGame) window.MpUI.closeMissing();
     if (preGame) document.getElementById('turnBadge').textContent = 'Odotetaan aloitusta';
     document.getElementById('mpPreGame').style.display = preGame ? 'flex' : 'none';
     document.getElementById('controls').style.display = preGame ? 'none' : 'flex';
