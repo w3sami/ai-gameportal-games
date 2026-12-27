@@ -26,10 +26,10 @@
   font-size:1.55rem;line-height:1;cursor:pointer;touch-action:manipulation;
 }
 .emotePick:hover { background:rgba(224,169,61,.22); }
-.emotePick.armed { border-color:var(--gold-bright);background:rgba(224,169,61,.4); }
+.emotePick.armed { border-color:var(--gold-bright);background:rgba(224,169,61,.4);color:transparent; }
 .emoteGrow {
   position:fixed;display:flex;align-items:center;justify-content:center;font-size:1.55rem;line-height:1;
-  pointer-events:none;transform-origin:85% 50%;animation:emoteGrow linear forwards;filter:drop-shadow(0 2px 8px rgba(0,0,0,.8));
+  pointer-events:none;animation:emoteGrow linear forwards;filter:drop-shadow(0 2px 8px rgba(0,0,0,.8));
 }
 @keyframes emoteGrow { to { transform:scale(2.6); } }
 .emoteHint { flex:none;width:44px;text-align:center;font-size:.68rem;color:var(--dim);line-height:1.3; }

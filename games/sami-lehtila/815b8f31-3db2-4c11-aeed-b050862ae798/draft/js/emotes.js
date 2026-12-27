@@ -382,7 +382,7 @@ window.Emotes = (function () {
     g.fill(); g.restore();
   }
   function dim(g, s, color) { g.fillStyle = color; g.fillRect(0, 0, s.W, s.H); }
-  function rainbow(g, s, k, alpha = 1) {
+  function rainbow(g, s, k, alpha) {
     const R = Math.min(s.W * .46, s.H * .82), w = R * .055;
     g.save(); g.lineWidth = w + 1;
     ['#ff5a5a', '#ff9d3d', '#ffe14a', '#5fd86f', '#4fb4ff', '#8f7bff'].forEach((c, i) => {
@@ -562,35 +562,41 @@ window.Emotes = (function () {
         [[311, 0, .28], [294, .33, .28], [277, .66, .28], [262, 1, .9]].forEach(([f, at, d], i) => { const o = tone(a, 'sawtooth', f, i === 3 ? f * .92 : f, w + at, d, .13, .05); vibrato(a, o, w + at, d, 6, i === 3 ? 9 : 4); });
       } },
 
-    { id: 'sad', emoji: '😭', label: 'Masentunut', dur: 3, bigDur: 5.2,
+    { id: 'sad', emoji: '😭', label: 'Masentunut', dur: 3, bigDur: 4.6,
+      /* Iso: kyyneleet nostavat veden (level) hymiön yli, ja hymiö vajoaa. */
+      level: (s, t) => s.H * (1.04 - .94 * smooth(prog(t, .3, 2.6))),
+      sink: (t) => smooth(prog(t, 2.3, 4)),
       step(s, t, dt) {
-        const wet = s.big ? 2.7 : s.dur - .6;
-        if (t > .2 && t < wet) {
-          flow(s, 'r', s.big ? 85 : 60, dt, () => ({ k: 'rain', x: s.big ? rnd(0, s.W) : s.x + rnd(-1.5, 1.5) * s.u, y: s.big ? s.H * .06 : s.y - s.u * 1.15, vy: rnd(420, 560), s: 2, life: s.big ? s.H / 520 : s.u * 2.7 / 480, c: 'rgba(130,185,255,.8)' }));
-          flow(s, 'tear', 16, dt, () => { const q = Math.random() < .5 ? -1 : 1; return { k: 'rain', x: s.x + q * s.u * .5, y: s.y + s.u * .02, vx: q * rnd(60, 130), vy: rnd(-120, -40), g: 700, s: 6, life: .8, c: '#8fd0ff' }; });
+        const y = s.big ? s.y + this.sink(t) * s.u * 1.2 : s.y;
+        if (t > .2 && t < (s.big ? 2 : s.dur - .6)) {
+          if (!s.big) flow(s, 'r', 60, dt, () => ({ k: 'rain', x: s.x + rnd(-1.5, 1.5) * s.u, y: s.y - s.u * 1.15, vy: rnd(420, 560), s: 2, life: s.u * 2.7 / 480, c: 'rgba(130,185,255,.8)' }));
+          flow(s, 'tear', s.big ? 55 : 16, dt, () => { const q = Math.random() < .5 ? -1 : 1, v = s.big ? 2 : 1; return { k: 'rain', x: s.x + q * s.u * .5, y: s.y + s.u * .02, vx: q * rnd(60, 130) * v, vy: rnd(-120, -40) * v, g: 700, s: 6, life: .8, c: '#8fd0ff' }; });
         }
-        if (s.big && t > 3.3 && t < 4.6) flow(s, 'tw', 14, dt, () => ({ k: 'img', img: 'twinkle', x: rnd(.05, .95) * s.W, y: rnd(.1, .8) * s.H, s: rnd(5, 12), vr: 2, life: .7 }));
+        if (s.big && t > 1.8 && t < s.dur - .4) flow(s, 'bub', 16, dt, () => ({ k: 'img', img: 'bubble', x: s.x + rnd(-.5, .5) * s.u, y: y + s.u * .4, vx: rnd(-25, 25), vy: -rnd(70, 130), s: rnd(.08, .24) * s.u, life: rnd(.6, 1.1) }));
       },
-      back(g, s, t) {
-        const out = 1 - prog(t, s.dur - .5, s.dur);
-        if (s.big) {
-          const clear = smooth(prog(t, 2.4, 3.3));
-          dim(g, s, `rgba(62,72,96,${.5 * prog(t, 0, .4) * (1 - clear)})`);
-          g.save(); g.globalAlpha = clear * out; rays(g, s.W * .85, s.H * .05, s.W * .7, t * .25, 'rgba(255,226,120,A)', 16); g.restore();
-          g.save(); g.globalAlpha = out; if (clear) rainbow(g, s, smooth(prog(t, 2.5, 3.6))); g.restore();
-          g.save(); g.globalAlpha = prog(t, 0, .4) * (1 - clear * .8) * out; [.15, .5, .85].forEach((x, i) => cloud(g, s.W * x + (x - .5) * clear * s.W * 1.1, s.H * .07, Math.max(180, s.W * .45), '#a5b1c6', '#64708a')); g.restore();
-        } else dim(g, s, `rgba(62,72,96,${.45 * prog(t, 0, .4) * out})`);
-      },
+      back(g, s, t) { dim(g, s, `rgba(62,72,96,${.45 * prog(t, 0, .4) * (1 - prog(t, s.dur - .5, s.dur))})`); },
       front(g, s, t) {
-        const c = s.big ? smooth(prog(t, 2.6, 3.4)) : 0;
-        popFace(g, s, t, c > .5 ? { skin: mixSkin(SKIN.blue, SKIN.yellow, c), eyes: 'happy', blush: true } : { skin: mixSkin(SKIN.yellow, SKIN.blue, prog(t, .1, .8) * (1 - c)), eyes: 'closed', brow: -.8, mouth: 'cry', open: .7 + .3 * Math.sin(t * 9) }, { y: c > .5 ? 0 : Math.abs(Math.sin(t * 5)) * s.u * .06 });
-        if (!s.big) { g.save(); g.globalAlpha = prog(t, .05, .35) * (1 - prog(t, s.dur - .35, s.dur)); cloud(g, s.x + Math.sin(t * 2) * 5, s.y - s.u * 1.55, s.u * 2.7, '#a5b1c6', '#64708a'); g.restore(); }
+        if (!s.big) {
+          popFace(g, s, t, { skin: mixSkin(SKIN.yellow, SKIN.blue, prog(t, .1, .8)), eyes: 'closed', brow: -.8, mouth: 'cry', open: .7 + .3 * Math.sin(t * 9) }, { y: Math.abs(Math.sin(t * 5)) * s.u * .06 });
+          g.save(); g.globalAlpha = prog(t, .05, .35) * (1 - prog(t, s.dur - .35, s.dur)); cloud(g, s.x + Math.sin(t * 2) * 5, s.y - s.u * 1.55, s.u * 2.7, '#a5b1c6', '#64708a'); g.restore();
+          return;
+        }
+        const under = t > 1.9, k = this.sink(t), y = this.level(s, t);
+        popFace(g, s, t, { skin: mixSkin(SKIN.yellow, SKIN.blue, prog(t, .1, 2)), eyes: under ? 'wide' : 'closed', look: [0, -.8], brow: -.8, mouth: under ? 'o' : 'cry', open: under ? .5 + .3 * Math.sin(t * 14) : .7 + .3 * Math.sin(t * 9) }, { y: k * s.u * 1.2, x: Math.sin(t * 3) * s.u * .15 * k, r: k * .5 + Math.sin(t * 5) * .06 });
+        g.save(); g.globalAlpha = 1 - prog(t, s.dur - .4, s.dur);
+        const surf = (d, h) => { g.beginPath(); for (let x = 0; x <= s.W + 8; x += 8) g.lineTo(x, y + d + Math.sin(x * .045 + t * 5 + d) * h); };
+        surf(-5, 6); g.lineTo(s.W, s.H); g.lineTo(0, s.H); g.closePath(); g.fillStyle = 'rgba(120,190,255,.35)'; g.fill();
+        const w = g.createLinearGradient(0, y, 0, s.H); w.addColorStop(0, 'rgba(70,150,235,.5)'); w.addColorStop(1, 'rgba(18,60,130,.8)');
+        surf(3, 5); g.lineTo(s.W, s.H); g.lineTo(0, s.H); g.closePath(); g.fillStyle = w; g.fill();
+        surf(3, 5); g.strokeStyle = 'rgba(225,243,255,.85)'; g.lineWidth = 3; g.stroke(); g.restore();
       },
       sound(a, big) {
         const v = (f, at, d) => { const o = tone(a, 'sawtooth', f, f, at, d, .09, .1), p = tone(a, 'triangle', f, f, at, d, .1, .1); vibrato(a, o, at, d, 5.5, f * .012); vibrato(a, p, at, d, 5.5, f * .012); };
-        noise(a, 'highpass', 3000, 2600, 0, big ? 3 : 2.8, .05, .7, .4);
-        [[659, .1, .5], [622, .55, .5], [587, 1, .5], [494, 1.45, 1.3]].forEach((n) => v(...n));
-        if (big) [[523, 2.8], [659, 3], [784, 3.2], [1047, 3.4], [1319, 3.65]].forEach(([f, at]) => tone(a, 'sine', f, f, at, 1.1, .13));
+        [[659, .1, .5], [622, .55, .5], [587, 1, .5], [494, 1.45, big ? .7 : 1.3]].forEach((n) => v(...n));
+        if (!big) { noise(a, 'highpass', 3000, 2600, 0, 2.8, .05, .7, .4); return; }
+        noise(a, 'bandpass', 350, 1500, .3, 2.2, .3, .8, .6);
+        [2, 2.25, 2.55, 2.8, 3.15, 3.4, 3.8].forEach((at, i) => { const f = 210 - i * 14; tone(a, 'sine', f, f * 2.3, at, .16, .3); });
+        noise(a, 'lowpass', 420, 160, 2, 2.2, .22, .7, .3);
       } },
 
     { id: 'comfort', emoji: '🤗', label: 'Lohdutus', dur: 2.8, bigDur: 4,
@@ -989,8 +995,8 @@ window.Emotes = (function () {
     btn.disabled = true; clearTimeout(coolTimer);
     coolTimer = setTimeout(() => { btn.disabled = false; }, COOLDOWN_MS);
   }
-  /* Kasvava hymiö on oma elementtinsä rivin päällä, koska vierivä rivi
-     leikkaisi sen. Osoitin kulkee sen läpi samaan nappiin. */
+  /* Painettu hymiö kasvaa paikallaan. Se on kasvun ajan oma elementtinsä
+     rivin päällä, koska vierivä rivi leikkaisi sen, ja napin oma on piilossa. Osoitin kulkee sen läpi samaan nappiin. */
   function arm(id, el) {
     const r = el.getBoundingClientRect();
     grow = document.createElement('div'); grow.className = 'emoteGrow'; grow.textContent = byId[id].emoji;
