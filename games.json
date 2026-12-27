@@ -767,16 +767,19 @@
     "slug": "gmail-pruner",
     "title": "Gmail Pruner – Privacy policy",
     "description": "Privacy policy of a private mailbox tool.",
-    "descriptions": {},
+    "descriptions": {
+      "fi": "Privacy policy of a private mailbox tool.",
+      "en": "Privacy policy of a private mailbox tool."
+    },
     "author": "Sami Lehtilä",
     "tags": [],
-    "status": "draft",
+    "status": "published",
     "ownerId": "37e50cb7-b238-4c41-92f2-bf40662fdc40",
     "ownerFolder": "sami-lehtila",
     "entryFile": "index.html",
-    "revision": 0,
+    "revision": 1,
     "sizeBytes": 1168,
     "createdAt": "2026-12-27T08:57:28.206Z",
-    "updatedAt": "2026-12-27T08:57:33.562Z"
+    "updatedAt": "2026-12-27T08:57:43.172Z"
   }
 ]
