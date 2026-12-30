@@ -69,7 +69,7 @@
   },
   {
     "name": "leaderboard",
-    "description": "Yhteiset tulostaulut peleille. Taulu on tulostaulun laji — nopein aika, korkein pistemäärä — ja kentät ovat sen sisällä: submit({board, level}) järjestää kentän sisällä ja jokainen kenttä saa oman rivikattonsa, kun taulu kantaa otsikon, tyylin ja suunnan kerran kaikille. Avainta ei ole. Mikään ei heitä: submit palauttaa aina vastauksen ja kept on koko totuus. Mukana <leaderboard-panel>, valmis taulu pelin sisään.",
+    "description": "Yhteiset tulostaulut peleille. Taulu on tulostaulun laji — nopein aika, korkein pistemäärä — ja kentät ovat sen sisällä: submit({board, level}) järjestää kentän sisällä ja jokainen kenttä saa oman rivikattonsa, kun taulu kantaa otsikon, tyylin ja suunnan kerran kaikille. Portaalissa avainta ei ole, ja toisella sivustolla peli käyttää samoja tauluja tokenilla (share_leaderboard). Mikään ei heitä: submit palauttaa aina vastauksen ja kept on koko totuus. Mukana <leaderboard-panel>, valmis taulu pelin sisään.",
     "author": "Sami Lehtilä",
     "ownerId": "37e50cb7-b238-4c41-92f2-bf40662fdc40",
     "ownerFolder": "sami-lehtila",
@@ -113,13 +113,29 @@
         "sizeBytes": 29194,
         "entryFile": "index.js",
         "publishedAt": "2026-09-20T11:03:09.102Z"
+      },
+      {
+        "version": "1.2.0",
+        "files": [
+          {
+            "path": "index.js",
+            "sizeBytes": 20109
+          },
+          {
+            "path": "README.md",
+            "sizeBytes": 11209
+          }
+        ],
+        "sizeBytes": 31318,
+        "entryFile": "index.js",
+        "publishedAt": "2026-12-30T11:07:08.183Z"
       }
     ],
     "aliases": {
-      "v1": "1.1.1"
+      "v1": "1.2.0"
     },
     "createdAt": "2026-09-18T12:05:27.363Z",
-    "updatedAt": "2026-09-20T11:03:09.115Z"
+    "updatedAt": "2026-12-30T11:07:08.184Z"
   },
   {
     "name": "gamepad",
