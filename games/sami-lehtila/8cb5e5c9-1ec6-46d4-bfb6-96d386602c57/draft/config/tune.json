@@ -1,0 +1,267 @@
+{
+ "fall": {
+  "push": 4,
+  "lift": 9,
+  "trip": 1.1,
+  "tripLift": 6,
+  "gravity": 1,
+  "friction": 0.55,
+  "bounce": 0.32,
+  "min": 1.1,
+  "rest": 0.45,
+  "max": 3,
+  "skip": 0.4
+ },
+ "dark": {
+  "own": 1,
+  "lantern": 3,
+  "times": 2.1,
+  "beat": 3.9,
+  "eyes": 1,
+  "black": 0.98
+ },
+ "cry": {
+  "gain": 0.28,
+  "rate": 1,
+  "reverb": 0.05,
+  "tail": 1.2
+ },
+ "volume": {
+  "lift-stop": 0.35,
+  "music/lift": 0.75,
+  "air-yard": 0.45
+ },
+ "wind": {
+  "calm": 0.5,
+  "length": 15,
+  "least": 0.05,
+  "most": 0.6
+ },
+ "sounds": {
+  "upstairs-corridor/heiluva pölyhuiska/pass": {
+   "parts": [
+    {
+     "kind": "noise",
+     "from": 760.3,
+     "to": 1673,
+     "time": 0.12,
+     "narrow": 1.8,
+     "gain": 0.22,
+     "wait": 0,
+     "rise": 0.08
+    },
+    {
+     "kind": "noise",
+     "from": 1673,
+     "to": 608.3,
+     "time": 0.2,
+     "narrow": 1.8,
+     "gain": 0.176,
+     "wait": 0.08,
+     "rise": 0.03
+    }
+   ],
+   "dice": {
+    "pitch": [
+     0.95,
+     1.05
+    ]
+   },
+   "use": "parts"
+  },
+  "upstairs-corridor/pölyinen villakoira/barks": {
+   "parts": [
+    {
+     "kind": "file",
+     "name": "upstairs-corridor-polyinen-villakoira-barks.wav",
+     "gain": 0.9,
+     "wait": 0,
+     "dice": {
+      "pitch": [
+       1.08,
+       1.173
+      ],
+      "loud": [
+       0.776,
+       0.8928
+      ]
+     }
+    }
+   ],
+   "dice": {
+    "pitch": [
+     0.95,
+     1.05
+    ]
+   },
+   "use": "parts"
+  },
+  "potato-cellar/kurkottava itu/awake": {
+   "parts": [
+    {
+     "kind": "file",
+     "name": "potato-cellar-kurkottava-itu-awake.wav",
+     "gain": 0.1734,
+     "wait": 0
+    }
+   ],
+   "dice": {
+    "pitch": [
+     0.95,
+     1.05
+    ],
+    "pace": [
+     0.5,
+     0.533
+    ]
+   },
+   "use": "parts"
+  },
+  "juice-cellar/poksahtava pullo/live": {
+   "parts": [
+    {
+     "kind": "tone",
+     "from": 240,
+     "to": 767.9,
+     "time": 0.07488,
+     "gain": 0.38,
+     "wait": 0,
+     "dice": {
+      "pitch": [
+       0.95,
+       1.05,
+       0
+      ]
+     }
+    },
+    {
+     "kind": "noise",
+     "from": 1200,
+     "to": 360,
+     "time": 0.0624,
+     "gain": 0.19,
+     "wait": 0,
+     "dice": {
+      "pitch": [
+       0.95,
+       1.05,
+       0
+      ]
+     }
+    },
+    {
+     "kind": "noise",
+     "from": 3000,
+     "to": 2253,
+     "time": 0.7488,
+     "narrow": 0.7,
+     "gain": 0.16,
+     "wait": 0.03744,
+     "rise": 0.0624,
+     "dice": {
+      "pitch": [
+       0.95,
+       1.05,
+       1
+      ]
+     }
+    }
+   ],
+   "dice": {
+    "pitch": [
+     0.88,
+     1.167
+    ]
+   },
+   "use": "parts"
+  },
+  "juice-cellar/lentävä kuori/rest": {
+   "parts": [
+    {
+     "kind": "file",
+     "name": "juice-cellar-lentava-kuori-osuma-1.wav",
+     "gain": 1.815,
+     "rate": 1.005,
+     "wait": 0
+    }
+   ],
+   "dice": {
+    "pitch": [
+     0.93,
+     1.07
+    ]
+   },
+   "use": "parts"
+  },
+  "balcony-room/nälkäinen kärpäsloukku/snap": {
+   "parts": [
+    {
+     "kind": "file",
+     "name": "balcony-room-nalkainen-karpasloukku-snap.wav",
+     "gain": 0.5359,
+     "wait": 0,
+     "share": 0.477
+    }
+   ],
+   "dice": {
+    "pitch": [
+     0.95,
+     1.05
+    ]
+   },
+   "use": "parts"
+  },
+  "balcony-room/nälkäinen kärpäsloukku/gape": {
+   "parts": [
+    {
+     "kind": "file",
+     "name": "balcony-room-nalkainen-karpasloukku-gape.wav",
+     "gain": 0.4986,
+     "wait": 0
+    }
+   ],
+   "dice": {
+    "pitch": [
+     0.95,
+     1.05
+    ]
+   },
+   "use": "parts"
+  },
+  "door": {
+   "sound": "files/door-narahdus.mp3",
+   "use": "parts",
+   "search": "narah",
+   "parts": [
+    {
+     "kind": "file",
+     "name": "door-narahdus.mp3",
+     "gain": 0.9,
+     "wait": 0,
+     "share": 0.5355,
+     "rate": 0.9263
+    }
+   ],
+   "dice": {
+    "pitch": [
+     0.824,
+     0.965
+    ]
+   }
+  },
+  "gym/vihainen nyrkkeilyhanska/live": {
+   "sound": "title/hypyt/boing-the",
+   "use": "sound"
+  },
+  "sauna/viuhtova vihta/pass": {
+   "sound": "dining/pyörivä veitsi/pass",
+   "use": "sound",
+   "search": "veit"
+  },
+  "toilet/kylpyankka putkissa/jet": {
+   "sound": "gush",
+   "use": "sound",
+   "search": "läh"
+  }
+ }
+}

@@ -1,0 +1,11 @@
+{
+  "title": "Over the Hangover",
+  "tags": [
+    "tasohyppely",
+    "prototyyppi"
+  ],
+  "description": {
+    "fi": "Sivulta kuvattu tasohyppely, jossa krapulainen Viljo siivoaa kartanon roskista. Työn alla oleva versio testattavaksi. Muita pelejä ja omien tekeminen: https://games.bigbools.fi – ilmainen tekoäly, jossa on MCP-tuki: https://chat.mistral.ai – opetusta ja yhteydenotot: https://games.bigbools.fi/contact",
+    "en": "A side-view platformer in which hungover Viljo clears a mansion of rubbish. A work in progress, for playtesting. More games, and making your own: https://games.bigbools.fi – a free AI that supports MCP: https://chat.mistral.ai – tutoring and contact: https://games.bigbools.fi/contact"
+  }
+}

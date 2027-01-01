@@ -33,7 +33,7 @@ function leaps(s, stops) {
 // of the footrest, harms nobody and waits there for a kick.
 // The mind: `on` that he stands on the back, `at` when he landed, `kick` when the ball was hit,
 // `flight` its way from there, `until` when the next show begins, `key` when the key came loose,
-// `over` when it hit the television, `gift` when the show of the last ball began.
+// `missed` that a kick went past a ball that was out, `over` when it hit the television, `gift` when the show of the last ball began.
 const FOOT = [6, 7.2, 1.75], SWING = [.03, KICK + .06]; // the ball is reached from x to x, below a height, in these seconds after the landing
 const CLEARED = 1.5; // seconds from the calm to that show: the others are out of sight by then
 const over = (mind, t) => mind?.over <= t;
@@ -60,7 +60,7 @@ const kicker = (air, path, high) => (mind, him, t) => {
       const until = air(hit, mind).next, flight = fly(q.x, q.up, ...(mind.key <= t ? atTelevision(q) : intoHoop(q, high)), Math.min(until - hit, LONGEST));
       return { ...now, kick: hit, flight, until, key: mind.key <= t ? mind.key : hit + flight.goal };
     }
-    return now;
+    return mind.key === undefined && where(air, path, t, mind) ? { ...now, missed: true } : now;
   }
   return !!mind.on !== on ? { ...mind, on } : mind;
 };

@@ -2,7 +2,7 @@
 // the tools, d what the event tells.
 import { TUNE } from '../tune.js';
 import { windAt, windOf } from '../wind.js';
-import { boing, clang, creak, drip, flutter, hiss, knock, pop, scrape, some, splash, squelch, thud, whoosh } from './palette.js';
+import { boing, clang, creak, drip, flutter, hiss, knock, pop, scrape, some, splash, squelch, thud, ting, whoosh } from './palette.js';
 
 const CRIES = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `die-${n}.wav`);
 /** Recordings to fetch before they are needed, so that they are not late. */
@@ -182,6 +182,8 @@ export default {
     for (const [at, from, time, gain] of [[0, 587, .1, .17], [.12, 587, .1, .17], [.24, 784, .7, .17], [.24, 988, .7, .11], [.24, 1175, .7, .09]]) { s.tone({ from, time, type: 'triangle', gain, wait: wait + at }); s.tone({ from: from / 2, time, type: 'square', gain: gain * .16, wait: wait + at }); }
     [2349, 3136, 2637, 3951].forEach((from, i) => s.tone({ from, time: .25, gain: .035, wait: wait + .34 + i * .11 }));
   },
+  // the medal of an achievement comes in: it rings as it is tossed up, and lands in two bright notes
+  award: (s) => { whoosh(s, 900, .05); ting(s, 1319, .1, .06, .25); ting(s, 1760, .13, .2, .3); ting(s, 2637, .15, .34, 1); for (const [from, gain] of [[659, .1], [880, .08], [1319, .06]]) s.tone({ from, time: .6, type: 'triangle', gain, wait: .34 }); },
   // the counters go once the house is clean (sums.js). left: how much of the number is left, 1..0; n: 0 what they are out of, 1..4 a number or an icon
   'sum-tick': (s, { left = 1 }) => { const f = 620 + 620 * left; s.tone({ from: f, to: f * .8, time: .03, type: 'triangle', gain: .09 }); s.noise({ from: 3200, time: .012, narrow: 2, gain: .06 }); },
   'sum-gone': (s, { n = 1 }) => {

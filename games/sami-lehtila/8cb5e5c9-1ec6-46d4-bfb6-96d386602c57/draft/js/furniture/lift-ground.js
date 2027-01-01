@@ -57,9 +57,10 @@ export function keepsakes(g, { w, h }) {
 // stays as it stops. The shelf and the foot stay still
 const FULL = 9, TOUCH = .25, MIDDLE = .65; // how fast he runs; how near the pole's middle he touches it; from his feet to his middle
 const TOPS = [1.77, 3.25]; // where the lowest piece ends, and the one on it
-/** How far a piece has turned at time t, in radians. p: { from, by, at, long }: it slows down evenly over `long` seconds. */
-const turnAt = (p, t) => (p ? p.from + p.by * (1 - (1 - Math.max(0, Math.min(1, (t - p.at) / p.long))) ** 2) : 0);
-const speedAt = (p, t) => (p && t < p.at + p.long ? 2 * p.by / p.long * (1 - Math.max(0, t - p.at) / p.long) : 0);
+/** How far a piece has turned at time t, in radians, since its last touch and in all. p: { from, by, at, long }: it slows down evenly over `long` seconds. */
+export const turnedBy = (p, t) => p.by * (1 - (1 - Math.max(0, Math.min(1, (t - p.at) / p.long))) ** 2);
+const turnAt = (p, t) => (p ? p.from + turnedBy(p, t) : 0);
+export const speedAt = (p, t) => (p && t < p.at + p.long ? 2 * p.by / p.long * (1 - Math.max(0, t - p.at) / p.long) : 0);
 /** Turns the piece at the height of his middle as he goes past the pole: `turns` times round at a full run and less
  *  when slower, in `long` seconds. The side near him goes his way, and a piece that already goes faster that way goes on. */
 export const turning = ([x, high, w], turns, long) => (was, him, t) => {
