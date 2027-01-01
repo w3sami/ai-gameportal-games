@@ -45,6 +45,7 @@ export function rug(g, s, t) {
     g.save(); g.globalAlpha *= (1 - q) * .75; place(g, x, y, s.size, () => poly(g, i % 2 ? '#fff3c0' : '#e8c9a0', ...ring(6, .05 + q * .08))); g.restore();
   }
 }
+rug.rug = true; // is not seen from the room below (render.js)
 
 // ---- the flames of the sconces. In turn, from left to right, each swells, leaps down onto
 // the furniture, bounces off it to the floor and goes out. A new one grows on the candle.

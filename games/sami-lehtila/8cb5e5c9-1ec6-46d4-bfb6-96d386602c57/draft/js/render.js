@@ -177,7 +177,9 @@ export function draw(g, W, H, s) {
     if (f.lit(world.items)) box({ x: f.x - .7, y: f.y - 1 - Math.sin(t * 9) * .15, w: 1.4, h: 1 + Math.sin(t * 9) * .15 }, '#ff9a2e');
   }
   // a rope hangs far down from its place and swings far aside, so it is drawn wherever that is
-  for (const f of FURNITURE) if (awake(f) && (f.rope || (X(f.x + f.w) > -S * 6 && X(f.x) < W + S * 6 && Y(f.y) > -S * 5 && Y(f.y) < H + S * 9))) furniture(g, X(f.x), Y(f.y), S, f, t, world.items, p.minds?.[f.mind], s.intro ? null : p);
+  // a rug is on its floor, whose edge is seen over the room below: from there only the floor is seen, and the rug comes as he climbs to it
+  const rugSeen = (y) => Math.max(0, Math.min(1, (Y(y) / S - .8) / .8)), faded = (k, paint) => { if (k >= 1) paint(); else if (k > 0) { g.save(); g.globalAlpha *= k; paint(); g.restore(); } };
+  for (const f of FURNITURE) if (awake(f) && (f.rope || (X(f.x + f.w) > -S * 6 && X(f.x) < W + S * 6 && Y(f.y) > -S * 5 && Y(f.y) < H + S * 9))) faded(!f.h && !f.up && !f.rope ? rugSeen(f.y) : 1, () => furniture(g, X(f.x), Y(f.y), S, f, t, world.items, p.minds?.[f.mind], s.intro ? null : p));
   // every level in a room has the same light edge, so that one sees where to jump
   for (const o of ONEWAYS) if (['furniture', 'shelf'].includes(o.kind) && seen(o)) { box({ x: o.x, y: o.y, w: o.w, h: .1 }, '#f6e7c4'); box({ x: o.x, y: o.y + .1, w: o.w, h: .07 }, '#0c0a12a0'); }
   // one that cannot be passed from below is a thick block with the same light edge, a dark
@@ -212,7 +214,7 @@ export function draw(g, W, H, s) {
   // from the house the yards' earth is only earth, and the way down through it is not seen
   const dull = s.frame ? 1 - s.frame.shut : 0; if (dull > .01) { g.globalAlpha = dull; for (const [name, x] of [['west', X_MIN], ['east', E + .4]]) if (seen({ x, y: 0, w: 19.6, h: VAULT })) { g.save(); g.beginPath(); g.rect(X(x), Y(0), 19.6 * S + .6, VAULT * S); g.clip(); drawDullEarth(g, name, X(name === 'east' ? E : x), Y(0), S); g.restore(); } g.globalAlpha = 1; }
   const spied = [], hazard = (h0) => spyEyes(spied, seenNow(h0), () => hazardAlone(h0), DARK.has(h0.file));
-  const hazardAlone = (h0) => { if (h0.area && !awake(h0) && !seen(h0.area)) return; const h = hazardAt(h0, t, p.minds); if (!seen(h.draw ? h.area : h)) return; const own = h.draw ? ownHazard : h.legs ? mover : h.spin ? blade : h.flame ? flame : h.radius ? critter : null; if (own) { own(g, X, Y, S, h, t); return; } box(h, '#e8364a'); if (detail) text(h.label, X(h.x + h.w / 2), Y(h.y) - label * .7, label, '#ffb0b8'); };
+  const hazardAlone = (h0) => { if (h0.area && !awake(h0) && !seen(h0.area)) return; const h = hazardAt(h0, t, p.minds); if (!seen(h.draw ? h.area : h)) return; const own = h.draw ? ownHazard : h.legs ? mover : h.spin ? blade : h.flame ? flame : h.radius ? critter : null; if (own) { faded(h.draw?.rug ? rugSeen(h.y) : 1, () => own(g, X, Y, S, h, t)); return; } box(h, '#e8364a'); if (detail) text(h.label, X(h.x + h.w / 2), Y(h.y) - label * .7, label, '#ffb0b8'); };
   // the hazards of a room that calms down fade as one picture on a sheet of their own; in the wishes view all are there, but for those of the room that was cleared in it (s.cleared, notes.js)
   const calm = s.row === false ? s.cleared && Object.fromEntries(Object.entries(world.calm).filter(([file]) => file === s.cleared || file.startsWith(`${s.cleared}/`))) : s.scene?.on ? hiddenFrom(s.scene.since, world.calm) : world.calm, seenNow = (h) => (h.file && calm ? seenAt(h, t, calm) : 1);
   const fading = (list) => {

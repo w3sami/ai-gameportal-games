@@ -53,6 +53,7 @@ export function rug(g, s, t) {
     g.save(); g.globalAlpha *= (1 - q) * .75; place(g, x, y, s.size, () => poly(g, i % 2 ? '#fff3c0' : '#e8c9a0', ...ring(6, .05 + q * .08))); g.restore();
   }
 }
+rug.rug = true; // is not seen from the room below (render.js)
 
 // ---- the spring walks down the handrail end over end, a step to a beat, coils up at
 // the foot of it, shivers and leaps back to the top. Its start is set so that
