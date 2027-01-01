@@ -746,7 +746,7 @@
     "id": "8cb5e5c9-1ec6-46d4-bfb6-96d386602c57",
     "slug": "over-the-hangover",
     "title": "Over the Hangover",
-    "description": "Sivulta kuvattu tasohyppely, jossa krapulainen Ilmari siivoaa kartanon roskista. Työn alla oleva versio testattavaksi.",
+    "description": "Sivulta kuvattu tasohyppely, jossa krapulainen Viljo siivoaa kartanon roskista. Työn alla oleva versio testattavaksi.",
     "descriptions": {},
     "author": "Sami Lehtilä",
     "tags": [
@@ -760,6 +760,6 @@
     "revision": 0,
     "sizeBytes": 4672142,
     "createdAt": "2026-12-24T12:16:39.794Z",
-    "updatedAt": "2027-01-01T23:07:13.012Z"
+    "updatedAt": "2027-01-01T23:45:46.901Z"
   }
 ]
