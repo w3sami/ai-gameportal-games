@@ -1,6 +1,6 @@
 // fuse room: the furniture drawn for it. `done` holds the power once the main switch is on
-import { greyed, line, place, poly, rect, rnd, shade } from '../props.js';
-import { BOLT, BRASS, CHINA, COPPER, DARK, ELECTRODES, GREEN, RED, SOCKETS, STEEL, TEAL, disc, facet, flash, powered, smooth, tellMains } from '../rooms/fuse-room-plan.js';
+import { callButtons, greyed, line, poly, rect, rnd, shade } from '../props.js';
+import { BOLT, BRASS, CHINA, COPPER, DARK, GREEN, RED, SOCKETS, STEEL, TEAL, disc, facet, flash, powered, smooth, tellMains } from '../rooms/fuse-room-plan.js';
 
 const live = (done) => !!done?.has('power');
 /** A pilot light: red while the mains are off. */
@@ -28,12 +28,7 @@ export function dusk(g, f, t, done) { const k = live(done) ? 1 - smooth(powered(
 export function post(g, { w, h, button }, t, done) {
   facet(g, '#4d5c69', 0, -h, w, h, .05); for (let y = -.5; y > -h; y -= .8) disc(g, STEEL, w / 2, y, .05, 6);
   for (let y = -3.1; y < -.4; y += .55) poly(g, '#d8ae2e', .05, y + .3, w - .05, y, w - .05, y + .25, .05, y + .55);
-  if (!button) return;
-  const on = live(done), c = on ? '#ffd23a' : '#4a3a34', k = on ? Math.max(0, Math.sin(t * 4)) * .35 : 0;
-  greyed(on ? 0 : .6, () => {
-    facet(g, DARK, -.03, -2.2, w + .06, 1.05, .04);
-    for (const [y, d] of [[-1.92, -1], [-1.43, 1]]) { const m = w / 2; disc(g, on ? '#7a5a12' : '#2b2624', m, y, .2, 10); poly(g, shade(c, k), m - .13, y - d * .08, m + .13, y - d * .08, m, y + d * .13); }
-  });
+  if (button) callButtons(g, w, t, done);
 }
 export function lamp(g, f, t, done) {
   const on = live(done), s = powered(t), k = !on ? 0 : s < .7 && Math.sin(s * 45) < 0 ? .3 : 1;
@@ -43,66 +38,89 @@ export function lamp(g, f, t, done) {
 }
 
 // ---- the electrodes the arc uses: a copper ball on china, on a plate of its own
-export function electrodes(g) {
-  for (const [x, up] of ELECTRODES) { facet(g, '#4d5c69', x - .24, -up + .92, .48, .2, .04); insulator(g, x, -up + .94, .76, .24); disc(g, shade(COPPER, -.3), x, -up, .25, 9); disc(g, COPPER, x - .02, -up - .02, .21, 9); disc(g, shade(COPPER, .5), x - .07, -up - .08, .08, 7); }
-}
+export const electrodes = (poles) => function electrodes(g) {
+  for (const [x, up] of poles) { facet(g, '#4d5c69', x - .24, -up + .92, .48, .2, .04); insulator(g, x, -up + .94, .76, .24); disc(g, shade(COPPER, -.3), x, -up, .25, 9); disc(g, COPPER, x - .02, -up - .02, .21, 9); disc(g, shade(COPPER, .5), x - .07, -up - .08, .08, 7); }
+};
 
-// ---- the levels. They hang in the air on their own magnetism: the thing rocks a little, its
-// pale upper edge, which js/render.js draws, stays where it is
-const deck = (g, { w, x }, t, done, draw) => greyed(.3, () => {
-  place(g, w / 2, .03 + Math.sin(t * 1.7 + x) * .025, 1, () => draw(w / 2), Math.sin(t * 1.3 + x * 2) * .008);
-  if (live(done)) for (let i = 0; i < 3; i++) { const f = (t * 1.1 + i / 3) % 1, r = w * .3 * (1 - f * .6), y = .95 + f * .4; g.save(); g.globalAlpha *= .7 * (1 - f); line(g, '#6fd4ff', .05, w / 2 - r, y, w / 2, y + .1, w / 2 + r, y); g.restore(); }
+// ---- the levels: the machines of the room, hung in the air and still. `size` is how large the machine is
+// drawn and `tall` its height before that; a machine without `tall` is drawn down from its upper edge
+const afloat = (draw, size = 1, tall = 0) => (g, f, t, done) => greyed(.15, () => {
+  g.save(); g.translate(0, .03); g.scale(size, size); g.translate(0, tall); draw(g, { w: f.w / size, h: tall }, t, done); g.restore();
 });
-/** A china insulator, its widest plate up. */
-export function plate(g, f, t, done) {
-  deck(g, f, t, done, (m) => {
-    rect(g, shade(COPPER, -.2), -.11, .6, .22, .3); rect(g, shade(COPPER, .2), -.11, .6, .08, .3); disc(g, COPPER, 0, .92, .15, 8);
-    for (const [y, k, h] of [[.46, .42, .2], [.26, .68, .2], [0, 1, .26]]) { const r = m * k; rect(g, shade(CHINA, -.45), -r * .55, y, r * 1.1, h); poly(g, shade(CHINA, -.22), -r, y, r, y, r * .86, y + h * .85, -r * .86, y + h * .85); poly(g, CHINA, -r, y, r * .25, y, r * .15, y + h * .85, -r * .86, y + h * .85); }
-  });
+/** Hums and shakes once it has power. */
+function transformer(g, { w, h }, t, done) {
+  const on = live(done), c = '#5f8f6a';
+  g.translate(on ? Math.sin(t * 58) * .015 : 0, 0);
+  rect(g, shade(c, -.45), .1, -h + .2, w - .2, h - .42);
+  for (let i = 0; i < 9; i++) { const x = .14 + i * (w - .42) / 8; rect(g, shade(c, -.15), x, -h + .5, .15, h - .82); rect(g, shade(c, .22), x, -h + .5, .05, h - .82); }
+  facet(g, c, .55, -1.72, w - 1.1, 1.18); sign(g, w / 2 - .3, -.7, .85); pilot(g, w - .85, -1.42, on, t); pilot(g, w - .85, -1.08, on, t, 1);
+  rect(g, STEEL, w - .97, -.86, .24, .1);
+  facet(g, shade(c, .08), 0, -h, w, .3); for (let x = .2; x < w; x += .4) disc(g, STEEL, x, -h + .16, .045, 6);
 }
-/** A big cartridge fuse, its wire behind a window. */
-export function cartridge(g, f, t, done) {
-  deck(g, f, t, done, (m) => {
-    const h = .62, e = .46;
-    poly(g, shade(CHINA, -.25), -m + e, 0, m - e, 0, m - e, h, -m + e, h); rect(g, CHINA, -m + e, 0, m * 2 - e * 2, h * .62);
-    rect(g, DARK, -m + e + .2, .2, m * 2 - e * 2 - .4, .24); line(g, live(done) ? '#ffb52e' : RED, .06, ...Array.from({ length: 9 }, (_, i) => [-m + e + .25 + i * (m * 2 - e * 2 - .5) / 8, .32 + (i % 2 ? .06 : -.06)]).flat());
-    for (const d of [-1, 1]) { const x = d < 0 ? -m : m - e; poly(g, shade(BRASS, -.3), x, 0, x + e, 0, x + e, h + .05, x + .06, h + .05, x, h - .05); rect(g, BRASS, x, 0, e, h * .5); rect(g, shade(BRASS, .35), x + .06, .12, e - .12, .08); rect(g, shade(BRASS, -.45), d < 0 ? x + e - .07 : x, 0, .07, h + .05); }
-  });
-}
-/** A reel lying flat, cable wound between its two boards. */
-export function reel(g, f, t, done) {
-  const c = f.color ?? RED;
-  deck(g, f, t, done, (m) => {
-    rect(g, shade(c, -.4), -m * .78, .16, m * 1.56, .5);
-    for (let i = 0; i < 3; i++) { const y = .18 + i * .16; rect(g, c, -m * .78, y, m * 1.56, .13); rect(g, shade(c, .4), -m * .78, y, m * .9, .04); }
-    line(g, c, .1, m * .7, .6, m * .95, .72, m * .9, 1.02); rect(g, BRASS, m * .9 - .07, 1, .14, .12);
-    for (const [y, k] of [[.64, .92], [0, 1]]) { rect(g, '#8a5a34', -m * k, y, m * 2 * k, .2); rect(g, '#c08a54', -m * k, y, m * 1.2 * k, .2); rect(g, '#5d3b22', -m * k, y + .16, m * 2 * k, .04); }
-  });
-}
-
-// ---- flat on the wall and paler than the levels: nothing here can be stood on
-const flat = (g, draw) => greyed(.75, () => { g.save(); g.globalAlpha *= .62; draw(); g.restore(); });
-export const warning = (g) => flat(g, () => sign(g, 0, 0, 1.3));
 /** Three meters. Their needles lie at zero until the power is on. */
-export const meters = (g, { w }, t, done) => flat(g, () => {
-  rect(g, '#59483c', 0, 0, w, 1.3); rect(g, '#6d5949', .06, .06, w - .12, 1.18);
+function meters(g, { w }, t, done) {
+  const on = live(done), h = 1.35;
+  facet(g, '#7a5236', .1, .12, w - .2, h); facet(g, '#a8784c', -.05, 0, w + .1, .2);
   for (let i = 0; i < 3; i++) {
-    const x = .48 + i * (w - .96) / 2, y = .65, k = live(done) ? smooth(powered(t) * 1.2 - i * .3) * (.62 + .22 * Math.sin(t * (2.3 + i) + i * 2) + .05 * Math.sin(t * 31 + i)) : 0, a = Math.PI * (1.12 + .76 * k);
-    disc(g, shade(BRASS, -.2), x, y, .38, 12); disc(g, '#e2dac6', x, y, .31, 12);
-    for (let j = 0; j < 5; j++) { const q = Math.PI * (1.12 + .19 * j); line(g, j > 2 ? RED : DARK, .04, x + Math.cos(q) * .19, y + .06 + Math.sin(q) * .19, x + Math.cos(q) * .27, y + .06 + Math.sin(q) * .27); }
-    line(g, RED, .05, x, y + .08, x + Math.cos(a) * .26, y + .08 + Math.sin(a) * .26); disc(g, DARK, x, y + .08, .06, 7);
+    const x = .58 + i * (w - 1.16) / 2, y = .84, k = on ? smooth(powered(t) * 1.2 - i * .3) * (.62 + .22 * Math.sin(t * (2.3 + i) + i * 2) + .05 * Math.sin(t * 31 + i)) : 0, a = Math.PI * (1.12 + .76 * k);
+    disc(g, shade(BRASS, -.3), x, y + .02, .43, 12); disc(g, BRASS, x, y, .4, 12); disc(g, '#f6efdf', x, y, .33, 12);
+    for (let j = 0; j < 5; j++) { const q = Math.PI * (1.12 + .19 * j); line(g, j > 2 ? RED : DARK, .04, x + Math.cos(q) * .2, y + .06 + Math.sin(q) * .2, x + Math.cos(q) * .29, y + .06 + Math.sin(q) * .29); }
+    line(g, RED, .045, x, y + .08, x + Math.cos(a) * .27, y + .08 + Math.sin(a) * .27); disc(g, DARK, x, y + .08, .06, 7);
   }
-});
-/** The marble board with its sockets; those that shoot are empty here. */
-export const fuseboard = (g, { w }, t, done) => flat(g, () => {
-  const h = 2.2, c = '#a9aca6';
-  rect(g, shade(c, -.4), 0, 0, w, h); rect(g, c, .07, .07, w - .14, h - .14); for (const p of [[.3, .3, .9, .9, 1.1, 1.8, 1.7, 2.1], [2, .2, 2.3, 1, 3, 1.4]]) line(g, shade(c, -.16), .03, ...p);
-  for (const y of [.62, 1.55]) rect(g, shade(COPPER, -.1), .2, y - .05, w - .4, .12);
+}
+/** Coils of cable under a tray. */
+function reels(g, { w }) {
+  [[.55, RED, .46], [1.32, '#3f78c0', .54], [2.05, '#d8ae2e', .44]].forEach(([x, c, r]) => { const y = .2 + r; disc(g, shade(c, -.35), x, y + .04, r, 12); disc(g, c, x - .02, y, r - .03, 12); for (const q of [.76, .56]) { disc(g, shade(c, -.3), x, y, r * q, 11); disc(g, shade(c, .12), x - .01, y - .01, r * q - .035, 11); } disc(g, '#5a5344', x, y, r * .36, 9); line(g, c, .08, x + r * .7, y + r * .6, x + r * .85, y + r + .15, x + r * .7, y + r + .3); });
+  facet(g, STEEL, 0, 0, w, .22); for (let x = .2; x < w - .2; x += .36) rect(g, shade(STEEL, -.4), x, .08, .2, .07);
+}
+/** Glass jars with lead plates in acid, which boils once there is power. */
+function jars(g, { w, h }, t, done) {
+  const on = live(done), n = 3, W = (w - .3) / n;
+  for (const x of [.1, w - .28]) rect(g, '#5d3f2a', x, -h, .18, h); facet(g, '#8a603f', 0, -.62, w, .2); rect(g, '#5d3f2a', .1, -.28, w - .2, .12);
+  for (let i = 0; i < n; i++) {
+    const x = .15 + i * W + .06, z = W - .12, top = -h + .42, y = -.62;
+    rect(g, '#b9dfe066', x, top, z, y - top); rect(g, on ? '#7fdc6acc' : '#5f9a6acc', x + .05, top + .3, z - .1, y - top - .35);
+    for (let j = 0; j < 4; j++) rect(g, j % 2 ? '#7a4a3a' : '#5a6470', x + .12 + j * (z - .3) / 3.4, top + .12, .09, y - top - .3);
+    if (on) for (let j = 0; j < 5; j++) { const f = (t * .9 + j / 5 + i * .13) % 1; disc(g, '#e9ffd8', x + .12 + rnd(i * 5 + j) * (z - .24), y - .12 - f * (y - top - .5), .035 + f * .03, 6); }
+    rect(g, '#ffffff70', x + .05, top + .08, .06, y - top - .2); rect(g, DARK, x - .02, top - .06, z + .04, .12);
+    for (const [d, c] of [[.18, RED], [z - .26, '#3f78c0']]) facet(g, c, x + d, top - .18, .12, .14, .02);
+    if (i) line(g, COPPER, .07, x - .3, top - .18, x - .06, top - .24, x + .22, top - .18);
+  }
+  facet(g, '#a8784c', -.05, -h, w + .1, .18);
+}
+/** The high-voltage locker; behind its mesh a coil that glows with the power. */
+function cabinet(g, { w, h }, t, done) {
+  const on = live(done), c = '#4a7390';
+  rect(g, DARK, .1, -.2, w - .2, .2); facet(g, c, 0, -h, w, h - .18, .08); facet(g, shade(c, .12), -.06, -h, w + .12, .22);
+  rect(g, DARK, .3, -h + .45, w - .6, 1.75); const mid = w / 2;
+  rect(g, '#59454a', mid - .16, -h + .6, .32, 1.55); for (let i = 0; i < 7; i++) { const y = -h + .68 + i * .2, k = on ? .5 + .5 * Math.sin(t * 7 - i) : 0; poly(g, k > .3 ? shade('#ff8a2e', k * .35) : shade(COPPER, -.2), mid - .5, y, mid + .5, y + .04, mid + .5, y + .15, mid - .5, y + .11); }
+  for (let x = .42; x < w - .3; x += .22) line(g, '#8fa6b4', .025, x, -h + .45, x, -h + 2.2); for (let y = -h + .56; y < -h + 2.2; y += .22) line(g, '#8fa6b4', .025, .3, y, w - .3, y);
+  sign(g, mid, -.75, 1.25); rect(g, shade(c, -.35), w - .36, -1.95, .12, .6); rect(g, STEEL, w - .36, -1.95, .05, .6);
+  for (const y of [-h + .6, -.9]) rect(g, shade(c, -.45), .02, y, .1, .4); pilot(g, .3, -2.25, on, t); pilot(g, .3, -1.95, on, t, 2);
+}
+/** Copper bars on china under a steel beam. */
+function busbars(g, { w }, t, done) {
+  for (let i = 0; i < 4; i++) { const x = .35 + i * (w - .7) / 3; g.save(); g.translate(x, .2); g.scale(1, -1); insulator(g, 0, 0, .55, .2); g.restore(); }
+  for (const y of [.7, .88]) { rect(g, shade(COPPER, -.35), .1, y, w - .2, .12); rect(g, shade(COPPER, .15), .1, y, w - .2, .05); }
+  if (live(done)) { const x = .3 + (t * 3) % (w - .7); rect(g, '#fff0a0', x, .7, .35, .05); rect(g, '#fff0a0', w - x - .35, .88, .35, .05); }
+  facet(g, '#5a6875', 0, 0, w, .24);
+}
+export const LEVELS = { transformer: afloat(transformer, .62, 2.4), meters: afloat(meters, .9), coils: afloat(reels, .78), jars: afloat(jars, .75, 2.2), locker: afloat(cabinet, .62, 3.5), reels: afloat(reels, .94), bars: afloat(busbars, .85) };
+for (const [name, look] of Object.entries(LEVELS)) Object.defineProperty(look, 'name', { value: name });
+
+/** The marble board with its sockets, flat on the wall; those that shoot are empty here. */
+export function fuseboard(g, { w }, t, done) {
+  const h = 2.2, c = '#cfd3cf';
+  rect(g, shade(c, -.45), .06, .1, w, h); rect(g, c, 0, .1, w, h - .08); poly(g, shade(c, .3), 0, .1, w * .6, .1, w * .35, h, 0, h); for (const p of [[.3, .3, .9, .9, 1.1, 1.8, 1.7, 2.1], [2, .2, 2.3, 1, 3, 1.4]]) line(g, shade(c, -.16), .03, ...p);
+  for (const y of [.62, 1.55]) { rect(g, shade(COPPER, -.3), .2, y - .05, w - .4, .14); rect(g, COPPER, .2, y - .05, w - .4, .07); }
   for (const { x, y, fires } of SOCKETS) {
-    if (fires !== undefined) poly(g, '#3a3232', x - .5, y + .3, x - .2, y - .1, x - .1, y - .5, x + .1, y - .2, x + .45, y - .4, x + .24, y + .1, x + .3, y + .45, x, y + .22);
-    disc(g, shade(BRASS, -.15), x, y, .28, 10); disc(g, fires === undefined ? CHINA : '#120e10', x, y, .2, 9); if (fires === undefined) disc(g, live(done) ? '#6cff74' : RED, x, y, .08, 6);
+    disc(g, shade(BRASS, -.35), x, y + .03, .32, 10); disc(g, BRASS, x, y, .3, 10); disc(g, DARK, x, y, .22, 10);
+    if (fires !== undefined) { poly(g, '#3a3232', x - .5, y + .3, x - .2, y - .1, x - .1, y - .5, x + .1, y - .2, x + .45, y - .4, x + .24, y + .1, x + .3, y + .45, x, y + .22); disc(g, shade(BRASS, -.2), x, y, .24, 9); disc(g, '#120e10', x, y, .18, 9); continue; }
+    disc(g, CHINA, x, y, .22, 8); disc(g, '#ffffff', x - .04, y - .05, .13, 8); disc(g, live(done) ? '#6cff74' : RED, x, y, .07, 6);
   }
-});
+  facet(g, BRASS, -.1, 0, w + .2, .17, .04); rect(g, shade(BRASS, -.35), 0, h, w, .08);
+}
+
 // ---- the main switch: a man-high knife switch. `on` once he has thrown it
 export function mainSwitch(g, t, on) {
   tellMains(on, t); const s = powered(t), k = on ? smooth(s / .16) : 0;

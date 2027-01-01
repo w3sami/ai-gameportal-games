@@ -12,13 +12,15 @@ export const IRON = '#4b5560', STEEL = '#b9c4cd', BRASS = '#d9a03a', STONE = '#8
 /** The kennel; the dog's chain is fixed to a ring in front of its middle. */
 export const KENNEL = { x: 6.4, w: 4, h: 2.8, mid: 8.4 };
 /** From the dog's middle to the tip of its nose: the line on the floor is this far past its chain. */
-export const NOSE = 1.1;
+export const NOSE = 1.36;
 /** Where the dog's middle is when it stops by itself on the left, short of the door. */
 export const LEFT = 3.6;
 /** The arch, and the opening in it where the gate comes down. */
 export const ARCH = { x: 14.8, w: 3, h: 5.2, mid: 16.3, open: 1.7, high: 3.2 };
-/** The hidden nook behind the wall on the left of the opening, and the bone in it. */
-export const NOOK = { x: 13.7, to: ARCH.mid - ARCH.open / 2, h: 2.1, bone: 14.2 };
+/** The bone behind the wall: how far past the right sign it lies, and how much further he gets. */
+export const BONE = { past: .9, more: .4 };
+/** The dog's bowl, and the height at which a bone lies in it. */
+export const BOWL = { x: 11.9, up: .3 };
 export const CASK = { x: .9, w: 2.3, h: 2.6 };
 export const CRATE = { x: 17.95, w: 1.7, h: 2.6 };
 /** Both pipes: their ends and the height of the top. */

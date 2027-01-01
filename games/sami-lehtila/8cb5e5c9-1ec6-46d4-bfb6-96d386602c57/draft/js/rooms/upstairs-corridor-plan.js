@@ -6,14 +6,18 @@ export const mix = (a, b, k) => a + (b - a) * k;
 /** Adds the speed of a path to it, so that a hit throws the body the right way. */
 export const moving = (at) => (t, mind) => { const a = at(t, mind), b = at(t + .02, mind); return { ...a, vx: (b.x - a.x) / .02, vy: (a.up - b.up) / .02 }; };
 
-// ---- what one stands on: left end, width, heights
-export const WINDOWS = [{ x: 2.1, w: 3.1 }, { x: 14.8, w: 3.1 }];
+// ---- what one stands on: left end, width, heights. `up` is how much higher than SILL and PELMET a window is
+export const WINDOWS = [{ x: 1.2, w: 3.1, up: .45 }, { x: 14.8, w: 3.1, up: 0 }];
 export const SILL = 2.5, PELMET = 7.3;
-export const LINEN = { x: 6.3, w: 2.9, h: 4.9 };
-export const GALLERY = { x: 10.4, w: 3.2, slab: 6, rail: 7.2 };
+export const LINEN = { x: 5.4, w: 2.9, h: 4.9 };
+export const GALLERY = { x: 9.25, w: 4.117, slab: 6, rail: 7.2 };
 export const CLOSET = { x: 10.5, w: 2.2, h: 4.6 };
+// ---- the curtain cord by the right wall: where it hangs from, and how long it is without its tassel,
+// which ends halfway down the window. One takes hold of it from the sill, and from it one
+// gets on to the right pelmet
+export const CORD = { x: 18.5, up: 11.4, long: 5.7 };
 // ---- the lamp that the duster is tied to: the knot, and how far down its feathers are
-export const LAMP = { x: 8.6, up: 11, long: 4.65 };
+export const LAMP = { x: 6.55, up: 11, long: 4.22 };
 
 // ---- the vacuum cleaner drives from one end to the other, stops, draws breath and shoots
 // its nozzle out. The whole room leans towards it while it draws breath

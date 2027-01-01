@@ -1,6 +1,6 @@
 // upstairs-toilet: what moves there, when and where, and how it looks
 import { along } from '../motion.js';
-import { eyes, line, place, poly, rect, ring, shade } from '../props.js';
+import { ballRow, eyes, line, place, poly, rect, ring, shade } from '../props.js';
 import { DRAIN, MID, NOZZLE, RACK, RIM, RUN, SEAT, TAU, disc, potAt } from '../rooms/upstairs-toilet-plan.js';
 
 const WOOD = '#b5562a';
@@ -16,7 +16,9 @@ const moving = (at) => (t) => { const a = at(t), b = at(t + .02); return { ...a,
 const TALL = 1.8;
 export function lidAt(t) {
   const p = potAt(t);
-  return { ...p, x: MID, up: RIM, w: SEAT - .1, h: Math.max(.3, TALL * p.k), safe: p.phase !== 'clap' || p.s > .82, vy: p.phase === 'clap' ? 9 : 0 };
+  // from a little over the rim, so that it does not reach the head of one who stands on the step before it; round shoulders
+  const h = Math.max(.25, TALL * p.k) - .1, low = RIM + .1;
+  return { ...p, x: MID, up: RIM, parts: h < .4 ? [{ x: MID, up: low, w: SEAT, h }] : [{ x: MID, up: low, w: SEAT, h: h * .6 }, { x: MID, up: low + h * .55, w: SEAT * .76, h: h * .45 }], safe: p.phase !== 'clap' || p.s > .82, vy: p.phase === 'clap' ? 9 : 0 };
 }
 export function lid(g, p, t) {
   const tense = p.phase === 'gape' ? clamp(p.f * 2 - .9) : p.phase === 'rest' ? clamp(p.f * 4 - 3) * .5 : 0, m = SEAT / 2;
@@ -44,8 +46,8 @@ const WAY = [[0, MID + 1.05, 2.2], [.12, MID + 1.6, .9], [.24, MID + 2.7, .9], [
 const way = (f, k) => along(f, WAY.map((p) => [p[0], p[k]]));
 export const waveAt = moving((t) => {
   const p = potAt(t);
-  if (p.phase === 'run') return { ...p, x: way(p.f, 1), up: way(p.f, 2), w: 1.2, h: 1.05, safe: p.f < .1 };
-  if (p.phase === 'suck') { const size = clamp((1 - p.f) / .3) * clamp(.4 + p.f * 5); return { ...p, size, x: DRAIN, up: 0, w: Math.max(.3, 1.7 * size), h: Math.max(.2, .75 * size), safe: size < .4 }; }
+  if (p.phase === 'run') { const x = way(p.f, 1), up = way(p.f, 2); return { ...p, x, up, parts: [{ x: x - .02, up, w: 1.32, h: .5 }, { x: x + .05, up: up + .45, w: .98, h: .66 }], safe: p.f < .1 }; }
+  if (p.phase === 'suck') { const size = clamp((1 - p.f) / .3) * clamp(.4 + p.f * 5); return { ...p, size, x: DRAIN, up: 0, parts: [{ x: DRAIN, up: 0, w: 1.15 * size, h: .42 * size }, { x: DRAIN, up: .38 * size, w: 2 * size, h: .55 * size }], safe: size < .4 }; }
   return { ...p, x: MID + 1.2, up: 1.7, w: 1, h: .4, safe: true };
 });
 export function wave(g, p, t) {
@@ -102,7 +104,7 @@ const PUFFS = [[.05, 0, 1], [-.62, .12, .75], [.55, -.08, .7]];
 export const cloudAt = (rest) => (t) => {
   const { s } = spray(t, rest), f = clamp(s / DRIFT), r = .3 + .42 * smooth(f * 1.8), on = s > 0 && s < DRIFT;
   const x = NOZZLE[0] + .5 + FAR * (1 - (1 - f) ** 1.5), up = NOZZLE[1] + .1 + Math.sin(f * 4) * .3;
-  return { x, up, f, r0: r, on, vx: FAR / DRIFT, vy: 0, safe: !on || f > .86, parts: PUFFS.map(([a, b, k]) => ({ x: x + a * r * 1.2, up: up + b, r: r * k })) };
+  return { x, up, f, r0: r, on, vx: FAR / DRIFT, vy: 0, safe: !on || f > .86, parts: PUFFS.map(([a, b, k]) => ({ x: x + a * r * 1.2, up: up + b, r: r * k * 1.04 })) };
 };
 export function cloud(g, p, t) {
   if (!p.on) return;
@@ -139,12 +141,20 @@ export function seatRing(g, p, t) {
 const DOZE = 1.7, STIR = .6, LEGS = [[0, RACK.x + .7, RACK.h + .05], [.14, 13.5, 4.1], [.32, 13.1, 6.4], [.47, 13.6, 7.9], [.6, 14.9, 8], [.74, 15.7, 6.6], [.88, 15.3, 4.3], [1, RACK.x + .7, RACK.h + .05]];
 // a smooth curve through the points
 const curve = (f, k) => { const i = Math.min(LEGS.length - 2, LEGS.findLastIndex((l) => l[0] <= f)), q = (n) => LEGS[Math.max(0, Math.min(LEGS.length - 1, n))], a = q(i), b = q(i + 1), u = (f - a[0]) / (b[0] - a[0]), m = (n) => (q(n + 1)[k] - q(n - 1)[k]) / (q(n + 1)[0] - q(n - 1)[0]) * (b[0] - a[0]); return a[k] * (1 + 2 * u) * (1 - u) ** 2 + m(i) * u * (1 - u) ** 2 + b[k] * u * u * (3 - 2 * u) + m(i + 1) * u * u * (u - 1); };
-export const paperAt = (fly) => moving((t) => {
+const flapOf = (p, t) => (p.flying ? Math.sin(t * 17) : p.awake ? Math.sin(t * 40) * .15 - .25 : -.3), tiltOf = (p) => (p.flying ? Math.max(-.5, Math.min(.5, p.vx * .08)) : 0);
+const flight = (fly) => moving((t) => {
   const s = t % (DOZE + STIR + fly) - DOZE - STIR, f = clamp(s / fly);
-  return { x: curve(f, 1), up: curve(f, 2), w: 1.3, h: .75, safe: s < 0 || f > .95, awake: s < 0 ? clamp((s + STIR) / .25) : 1, flying: s >= 0 };
+  return { x: curve(f, 1), up: curve(f, 2), safe: s < 0 || f > .95, awake: s < 0 ? clamp((s + STIR) / .25) : 1, flying: s >= 0 };
 });
+export const paperAt = (fly) => {
+  const at = flight(fly);
+  return (t) => {
+    const p = at(t), beat = flapOf(p, t), a = tiltOf(p), turn = (u, v) => [p.x + u * Math.cos(a) + v * Math.sin(a), p.up + .3 + v * Math.cos(a) - u * Math.sin(a)], wing = 1 - Math.abs(beat) * .2, [x, up] = turn(0, .12);
+    return { ...p, parts: [{ x, up, r: .3 }, ...[-1, 1].flatMap((s) => ballRow(turn(s * .25, .14 + beat * .17), turn(s * (.84 * wing - .23), .14 + beat * .4), .25))] };
+  };
+};
 export function paper(g, p, t) {
-  const beatNow = p.flying ? Math.sin(t * 17) : p.awake ? Math.sin(t * 40) * .15 - .25 : -.3, tilt = p.flying ? Math.max(-.5, Math.min(.5, p.vx * .08)) : 0;
+  const beatNow = flapOf(p, t), tilt = tiltOf(p);
   g.translate(0, -.3); g.rotate(tilt);
   for (const s of [-1, 1]) {
     const x = s * .82 * (1 - Math.abs(beatNow) * .2), y = -beatNow * .55;
@@ -154,14 +164,4 @@ export function paper(g, p, t) {
   }
   poly(g, '#ff3d63', -.24, .2, -.26, -.44, .26, -.44, .24, .2); poly(g, '#ff8296', -.24, .2, -.26, -.44, -.06, -.44, -.06, .2); bigEyes(g, 0, -.16, 1.35, p.awake);
   if (p.awake) for (let i = 0; i < 3; i++) poly(g, '#fff', -.17 + i * .12, .04, -.06 + i * .12, .04, -.115 + i * .12, .14);
-}
-
-/** The remote control, wedged under the seat with its batteries leaking. */
-export function remote(g, t, got) {
-  if (got) return;
-  const drip = (t * .5) % 1;
-  g.translate(.62, -RIM + .02); g.rotate(.2);
-  poly(g, '#15171f', -.21, -.12, .21, -.12, .21, .85, -.21, .85); poly(g, '#4a5068', -.21, -.12, .08, -.12, .08, .85, -.21, .85); rect(g, '#ff3b46', -.13, 0, .12, .1);
-  for (let r = 0; r < 3; r++) for (let i = 0; i < 2; i++) rect(g, ['#ffd24a', '#7df0c0', '#fff'][r], -.13 + i * .16, .2 + r * .15, .1, .08);
-  poly(g, '#9be23c', -.17, .74, .17, .74, .13, .95, .05, .88, -.03, 1.02, -.12, .88); if (drip < .7) disc(g, '#9be23c', -.03, 1.02 + drip * .7, .05, 6);
 }

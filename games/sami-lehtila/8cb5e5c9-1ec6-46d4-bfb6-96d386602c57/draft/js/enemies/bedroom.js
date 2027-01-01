@@ -1,10 +1,12 @@
 // bedroom: what moves there, when and where, and how it looks
 import { along } from '../motion.js';
-import { eyes, line, place, poly, rect, shade } from '../props.js';
+import { ballRow, eyes, line, place, poly, rect, shade } from '../props.js';
 import { BED, GLASS, STAND, TAU, disc, feather, slab, smooth } from '../rooms/bedroom-plan.js';
 
 /** Adds the speed of a path to it, so that a hit throws the body the right way. */
 const moving = (at) => (t) => { const a = at(t), b = at(t + .02); return { ...a, vx: (b.x - a.x) / .02, vy: (a.up - b.up) / .02 }; };
+/** Balls [x, y, r] of a drawing, y down, as `parts` in the room's tiles, for a thing drawn at x, up by place(g, x, y, size, look, turn, flip). */
+const placed = ({ x, up }, balls, turn = 0, flip = 1, size = 1) => balls.map(([u, v, r]) => { const a = u * flip * size, b = v * size; return { x: x + a * Math.cos(turn) - b * Math.sin(turn), up: up - a * Math.sin(turn) - b * Math.cos(turn), r: r * size }; });
 const shut = (g, x, y, r = .09) => { for (const d of [-1, 1]) line(g, '#1a1018', .05, x + d * .14 - r, y - .02, x + d * .14, y + .04, x + d * .14 + r, y - .02); };
 
 // ---- the canopy cloth hangs in two halves, rolled up under the roof of the bed. They
@@ -15,7 +17,7 @@ export const clothAt = (side, gap) => (t) => {
   const down = s < SHIVER ? 0 : s < hit ? ((s - SHIVER) / SLAM) ** 2 : s < up ? 1 : 1 - smooth((s - up) / ROLL);
   const bottom = ROLLED - down * (ROLLED - BED.up - .04), falls = s > SHIVER && s < hit;
   return {
-    x: BED.x + BED.w / 2 + side * 1.13, up: bottom, w: CLOTH, h: BED.roof - .35 - bottom, side, down, long: BED.roof - .35 - bottom,
+    x: BED.x + BED.w / 2 + side * 1.13, up: bottom, w: CLOTH + .1, h: BED.roof - .35 - bottom, side, down, long: BED.roof - .35 - bottom,
     warn: s < SHIVER ? s / SHIVER : 0, limp: s >= hit && s < up + ROLL, since: s - hit, falls, safe: !(falls || (s >= hit && s < hit + .12)), vx: 0, vy: falls ? 16 : 0,
   };
 };
@@ -45,7 +47,7 @@ export function cloth(g, s, t) {
 // then. Then it lies spent, and that is the time to get by. The mind: `seen` is when it
 // noticed him, `hit` when the paw set off and `to` where it lands.
 const RAISED = .45, LANDED = .6, SPENT = 1.9, AWAY = 2.4, LIFT = 1.95, // seconds into the blow, the hold left out
-  HAND = .52, EDGE = 1.3;
+  HAND = .54, EDGE = 1.3;
 export const lurking = (wait, hold) => (mind, him, t) => {
   if (mind?.hit !== undefined && t - mind.hit < AWAY + hold) return mind;
   const near = him.up > -.5 && him.up < BED.up - .1 && him.x > BED.x - EDGE && him.x < BED.x + BED.w + EDGE;
@@ -58,9 +60,9 @@ export const pawAt = (hold) => (t, mind) => {
   const gone = mind?.hit === undefined ? 99 : t - mind.hit, s = gone < RAISED ? gone : Math.max(RAISED, gone - hold), shake = s <= RAISED ? smooth((gone - RAISED * .7) / .25) : 0, to = mind?.to ?? BED.x + BED.w / 2, side = to < BED.x + BED.w / 2 ? 1 : -1;
   const root = { x: to + side * 1.25, up: .5 }, out = along(s, [[0, 0], [RAISED, .8], [LANDED, 1], [SPENT, 1], [AWAY, 0], [99, 0]]);
   const hop = along(s, [[0, 0], [RAISED * .7, LIFT * .9], [RAISED, LIFT], [LANDED, 0], [99, 0]]), strike = s > RAISED && s < LANDED + .1;
-  const hand = { x: root.x + (to - root.x) * out, up: .5 + hop };
-  return { x: 0, up: 0, root, hand, to, side, s, shake, out, strike, awake: mind ? (mind.seen === undefined ? 1 : Math.min(1, (t - mind.seen) * 5)) : 0, safe: !strike, vx: strike ? -side * 6 : 0, vy: strike ? 12 : 0,
-    parts: [{ ...hand, r: HAND }, { x: (hand.x + root.x) / 2, up: (hand.up + root.up) / 2, r: .3 }] };
+  const hand = { x: root.x + (to - root.x) * out, up: .5 + hop }, bow = [(root.x + hand.x) / 2 + side * .1, Math.max(root.up, hand.up) + .22]; // bow: where the arm bends
+  return { x: 0, up: 0, root, hand, bow, to, side, s, shake, out, strike, awake: mind ? (mind.seen === undefined ? 1 : Math.min(1, (t - mind.seen) * 5)) : 0, safe: !strike, vx: strike ? -side * 6 : 0, vy: strike ? 12 : 0,
+    parts: [{ ...hand, r: HAND }, ...ballRow([root.x, root.up], bow, .26), ...ballRow(bow, [hand.x, hand.up], .26)] };
 };
 const FUR = '#7a45d6';
 export function paw(g, s, t) {
@@ -79,7 +81,7 @@ export function paw(g, s, t) {
   // the shadow shows where it comes down
   if (s.s < LANDED) disc(g, '#12091f70', s.to, -.02, .35 + .3 * s.out, 12, .16);
   g.translate(Math.sin(t * 61) * .05 * s.shake, Math.sin(t * 47) * .03 * s.shake);
-  const { root, hand, side } = s, mx = (root.x + hand.x) / 2 + side * .1, my = -Math.max(root.up, hand.up) - .22;
+  const { root, hand, side, bow: [mx, high] } = s, my = -high;
   g.lineJoin = 'round'; g.lineCap = 'round';
   line(g, shade(FUR, -.35), .54, root.x, -root.up, mx, my, hand.x, -hand.up); line(g, FUR, .36, root.x, -root.up - .05, mx, my - .05, hand.x, -hand.up - .05);
   g.lineJoin = 'miter'; g.lineCap = 'butt';
@@ -97,15 +99,18 @@ export function paw(g, s, t) {
 const CHATTER = 1.7, LEAP = 1.15, IN = STAND.up + .5;
 export const dentureAt = (high) => moving((t) => {
   const s = t % (CHATTER + LEAP), f = Math.max(0, (s - CHATTER) / LEAP);
-  return { x: GLASS.x, up: IN + 4 * high * f * (1 - f), r: .42, s, f, above: 4 * high * f * (1 - f), warn: smooth((s - .8) / .9) * (f ? 0 : 1), safe: f < .07 || f > .93 };
+  const at = { x: GLASS.x, up: IN + 4 * high * f * (1 - f) }, bite = Math.abs(Math.sin(t * 16)) * .2, turn = Math.sin(f * TAU) * .22;
+  // the eyes, the upper and the lower teeth, and the mouth between them
+  const balls = [-1, 1].flatMap((d) => [[d * .15, -.52 - bite, .18], [d * .21, -.17 - bite, .21], [d * .21, .2 + bite, .21]]);
+  return { ...at, parts: placed(at, [[0, 0, .24 + bite * .5], ...balls], turn), bite, turn, s, f, above: 4 * high * f * (1 - f), warn: smooth((s - .8) / .9) * (f ? 0 : 1), safe: f < .07 || f > .93 };
 });
 function denture(g, gape) {
   const row = (tilt) => { poly(g, '#c92f55', -.4, .02, -.42, -.12, -.26, -.27, .26, -.27, .42, -.12, .4, .02); poly(g, '#ff7f9c', -.4, .02, -.42, -.12, -.26, -.27, .06, -.27, -.04, .02); for (let i = 0; i < 6; i++) { const big = i === 2 || i === 3 ? .04 : 0; poly(g, i % 2 ? '#ffffff' : '#e6edf4', -.37 + i * .124, -.05, -.25 + i * .124, -.05, -.26 + i * .124, .13 + big, -.36 + i * .124, .13 + big); } if (tilt) poly(g, '#ffd23a', -.12, -.05, -.005, -.05, -.015, .17, -.11, .17); };
   place(g, 0, -.12 - gape, 1, () => row(true)); place(g, 0, .14 + gape, 1, () => { g.scale(1, -1); row(false); });
 }
 export function teeth(g, s, t) {
-  const inside = s.above < .55, y = s.above, bite = s.f ? Math.abs(Math.sin(t * 16)) * .2 : .01 + Math.abs(Math.sin(t * 26)) * .06 * (.25 + s.warn);
-  place(g, s.f ? 0 : Math.sin(t * 50) * .025 * s.warn, 0, s.f ? 1 : .86, () => { denture(g, bite); if (s.f) place(g, 0, -.5 - bite, 1.7, () => eyes(g, [0, 0], 1)); }, s.f ? Math.sin(s.f * TAU) * .22 : 0);
+  const inside = s.above < .55, y = s.above, bite = s.f ? s.bite : .01 + Math.abs(Math.sin(t * 26)) * .06 * (.25 + s.warn);
+  place(g, s.f ? 0 : Math.sin(t * 50) * .025 * s.warn, 0, s.f ? 1 : .86, () => { denture(g, bite); if (s.f) place(g, 0, -.5 - bite, 1.7, () => eyes(g, [0, 0], 1)); }, s.f ? s.turn : 0);
   // the front of the glass and its water, in front of the teeth
   const foot = y + .5;
   if (inside) poly(g, '#7fd4ff55', -.42, foot - .72, .42, foot - .72, .34, foot - .04, -.34, foot - .04);
@@ -117,9 +122,15 @@ export function teeth(g, s, t) {
 
 // ---- the pillows fly, flapping their corners and losing feathers. One crosses the
 // room high up, the other swoops down over the armchair low enough to be ducked
-const HIGH = { from: 6.9, to: 15.9, up: 6.95, sway: .75 }, SWOOP = { x: 14.3, reach: 2, low: 1.47, high: 3.9 };
-export const highPillowAt = (period) => moving((t) => { const a = t / period * TAU; return { x: (HIGH.from + HIGH.to) / 2 - Math.cos(a) * (HIGH.to - HIGH.from) / 2, up: HIGH.up + Math.sin(a * 3) * HIGH.sway, r: .52, dir: Math.sin(a) < 0 ? -1 : 1, path: 'high', period, clock: t }; });
-export const swoopAt = (period) => moving((t) => { const a = t / period * TAU, k = Math.cos(a); return { x: SWOOP.x - k * SWOOP.reach, up: SWOOP.low + (SWOOP.high - SWOOP.low) * k * k, r: .52, dir: Math.sin(a) < 0 ? -1 : 1, path: 'swoop', period, clock: t }; });
+const HIGH = { from: 6.9, to: 15.9, up: 6.95, sway: .75 }, SWOOP = { x: 14.3, reach: 2, low: 1.88, high: 3.9 };
+const FLAP = 13, leaning = (s) => Math.max(-.35, Math.min(.35, s.vy * .04)) * s.dir;
+/** Adds what of a pillow hurts: its plump middle and its corners, two a side, which flap. */
+const plump = (at) => (t) => {
+  const s = at(t), y = Math.sin(t * FLAP) * .2;
+  return { ...s, parts: placed(s, [[0, 0, .49], ...[-1, 1].flatMap((d) => [[d * .33, 0, .43], [d * .66, -.24 + y * .8, .14], [d * .65, .27 - y * .5, .14]])], leaning(s)) };
+};
+export const highPillowAt = (period) => plump(moving((t) => { const a = t / period * TAU; return { x: (HIGH.from + HIGH.to) / 2 - Math.cos(a) * (HIGH.to - HIGH.from) / 2, up: HIGH.up + Math.sin(a * 3) * HIGH.sway, r: .52, dir: Math.sin(a) < 0 ? -1 : 1, path: 'high', period, clock: t }; }));
+export const swoopAt = (period) => plump(moving((t) => { const a = t / period * TAU, k = Math.cos(a); return { x: SWOOP.x - k * SWOOP.reach, up: SWOOP.low + (SWOOP.high - SWOOP.low) * k * k, r: .52, dir: Math.sin(a) < 0 ? -1 : 1, path: 'swoop', period, clock: t }; }));
 const PATHS = { high: highPillowAt, swoop: swoopAt };
 export const pillow = (c) => (g, s, t) => {
   // the feathers hang where it has been and sink, rocking
@@ -128,8 +139,8 @@ export const pillow = (c) => (g, s, t) => {
     const age = t0 % every + i * every, was = path(Math.max(0, t0 - age)), n = Math.floor(t0 / every) - i, k = 1 - age / (every * 7);
     if (k > 0) place(g, was.x - now.x + Math.sin(age * 5 + n) * .16, now.up - was.up + age * .55, 1, () => feather(g, '#ffffff', .07 + .11 * k), Math.sin(age * 4 + n * 2) * .8);
   }
-  const flap = Math.sin(t * 13), y = flap * .2;
-  g.rotate(Math.max(-.35, Math.min(.35, s.vy * .04)) * s.dir);
+  const y = Math.sin(t0 * FLAP) * .2;
+  g.rotate(leaning(s));
   // plump in the middle, its four corners are the wings
   poly(g, shade(c, -.3), -.8, -.36 + y, -.56, -.4, 0, -.5, .56, -.4, .8, -.36 + y, .72, -.08, .7, .16, .78, .4 - y * .6, .5, .42, 0, .5, -.5, .42, -.78, .4 - y * .6, -.7, .16, -.72, -.08);
   poly(g, c, -.8, -.36 + y, -.56, -.4, 0, -.5, .56, -.4, .8, -.36 + y, .6, -.1, .46, .24, 0, .34, -.5, .3, -.78, .4 - y * .6, -.7, .16, -.72, -.08);

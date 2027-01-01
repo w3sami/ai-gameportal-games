@@ -6,13 +6,15 @@ import { BED, BOX, FIGURES, LEDGE, RAILS, TAU, TOWER, TUNNEL, block, disc, slab 
 // ---- the little train. A signal on the tunnel blinks for SIGNAL seconds, the train
 // runs over the floor to the right, and after the same warning over the shelf to the left
 const CAR = 1, CARS = 3, SIGNAL = 1, TALL = .85;
+// what of a car is solid: from, to and how high, ahead being positive; the engine's boiler, cab and chimney, and a wagon with its block
+const ENGINE = [[-.5, .5, .76], [-.52, -.05, 1.06], [.17, .39, 1]], WAGON = [[-.45, .45, .61], [-.24, .24, .96]];
 export const trainAt = (speed, pause) => (t) => {
   const run = (RAILS.to - RAILS.from + CAR * CARS) / speed, half = pause + SIGNAL + run;
   const round = t % (half * 2), onShelf = round >= half, s = round % half - pause, up = onShelf ? RAILS.shelf : 0, dir = onShelf ? -1 : 1;
   const start = onShelf ? RAILS.to : RAILS.from, front = Math.max(0, s - SIGNAL) * speed;
   const cars = Array.from({ length: CARS }, (_, i) => start + dir * (front - (i + .5) * CAR)); // their middles
-  const parts = cars.map((x) => [Math.max(RAILS.from, x - CAR / 2), Math.min(RAILS.to, x + CAR / 2)]).filter(([a, b]) => b - a > .3).map(([a, b]) => ({ x: (a + b) / 2, up, w: b - a, h: TALL }));
-  const out = parts.length > 0;
+  const seen = (a, b) => [Math.max(RAILS.from, a), Math.min(RAILS.to, b)], out = cars.some((x) => { const [a, b] = seen(x - CAR / 2, x + CAR / 2); return b - a > .3; });
+  const parts = cars.flatMap((x, i) => (i ? WAGON : ENGINE).map(([p, q, h]) => [...seen(...(dir > 0 ? [x + p, x + q] : [x - q, x - p])), h])).filter(([a, b]) => b - a > .1).map(([a, b, h]) => ({ x: (a + b) / 2, up, w: b - a, h }));
   return { x: 0, up: 0, level: up, dir, start, cars, safe: !out, vx: out ? dir * speed : 0, vy: 0, signal: s > 0 && !out, parts: out ? parts : [{ x: start, up, w: .4, h: TALL }] };
 };
 const wheel = (g, x, r, turn) => { disc(g, '#2b2f3f', x, -r, r); for (const a of [0, TAU / 4]) line(g, '#ffd24a', .04, x - Math.cos(turn + a) * r * .7, -r - Math.sin(turn + a) * r * .7, x + Math.cos(turn + a) * r * .7, -r + Math.sin(turn + a) * r * .7); };
@@ -49,6 +51,8 @@ export function train(g, s, t) {
 // him when he is within STRIKE; then it lies limp on the floor, and that is the time to get
 // by. The mind: `hit` is when it sprang, `side` where it comes down.
 const NOTICE = 4.2, STRIKE = 1.9, LOW = 2.3, RAISED = .4, LANDED = .56, BACK = .6, REACH = 1.75, HEAD = .45;
+// what of the head hurts, before it turns: the face, the ears and the cap; to the side, up from its middle, radius
+const FACE = [[0, 0, .43], [-.45, .13, .18], [.45, .13, .18], [-.02, .42, .24], [.08, .64, .13]];
 export const startled = (limp) => (mind, him, t) => {
   const d = him.x - BOX.x, side = d < 0 ? -1 : 1, low = him.up > -.5 && him.up < LOW;
   if (mind?.side) {
@@ -64,11 +68,11 @@ export const jackAt = (limp) => (t, mind) => {
   const long = along(s, [[0, 0], [.16, 1.1], [RAISED, 1], [LANDED, 1], [up, 1], [done, 0], [99, 0]]);
   const x = BOX.x + side * lean * REACH, top = BOX.high - .35 + long * 1.75, floor = HEAD - .03;
   const head = top + (floor - top) * Math.max(0, lean) ** 2, bounce = s > LANDED ? Math.abs(Math.sin((s - LANDED) * 12)) * .3 * Math.max(0, 1 - (s - LANDED) / .5) * lean : 0;
-  const strike = s > RAISED - .05 && s < LANDED + .08, q = { x, up: head + bounce };
+  const strike = s > RAISED - .05 && s < LANDED + .08, q = { x, up: head + bounce }, turn = side * lean * 1.1;
   return {
     ...q, head: q, side, lean, long, out, limp: s > LANDED && s < up, awake: mind ? Math.min(1, (t - (mind.seen ?? -9)) * 5) : 0, safe: !strike,
     vx: strike ? side * 11 : 0, vy: strike ? 9 : 0,
-    parts: [{ ...q, r: HEAD }, ...[.4, .72].map((f) => ({ ...onSpring(q, side * lean, f), r: .22 }))],
+    parts: [...FACE.map(([u, v, r]) => ({ x: q.x + u * Math.cos(turn) + v * Math.sin(turn), up: q.up + v * Math.cos(turn) - u * Math.sin(turn), r })), ...[.1, .2, .3, .4, .5, .6, .7, .8, .88].map((f) => ({ ...onSpring(q, side * lean, f), r: .25 }))],
   };
 };
 /** A point of the spring, f of the way from the box to the head; it bends over the edge. */
@@ -113,7 +117,10 @@ export function towerAt(t) {
     const a = sway * (i + 1) / blocks * (1 - f) + DOWN * f, dx = Math.sin(a) * size, dup = Math.cos(a) * size;
     cubes.push({ x: x + dx / 2, up: up + dup / 2 + Math.abs(Math.sin(a)) * size / 2 * f, a }); x += dx; up += dup;
   }
-  return { x: TOWER.x, up: LEDGE.up, cubes, dizzy: s > SWAY + SLAM && s < SWAY + SLAM + LIE, since: s - SWAY - SLAM, warn: s > 2.5 && s < SWAY, safe: s > SWAY + SLAM + .1, vx: fall ? -10 : 0, vy: fall ? 6 : 0, parts: cubes.map((q) => ({ x: q.x, up: q.up, r: size * .52 })) };
+  return { x: TOWER.x, up: LEDGE.up, cubes, dizzy: s > SWAY + SLAM && s < SWAY + SLAM + LIE, since: s - SWAY - SLAM, warn: s > 2.5 && s < SWAY, safe: s > SWAY + SLAM + .1, vx: fall ? -10 : 0, vy: fall ? 6 : 0, parts: cubes.flatMap((q) => {
+    const side = size / (Math.abs(Math.cos(q.a)) + Math.abs(Math.sin(q.a))); // of the upright square that fits in the turned one
+    return [{ x: q.x, up: q.up, r: size * .52 }, { x: q.x, up: q.up - side / 2, w: side, h: side }];
+  }) };
 }
 export function tower(g, s, t) {
   g.translate(-TOWER.x, LEDGE.up); // the state's own x is the left edge of all its parts
@@ -131,7 +138,8 @@ export function tower(g, s, t) {
 const WIND = 1.1, ENDS = [BED.x + .75, BED.x + BED.w - .75];
 export const teethAt = (pace) => (t) => {
   const run = (ENDS[1] - ENDS[0]) / pace, half = run + WIND, r = t % (half * 2), dir = r < half ? 1 : -1, s = r % half, f = Math.max(0, s - WIND) / run, wind = s < WIND ? s / WIND : 0, hop = wind ? 0 : Math.abs(Math.sin(f * Math.PI * 5));
-  return { x: ENDS[0] + (ENDS[1] - ENDS[0]) * (dir > 0 ? f : 1 - f), up: BED.high + .42 + hop * .32, r: .44, dir, wind, vx: wind ? 0 : dir * pace };
+  const x = ENDS[0] + (ENDS[1] - ENDS[0]) * (dir > 0 ? f : 1 - f), up = BED.high + .42 + hop * .32, gape = wind ? .05 : .06 + Math.abs(Math.sin(t * 17)) * .2;
+  return { x, up, parts: [{ x: x + dir * .02, up: up - .34, w: .84, h: .68 + gape }, { x: x + dir * .08, up: up + .3 + gape, w: .5, h: .3 }], dir, wind, vx: wind ? 0 : dir * pace };
 };
 export function teeth(g, s, t) {
   const gape = s.wind ? .05 + (s.wind > .7 ? Math.abs(Math.sin(t * 40)) * .06 : 0) : .06 + Math.abs(Math.sin(t * 17)) * .2;

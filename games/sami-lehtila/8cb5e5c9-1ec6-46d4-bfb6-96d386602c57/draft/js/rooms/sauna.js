@@ -5,7 +5,7 @@ import { END, STEPS, STOVE, TAR, benches, boards, gauge, hook, lamp, shelf, slat
 import { HUB, PAIL } from './sauna-plan.js';
 
 export default {
-  name: 'Sauna', items: {}, seed: 611,
+  items: {}, seed: 611,
   wall: { paper: [TAR, TAR, TAR], panel: [TAR, TAR, TAR, TAR, TAR], motif: () => {}, first: 99 },
   build(room) {
     room.furniture(boards, 0, 20, 11.5, []);

@@ -3,13 +3,17 @@
 // is through the gate. On the left it stops by itself.
 // It takes notice of whoever steps between the two signs. One piece of trash is in its
 // kennel, over its back: lure the dog out first, or leap for it past the teeth.
-// Whoever turns left inside the gate finds a bone behind the wall, and a bone tames the dog
-import { FLEA, dog, dogAt, gate, gateAt, keeper, lantern, lanternAt } from '../enemies/cellar-hall.js';
-import { arch, bowl, cask, corbel, crate, kennel, nook, pipe, range, shelf, wall, window } from '../furniture/cellar-hall.js';
-import { ARCH, CASK, CORBEL, CRATE, KENNEL, LEFT, NOSE, PIPES, SHELF } from './cellar-hall-plan.js';
+// Up in the gate's opening leads behind the wall, in and out only while the gate is over his head. There, past the sign, lies a bone, and to
+// whoever comes out with it the dog is a friend. By the bowl it drops from his hand into it, and the dog
+// gnaws it there until he leaves the room.
+import { clears, dog, dogAt, flea, fleaAt, gate, gateAt, lantern, lanternAt, watchdog } from '../enemies/cellar-hall.js';
+import { arch, bowl, cask, corbel, crate, kennel, pipe, range, shelf, wall, window } from '../furniture/cellar-hall.js';
+import { place } from '../props.js';
+import { ARCH, BONE, BOWL, CASK, CORBEL, CRATE, KENNEL, LEFT, NOSE, PIPES, SHELF, bone } from './cellar-hall-plan.js';
 
 export default {
-  name: 'Kellarin eteinen', wall,
+  wall,
+  items: { luu: (g, t) => place(g, 0, -.3, 1.5, () => bone(g, '#fff4dc'), -.35) },
   build(room) {
     const own = (name, bounds) => room.knob('vahtikoira', name, bounds);
     const long = own('ketjun pituus', [6, 3, 7]), near = own('kyltin etäisyys kopista', [4.8, 3, 6.5]), speed = own('vauhti', [8, 4, 12]), daze = own('pökerryksen kesto (s)', [1.8, .8, 4]);
@@ -21,15 +25,21 @@ export default {
     room.furniture(corbel, CORBEL.x, CORBEL.w, 0, [CORBEL.up], { up: CORBEL.up });
     room.furniture(cask, CASK.x, CASK.w, CASK.h, [CASK.h]);
     room.furniture(kennel, KENNEL.x, KENNEL.w, KENNEL.h, [KENNEL.h]);
-    room.furniture(bowl, 11.9, 0, 0, []);
+    room.mind('kuppi', (was, him) => (him.left ? was ?? { full: true } : undefined));
+    room.furniture(bowl, BOWL.x, 0, 0, [], { mind: 'kuppi' });
     room.furniture(arch, ARCH.x, ARCH.w, ARCH.h, [ARCH.h]);
-    room.furniture(nook, 0, 0, 0, [], { mind: 'koira' });
     room.furniture(crate, CRATE.x, CRATE.w, CRATE.h, [CRATE.h]);
-    room.trash([[2.1, SHELF.up, 'chips'], [4.4, PIPES[0].up, 'sock'], [8.45, 1.1, 'noodles'], [8.5, KENNEL.h, 'drumstick'], [13.4, PIPES[1].up, 'banana'], [16.9, ARCH.h, 'pizza'], [18.7, CRATE.h, 'bottle']]);
-    room.mind('koira', keeper({ long, near, speed, daze }));
+    room.trash([[2.1, SHELF.up, 'chips'], [4.4, PIPES[0].up, 'sock'], [8.45, 1.1, 'noodles'], [8.5, KENNEL.h, 'drumstick'], [13.4, PIPES[1].up, 'banana'], [15.6, ARCH.h, 'pizza'], [18.7, CRATE.h, 'bottle']]);
+    const lies = KENNEL.mid + near - BONE.past;
+    const falls = gateAt(room.knob('rautaportti', 'aika auki (s)', [2.3, 1, 5]));
+    room.behind('seinän takana', { x: ARCH.mid - ARCH.open / 2, w: ARCH.open, h: ARCH.high, from: lies - BONE.more, open: clears(falls) });
+    room.thing('luu', lies, 0, { behind: 'seinän takana', to: [BOWL.x, BOWL.up] });
+    room.mind('koira', watchdog({ long, near, speed, daze }));
     room.hazard('vahtikoira', dogAt({ long, speed, daze }), dog, { mind: 'koira' });
-    room.hazard('rautaportti', gateAt(room.knob('rautaportti', 'aika auki (s)', [2.3, 1, 5])), gate);
+    room.hazard('rautaportti', falls, gate);
     room.hazard('heiluva lyhty', lanternAt, lantern);
-    room.flinger(FLEA, '#d8402f', 'koiran kirppu', 8, 1.7, 1.7, 0, [[7, KENNEL.h], [12.1, CORBEL.up], [15.6, ARCH.h], [9.9, KENNEL.h]]);
+    const jump = (name, bounds) => room.knob('koiran kirppu', name, bounds);
+    const leaps = { speed: jump('vauhti', [8, 4, 12]), arc: jump('hypyn kaari', [1.7, .5, 4]), rest: jump('lepo (s)', [.567, .3, 3]), dip: jump('niiaus', [.15, 0, .3]) };
+    room.hazard('koiran kirppu', fleaAt(leaps, [[7, KENNEL.h], [12.1, CORBEL.up], [16.9, ARCH.h], [9.9, KENNEL.h]]), flea);
   },
 };

@@ -6,7 +6,7 @@ import { beam, belts, girder, hub, bracket, oils, rails, relays, ropeway, step, 
 import { BEAM, BIG, FAR, HUB, OILS, RELAYS, RIGHT, SHAFT, SMALL, STEP_LEFT, STEP_RIGHT, WEIGHTS, WINCH, standing } from './lift-second-plan.js';
 
 export default {
-  name: 'Hissi 3. krs', wall,
+  wall,
   build(room) {
     const stands = (look, [x, up, w]) => room.furniture(look, x, w, up, [up]), hangs = (look, [x, up, w]) => room.furniture(look, x, w, 0, [up], { up });
     const turns = (w, color) => room.furniture(wheel, w.x - standing(w), standing(w) * 2, 0, [w.top], { up: w.top, wheel: w, color });

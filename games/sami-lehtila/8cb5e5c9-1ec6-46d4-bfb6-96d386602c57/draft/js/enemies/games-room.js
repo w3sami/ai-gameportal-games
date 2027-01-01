@@ -1,7 +1,6 @@
 // games-room: what moves there, when and where, and how it looks
-import { along } from '../motion.js';
-import { eyes, line, place, poly, rect, ring, shade } from '../props.js';
-import { BACK, BOARD, FLIGHT, FLIPPERS, HEARTH, HOPS, LANE, PATH, PULL, R, START, TABLE, TAU, disc, roundOf } from '../rooms/games-room-plan.js';
+import { eyes, line, place, poly, rect, shade } from '../props.js';
+import { FLIGHT, FLIPPERS, HOPS, LANE, LEAPS, PATH, POCKET, PULL, R, START, TABLE, disc, roundOf } from '../rooms/games-room-plan.js';
 
 /** A billiard ball about 0,0. roll: how far it has turned; stripe: a white one with a band. */
 function billiard(g, c, roll, stripe) {
@@ -15,10 +14,10 @@ function billiard(g, c, roll, stripe) {
 
 // ---- two balls on the cloth. They bounce off the cushions and off each other, which is
 // the same as passing through each other with a ball's width in between
-const LOW = TABLE.x + TABLE.cushion + R, SPAN = TABLE.w - 2 * TABLE.cushion - 4 * R;
+const LAG = .62, LOW = TABLE.x + TABLE.cushion + R, SPAN = TABLE.w - 2 * TABLE.cushion - 4 * R;
 export const rollAt = (which, speed) => (t) => {
   const spot = (at) => { const k = at * speed / SPAN % 2; return { k: k < 1 ? k : 2 - k, way: k < 1 ? 1 : -1 }; };
-  const a = spot(t), b = spot(t + .62 * SPAN / speed), left = a.k < b.k ? a : b, right = left === a ? b : a, own = which ? right : left;
+  const a = spot(t), b = spot(t + LAG * SPAN / speed), left = a.k < b.k ? a : b, right = left === a ? b : a, own = which ? right : left;
   return { x: LOW + own.k * SPAN + which * 2 * R, up: TABLE.up + R, r: R, vx: own.way * speed, way: own.way, clash: Math.max(0, 1 - (right.k - left.k) * SPAN / .3) };
 };
 export const roller = (color, stripe) => (g, h) => {
@@ -28,17 +27,40 @@ export const roller = (color, stripe) => (g, h) => {
   place(g, h.way * .05, 0, 1.25, () => eyes(g, [0, 0], 1), 0, h.way);
 };
 
-// ---- the eight wants out: it looks over the edge of its pocket, hops to the pinball
-// machine, bangs into its leg and hops home
-const HOP = .56, LOOK = .9;
-export const eightAt = (rest, high) => (t) => {
-  const s = t % (rest + LOOK + HOP * (HOPS.length - 1)) - rest - LOOK;
-  if (s < 0) { const peek = Math.max(0, Math.min(1, (s + LOOK) / .3)); return { x: HOPS[0][0], up: HOPS[0][1] - .2 + peek * .2, r: R, safe: true, peek, tense: peek, flat: 0, way: 1 }; }
-  const i = Math.min(HOPS.length - 2, Math.floor(s / HOP)), f = s / HOP - i, [ax, ah] = HOPS[i], [bx, bh] = HOPS[i + 1];
-  const arc = i === 3 || i === 4 ? high * .45 : high, near = Math.min(f, 1 - f);
-  return { x: ax + (bx - ax) * f, up: ah + (bh - ah) * f + 4 * arc * f * (1 - f), r: R, vx: (bx - ax) / HOP, vy: -(bh - ah + 4 * arc * (1 - 2 * f)) / HOP, peek: 1, tense: 0, flat: Math.max(0, 1 - near / .1), way: Math.sign(bx - ax), banged: i === 4 ? Math.max(0, 1 - f * 3) : 0 };
+// ---- the eight lies deep in the corner pocket. When the red ball bangs into the cushion
+// there and the eight is home, it is knocked out: it hops to the pinball machine and back
+const SHORT = .42, WIDE = .62, TRIP = HOPS.map((_, i) => (i === 0 ? 0 : i === 1 || i === HOPS.length - 1 ? SHORT : WIDE)), AWAY = TRIP.reduce((a, b) => a + b), WARN = .45;
+/** When the n:th knock on the right-hand cushion comes. */
+const knock = (n, speed) => (Math.floor(n / 2) * 2 + (n % 2 ? 1 : 1 - LAG)) * SPAN / speed;
+/** The knocks that find it at home, `rest` seconds after it came back at the earliest. They
+ *  repeat from `again` on: gives the time since the last one and until the next. */
+function knocks(speed, rest) {
+  const out = [0]; // numbers of the knocks
+  let again = -1;
+  while (again < 0) { let n = out.at(-1) + 1; while (knock(n, speed) < knock(out.at(-1), speed) + AWAY + rest) n++; again = out.findIndex((m) => m % 2 === n % 2); out.push(n); }
+  const times = out.map((n) => knock(n, speed)), loop = times.at(-1) - times[again];
+  return (t) => {
+    const s = t < times.at(-1) ? t : times[again] + (t - times[again]) % loop, i = times.findLastIndex((k) => k <= s);
+    return { gone: i < 0 ? 99 : s - times[i], left: (times[i + 1] ?? times[again + 1] + loop) - s };
+  };
+}
+export const eightAt = (speed, rest, high) => {
+  const when = knocks(speed, rest);
+  return (t) => {
+    const { gone, left } = when(t);
+    if (gone >= AWAY) { const peek = Math.max(0, Math.min(1, (WARN - left) / .25)); return { x: HOPS[0][0], at: HOPS[0][0], up: HOPS[0][1] + peek * .28, r: R, safe: true, home: true, peek, tense: peek, flat: 0, way: 1, banged: 0, out: 0 }; }
+    let i = 1, s = gone; while (s >= TRIP[i] && i < HOPS.length - 1) s -= TRIP[i++];
+    const f = Math.min(1, s / TRIP[i]), [ax, ah] = HOPS[i - 1], [bx, bh] = HOPS[i], wide = TRIP[i] === WIDE, near = Math.min(f, 1 - f);
+    // the wide hops are flat on top: over a crouching head all the way, never over a standing one
+    const lift = wide ? high * (1 - Math.abs(2 * f - 1) ** 4) : .55 * 4 * f * (1 - f);
+    return { x: ax + (bx - ax) * f, at: ax + (bx - ax) * f, up: ah + (bh - ah) * f + lift, r: R, vx: (bx - ax) / TRIP[i], vy: (f - .5) * 12, home: i === HOPS.length - 1 && f > .75, peek: 1, tense: 0, flat: wide ? Math.max(0, 1 - near / .08) : 0, way: Math.sign(bx - ax), banged: i === 4 ? Math.max(0, 1 - f * 3) : 0, out: Math.max(0, 1 - gone / .2) };
+  };
 };
 export function eight(g, h, t) {
+  // sparks where the red one hit it
+  if (h.out) for (const a of [-2.6, -2, -1.4]) line(g, '#ffe37a', .06, Math.cos(a) * .4, Math.sin(a) * .4, Math.cos(a) * .7, Math.sin(a) * .7);
+  // in the pocket it is behind the leather
+  if (h.home) { const { x, half, lip, foot } = POCKET, l = x - h.at, up = h.up; g.beginPath(); g.rect(-2, -2, 4, 4); g.moveTo(l - half, up - lip); g.lineTo(l + half, up - lip); g.lineTo(l + half * .7, up - foot); g.lineTo(l - half * .7, up - foot); g.closePath(); g.clip('evenodd'); }
   g.translate(Math.sin(t * 61) * .035 * h.tense, 0);
   if (h.banged) for (const a of [-.9, 0, .9]) line(g, '#ffe37a', .06, .3 + Math.cos(a) * .15, Math.sin(a) * .3, .34 + Math.cos(a) * .45, Math.sin(a) * .6);
   g.translate(0, R); g.scale(1 + h.flat * .16, 1 - h.flat * .2); g.translate(0, -R);
@@ -48,48 +70,44 @@ export function eight(g, h, t) {
   place(g, h.way * .04, -.05, 1.3, () => eyes(g, [0, 0], h.peek), 0, h.way);
 }
 
-// ---- the darts. One wriggles loose, takes the height he is at, points to his side and
-// flies level. It comes at the head of whoever stands: a crouch lets it over. The mind:
-// `from` is when it began to wriggle, `n` which dart; `up` and `side` are fixed at LOCK.
-const LOCK = .6, SET = .85, FALL = .55, HEAD = 1;
-const armed = (hold) => SET + hold, DOORS = 3.3, reach = (up) => (up > DOORS ? 9.2 : 7.7); // over the doors it reaches the wall, below it falls short of them
-export const thrower = ({ speed, hold, rest }) => (mind, him, t) => {
-  const here = him.up > -.5 && Math.abs(him.x - HEARTH) < (him.up > DOORS ? 9.5 : 8);
-  if (!mind) return here ? { from: t, n: 0 } : undefined;
-  const s = t - mind.from;
-  if (!mind.side) return s < LOCK ? mind : here ? { ...mind, up: Math.max(0, him.up), side: him.x < HEARTH ? -1 : 1 } : undefined;
-  if (s < armed(hold) + reach(mind.up) / speed + FALL + rest) return mind;
-  return here ? { from: t, n: (mind.n + 1) % 3 } : undefined;
+// ---- the chess knight, as big as he is, leaps from level to level and never rests for long
+const CROUCH = .3;
+export const knightAt = ({ high, fly: least, rest }) => (t) => {
+  // a leap takes `least` seconds, the long one back to the start as many more as it needs
+  const legs = LEAPS.map(([ax, ah], i) => { const [bx, bh] = LEAPS[(i + 1) % LEAPS.length]; return { ax, ah, bx, bh, fly: least * Math.max(1, Math.hypot(bx - ax, bh - ah) / 4.8) }; });
+  let i = 0, s = t % legs.reduce((sum, l) => sum + rest + l.fly, 0); while (i < legs.length - 1 && s >= rest + legs[i].fly) s -= rest + legs[i++].fly;
+  const { ax, ah, bx, bh, fly } = legs[i];
+  const f = Math.max(0, (s - rest) / fly), lift = f ? 4 * high * f * (1 - f) : 0, x = ax + (bx - ax) * f, up = ah + (bh - ah) * f + lift;
+  const landed = Math.max(0, 1 - s / .22), ready = f ? 0 : Math.max(0, 1 - (rest - s) / CROUCH);
+  const flat = Math.max(landed, ready * .8), a = f ? (f - .5) * .5 : 0, c = Math.cos(a), n = Math.sin(a);
+  // a piece of him, dx from his middle, turned with him as he is drawn
+  const piece = (dx, low, w, h) => { const u = (low + h / 2) * (1 - flat * .16) - .7, wide = 1 + flat * .1; return { x: x + dx * wide * c + u * n, up: up + .7 + u * c - dx * wide * n - h * (1 - flat * .16) / 2, w: w * wide, h: h * (1 - flat * .16) }; };
+  return {
+    x, up, way: 1, flat, ready, landed, f, vx: f ? (bx - ax) / fly : 0, vy: f ? -(bh - ah + 4 * high * (1 - 2 * f)) / fly : 0,
+    parts: [piece(0, 0, 1, .45), piece(-.1, .4, .68, .55), piece(.1, .84, .96, .58), piece(0, 1.4, .34, .2)],
+  };
 };
-export const dartAt = ({ speed, hold }) => (t, mind) => {
-  const n = mind?.n ?? 0, [dx, dy] = BOARD.darts[n], home = { x: HEARTH + dx, up: BOARD.up + dy }, s = mind ? t - mind.from : -1, side = mind?.side ?? 1;
-  const put = (x, up, more) => ({ x, up, w: .95, h: .24, n, side, safe: true, wake: 1, shake: 0, stuck: 0, turn: 0, size: 1, ...more });
-  if (s < 0) return put(home.x, home.up, { wake: 0, stuck: 1 });
-  if (s < LOCK || !mind.side) return put(home.x, home.up, { wake: Math.min(1, s / .25), stuck: 1, shake: s / LOCK });
-  const aim = mind.up + HEAD, fire = armed(hold), u = s - fire, far = reach(mind.up), fly = far / speed;
-  if (u < 0) { const f = Math.min(1, (s - LOCK) / (SET - LOCK)); return put(home.x + (HEARTH - home.x) * f - (s > SET ? side * .3 * Math.min(1, (s - SET) / hold) : 0), home.up + (aim - home.up) * f, { stuck: 1 - f, shake: f }); }
-  if (u < fly) return put(HEARTH + side * speed * u, aim, { safe: false, vx: side * speed, blow: true });
-  const f = (u - fly) / FALL;
-  if (f < 1) return put(HEARTH + side * (far + f * .4), Math.max(0, aim - f * f * 3), { turn: side * f * 5, size: 1 - f * .8 });
-  // a new one grows in the same hole
-  return put(home.x, home.up, { stuck: 1, wake: 0, size: Math.min(1, (f - 1) * 3) });
-};
-const DARTS = ['#e8263c', '#ffb21e', '#19a9e0'];
-/** A dart about its middle, its point to the right; from the front only its flight shows. */
-export function dartShape(g, n, stuck) {
-  const c = DARTS[n], k = 1 - stuck * .72; // shortened by looking at it from behind
-  g.scale(k, 1);
-  poly(g, '#eef5fa', .3, -.03, .58, 0, .3, .03); poly(g, '#8f6a26', -.08, -.07, .3, -.05, .3, .05, -.08, .07); poly(g, '#ffd24a', -.08, -.07, .3, -.05, .3, -.01, -.08, -.01);
-  for (const x of [0, .09, .18]) rect(g, '#7a5a1e', x, -.07, .03, .13);
-  rect(g, '#2a2230', -.3, -.03, .24, .06);
-  poly(g, shade(c, -.3), -.2, 0, -.34, .2, -.62, .24, -.52, 0); poly(g, c, -.2, 0, -.34, -.2, -.62, -.24, -.52, 0); poly(g, shade(c, .4), -.3, -.12, -.34, -.2, -.62, -.24, -.58, -.12);
-}
-export function dart(g, h, t) {
-  g.translate(Math.sin(t * 67) * .05 * h.shake, -.12 + Math.sin(t * 53) * .03 * h.shake);
-  if (h.blow) for (const [y, l] of [[-.12, 1], [0, 1.7], [.12, 1.2]]) line(g, '#ffffff80', .045, -h.side * .7, y, -h.side * (.7 + l), y);
-  g.scale(h.size, h.size); g.rotate(h.turn);
-  place(g, 0, 0, 1, () => dartShape(g, h.n, h.stuck), 0, h.side);
-  if (h.wake) place(g, h.side * .04, -.1, 1.25, () => eyes(g, [0, 0], h.wake), 0, h.side);
+/** Ivory on a turned foot with green baize under it; it never turns round, the leap home is a leap backwards. */
+export function knight(g, h, t) {
+  if (h.landed) for (const d of [-1, 1]) line(g, '#ffffff90', .05, d * .6, -.06, d * (.8 + .3 * (1 - h.landed)), -.16);
+  if (h.f > .05) { const v = Math.hypot(h.vx, h.vy) || 1; for (const d of [-.3, 0, .3]) { const nx = -h.vx / v, ny = -h.vy / v; line(g, '#ffffff80', .05, nx * .75 - ny * d, -.7 + ny * .75 + nx * d, nx * 1.25 - ny * d, -.7 + ny * 1.25 + nx * d); } }
+  g.translate(Math.sin(t * 63) * .03 * h.ready, 0);
+  place(g, 0, 0, 1, () => {
+    g.scale(1 + h.flat * .1, 1 - h.flat * .16);
+    const lit = '#fff3d2', mid = '#ecd3a0', dark = '#b98f58', deep = '#6b4424', red = '#d8263c';
+    poly(g, '#1f8a52', -.5, 0, .5, 0, .5, -.07, -.5, -.07);
+    poly(g, dark, -.5, -.07, .5, -.07, .46, -.22, -.46, -.22); poly(g, lit, -.5, -.07, .1, -.07, .1, -.22, -.46, -.22);
+    poly(g, dark, -.36, -.22, .36, -.22, .28, -.4, -.28, -.4); poly(g, mid, -.36, -.22, .08, -.22, .06, -.4, -.28, -.4); rect(g, red, -.33, -.46, .66, .08); rect(g, '#ff7480', -.33, -.46, .4, .03);
+    // the neck, the mane down the back of it, the head with its open mouth
+    poly(g, red, -.3, -.46, -.5, -.6, -.4, -.72, -.55, -.88, -.41, -.98, -.5, -1.17, -.31, -1.24, -.32, -1.44, -.1, -1.42, 0, -1.1, -.1, -.46); poly(g, '#8f1428', -.3, -.46, -.5, -.6, -.34, -.66, -.2, -.5);
+    poly(g, dark, .3, -.46, .22, -.66, .34, -.9, .2, -1, -.05, -.7, -.1, -.46);
+    poly(g, mid, -.3, -.46, -.33, -.8, -.25, -1.18, -.08, -1.42, .14, -1.42, .56, -1.08, .6, -.94, .5, -.84, .24, -.9, .12, -.78, .1, -.62, .22, -.46);
+    poly(g, lit, -.3, -.46, -.33, -.8, -.25, -1.18, -.08, -1.42, .1, -1.42, .06, -1.1, -.1, -.84, -.12, -.46);
+    poly(g, deep, .58, -.96, .22, -.98, .24, -.9, .5, -.84); for (const x of [.3, .39, .48]) rect(g, '#ffffff', x, -.965, .055, .06);
+    poly(g, dark, .24, -.9, .5, -.84, .44, -.76, .2, -.78); rect(g, deep, .49, -1.07, .05, .05);
+    for (const [x, c] of [[-.12, dark], [.02, lit]]) poly(g, c, x - .07, -1.38, x + .02, -1.64, x + .12, -1.38);
+    place(g, .12, -1.2, 1.3, () => eyes(g, [0, 0], 1));
+  }, h.f ? h.way * (h.f - .5) * .5 : 0, h.way, .7);
 }
 
 // ---- the steel ball of the pinball machine always takes the same way

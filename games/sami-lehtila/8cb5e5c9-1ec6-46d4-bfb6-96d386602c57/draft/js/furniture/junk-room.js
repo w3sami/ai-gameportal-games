@@ -43,7 +43,7 @@ const shade_ = (g) => { rect(g, IRON, -.04, -.35, .08, .35); poly(g, '#c98aa0', 
 
 // ---- the heap. The levels stay where they are, and what is between them swells
 export const heap = (round) => function kasa(g, f, t, done) {
-  const b = lungs(t, round), free = !!done?.has?.('crowbar'), [m0, m1, high] = HEAP.mouth;
+  const b = lungs(t, round), free = !!done?.has?.('junkKey'), [m0, m1, high] = HEAP.mouth;
   g.translate(-HEAP.x, 0);
   const x0 = HEAP.x, x1 = HEAP.x + HEAP.w, mid = (x0 + x1) / 2, brow = -HEAP.brow, top = -HEAP.top;
   const thing = (x, up, a, draw, scale = 1) => place(g, x + (x - mid) * .035 * b, -up - .07 * b * Math.min(1, up), scale * (1 + .035 * b), () => draw(g), a + (x > mid ? 1 : -1) * .025 * b);
@@ -62,7 +62,7 @@ export const heap = (round) => function kasa(g, f, t, done) {
   poly(g, '#17121f', m0 - .15 - puff * .4, 0, m0 + .05 - puff * .4, -1.5, m0 + .5, lip, m1 - .5, lip, m1 - .05 + puff * .4, -1.5, m1 + .15 + puff * .4, 0); poly(g, '#3a1f35', m0 + .5, 0, m0 + 1, -1.3, m0 + 1.5, lip, m1 - 1.5, lip, m1 - 1, -1.3, m1 - .5, 0);
   for (let i = 0; i < 13; i++) { const x = m0 + .42 + i * .325, l = .42 - Math.abs(i - 6) * .014 - (i === 4 ? .2 : 0); rect(g, '#b9ac8c', x, lip, .3, l); rect(g, '#f6eed8', x, lip, .24, l - .04); if (![2, 6, 9].includes(i)) rect(g, '#1c1822', x + .22, lip, .18, l * .55); }
   slab(g, '#5a3222', m0 + .1, lip + .03, m1 - m0 - .2, .3);
-  // its eyes: two hub caps, asleep until the crowbar is gone
+  // its eyes: two hub caps, asleep until the key is gone
   const open = free ? .85 : .14 + .1 * (1 - b);
   for (const d of [-1, 1]) {
     const x = 10 + d * 1.2, y = -3.52 - .05 * b, r = .52;
@@ -100,15 +100,10 @@ export function washer(g, { w, h }, t) {
   poly(g, '#c98aa0', w / 2 - .3, -.6, w / 2 + .25, -.66, w / 2 + .42, -.1, w / 2 + .2, -.02, w / 2 - .05, -.14, w / 2 - .22, -.04); poly(g, '#e8b4c4', w / 2 - .3, -.6, w / 2, -.63, w / 2 - .05, -.14, w / 2 - .22, -.04);
   poly(g, '#9c5a34', 0, 0, .5, 0, .3, -.22, .1, -.5, 0, -.55); poly(g, '#9c5a34', w, -h, w, -h + .7, w - .2, -h + .4, w - .3, -h);
 }
-export function mattress(g, { w, h }, t) {
-  // the bed under it has lost its legs at one end
-  const c = '#e8ddc8', n = 9, wob = Math.sin(t * 3) * .015;
-  rect(g, '#3a3040', .05, -.34, w - .1, .34);
-  for (let i = 0; i < n; i++) { const x = .18 + i * (w - .36) / (n - 1), q = []; for (let j = 0; j <= 6; j++) q.push(x + (j % 2 ? .1 : -.1), -.04 - j * .095); line(g, '#c3ced6', .045, ...q); }
-  poly(g, shade(c, -.2), .02, -.6, w - .02, -.6, w + .04, -.8, w - .04, -h + wob, .04, -h + wob, -.04, -.8); poly(g, c, -.04, -.8, w + .04, -.8, w - .04, -h + wob, .04, -h + wob);
-  for (let x = .25; x < w - .1; x += .42) poly(g, '#7fa3c9', x, -.6, x + .15, -.6, x + .15, -h + wob, x, -h + wob);
-  poly(g, '#8a6a4a', .5, -.62, .95, -.62, 1.02, -.8, .7, -.9, .48, -.78); line(g, '#eef3f6', .045, .62, -.7, .78, -.8, .64, -.9, .8, -1);
-  rect(g, IRON, w + .02, -1.75, .1, 1.75); rect(g, IRON, w + .02, -1.75, .1, .1); disc(g, GOLD, w + .07, -1.82, .11, 8); rect(g, IRON, -.12, -.75, .1, .75); disc(g, GOLD, -.07, -.8, .1, 8);
+/** The bed of the mattress. What springs is `springs` in enemies/junk-room.js. */
+export function mattress(g, { w }) {
+  rect(g, '#3a3040', .05, -.2, w - .1, .2);
+  rect(g, IRON, w + .02, -1.75, .1, 1.75); disc(g, GOLD, w + .07, -1.82, .11, 8); rect(g, IRON, -.12, -.75, .1, .75); disc(g, GOLD, -.07, -.8, .1, 8);
 }
 /** Hangs from the beams by two ropes, upside up, with a hole in its side. */
 export function boat(g, { w }, t) {
@@ -124,10 +119,4 @@ export function shelf(g, { w }) {
 }
 export function skis(g) {
   for (const [x, c, a] of [[0, BLUE, .05], [.42, GOLD, -.07]]) place(g, x, 0, 1, () => { poly(g, c, -.09, 0, .09, 0, .09, -3.1, .16, -3.4, .02, -3.3, -.09, -3.05); rect(g, shade(c, -.4), -.1, -1.5, .2, .35); poly(g, shade(c, .3), -.09, 0, -.03, 0, -.03, -3.1, -.09, -3.05); }, a);
-}
-export function crowbar(g, t) {
-  // stands between the floor and the heap's teeth and holds its mouth open
-  const strain = Math.sin(t * 34) * .008; g.rotate(.1 + strain); g.scale(1.1, 1.13);
-  const pts = [-.06, 0, -.05, -1.75, .08, -2, .3, -2.02]; line(g, '#0f3f86', .17, ...pts); line(g, '#2f8bff', .12, ...pts); line(g, '#a5d2ff', .035, -.09, -.05, -.08, -1.74, .06, -2.03);
-  poly(g, '#dfe8ee', .26, -2.1, .5, -2.02, .52, -1.96, .26, -1.94); poly(g, '#dfe8ee', -.14, .0, .03, .0, .01, -.24, -.12, -.24);
 }

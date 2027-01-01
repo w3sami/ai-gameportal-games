@@ -1,6 +1,6 @@
 // lobby: what moves there, when and where, and how it looks
 import { along } from '../motion.js';
-import { eyes, line, place, poly, rect, shade } from '../props.js';
+import { eyes, line, place, poly, rect, ballRow, shade } from '../props.js';
 import { ARM, ARMOUR, DOOR, DOWN, GRIP, HOME, IVORY, MOOSE, RIM, SPREAD, TAU, UP } from '../rooms/lobby-plan.js';
 
 // Hazards that hang on to a piece of furniture draw in the room's own tiles: 0,0 is
@@ -22,6 +22,8 @@ export const watchful = (wait) => (mind, him, t) => {
   if (low && Math.abs(d) < STRIKE) return { hit: t, side, wait };
   return low && Math.abs(d) < NOTICE ? (mind && !mind.side ? mind : { seen: t }) : undefined;
 };
+// what of the halberd cuts, before it turns: the blade, the hook, the spear point; how far to the side of the blade, how far from the grip, radius
+const CUTS = [[.28, 1.76, .29], [.46, 2.05, .2], [.5, 1.85, .19], [.46, 1.5, .2], [-.18, 1.77, .11], [-.34, 1.72, .08], [0, 2.12, .1], [0, 2.3, .07]];
 export function halberdAt(t, mind) {
   const side = mind?.side ?? 1, gone = mind?.side ? t - mind.hit : 99, s = gone < RAISED ? gone : Math.max(RAISED, gone - (mind?.wait ?? 0)), blow = s < DONE;
   const tug = TUGS.reduce((k, from) => (s > from && s < from + TUG ? Math.sin((s - from) / TUG * Math.PI) : k), 0);
@@ -29,13 +31,13 @@ export function halberdAt(t, mind) {
   const gx = ARMOUR + along(s, [[0, .47], [RAISED, side * .3], [LANDED, side * .42], [FREE, side * .42], [DONE, .47], [99, .47]]) - side * tug * .16;
   const gup = along(s, [[0, GRIP[1]], [RAISED, 1.85], [LANDED, 1.28], [FREE, 1.28], [DONE, GRIP[1]], [99, GRIP[1]]]) + tug * .1;
   const swing = s > RAISED && s < LANDED, phase = !mind ? 'asleep' : !blow ? 'awake' : s <= RAISED ? 'raise' : swing ? 'swing' : s < TUGS[0] ? 'hit' : s < FREE ? (tug ? 'tug' : 'slack') : 'lift';
+  const flip = along(s, [[0, 1], [RAISED * .6, side], [FREE + .1, side], [DONE, 1], [99, 1]]), at = (u, far) => [gx + u * flip * Math.cos(turn) + far * Math.sin(turn), gup + far * Math.cos(turn) - u * flip * Math.sin(turn)];
   return {
-    x: 0, up: 0, gx, gup, turn, side, tug, phase, blow, since: s, swing, safe: !(s > RAISED && s < LANDED + .1), awake: mind ? Math.min(1, (t - (mind.seen ?? -9)) * 6) : 0,
+    x: 0, up: 0, gx, gup, turn, side, flip, tug, phase, blow, since: s, swing, safe: !(s > RAISED && s < LANDED + .1), awake: mind ? Math.min(1, (t - (mind.seen ?? -9)) * 6) : 0,
     vx: swing ? side * 14 : 0, vy: swing ? 12 : 0,
-    flip: along(s, [[0, 1], [RAISED * .6, side], [FREE + .1, side], [DONE, 1], [99, 1]]),
     hold: along(s, [[0, 0], [RAISED * .5, 1], [FREE + .1, 1], [DONE, 0], [99, 0]]),
     lean: side * along(s, [[0, 0], [RAISED, -.1], [LANDED, .13], [FREE, .1], [DONE, 0], [99, 0]]) - side * tug * .14,
-    parts: [[.5, .28], [.95, .36], [1.4, .4], [1.8, .42], [2.2, .28]].map(([far, r]) => ({ x: gx + Math.sin(turn) * far, up: gup + Math.cos(turn) * far, r })),
+    parts: [...ballRow(at(0, .3), at(0, 1.5), .08), ...CUTS.map(([u, far, r]) => { const [x, up] = at(u, far); return { x, up, r }; })],
   };
 }
 /** The halberd, both arms on it, and what looks out of the visor. */
@@ -70,10 +72,13 @@ export function halberd(g, s, t) {
   arm(shoulder(-1), left, -1, '#8d9cab'); arm(shoulder(1), right, 1, '#a9b8c6');
   if (s.awake) place(g, ARMOUR + .09 * cos + 2.8 * sin, -2.8 * cos + .09 * sin, 1.25, () => eyes(g, [0, 0], s.awake));
 }
-export const cuckooAt = (t) => {
-  const at = (t + 1.1) % 4.4, out = along(at, [[0, 0], [2.3, 0], [2.46, 1], [2.72, 1], [2.9, .5], [3.04, 1], [3.4, 1], [4.1, 0], [4.4, 0]]);
+// The cuckoo: shut in for SHUT seconds, then the doors fly open and it shakes in the
+// doorway for `notice` seconds, then it strikes twice and is wound back in.
+const SHUT = 1.6;
+export const cuckooAt = (notice) => (t) => {
+  const at = (t + 1.1) % (SHUT + notice + 2.1), s = at - SHUT - notice, out = along(s, [[-99, 0], [0, 0], [.16, 1], [.42, 1], [.6, .5], [.74, 1], [1.1, 1], [1.8, 0], [99, 0]]);
   const x = DOOR[0] + .1 + out * ARM, up = DOOR[1] - Math.sin(out * Math.PI) * .04;
-  return { x, up, x0: x, up0: up, r: .45, out, warn: at > 1.6 && at < 2.3 ? (at - 1.6) / .7 : 0, safe: out < .12, vx: at < 3.4 ? 15 : -4, open: at > 1.6 && at < 4.15 };
+  return { x, up, x0: x, up0: up, parts: [{ x: x - .03, up, r: .42 }, { x: x + .48, up: up + .06, r: .13 }, { x: x + .64, up: up + .05, r: .08 }], out, warn: at > SHUT && s < 0 ? .3 + .7 * (at - SHUT) / notice : 0, safe: out < .12, vx: s < 1.1 ? 15 : -4, open: at > SHUT && s < 1.85 };
 };
 export function cuckoo(g, s, t) {
   const [dx, dup] = DOOR, dy = -dup;
@@ -128,6 +133,8 @@ export const grudge = ({ speed, spread, gap, rest }) => (mind, him, t) => {
   if (t < mind.warn + WARN) return mind;
   return there ? { out: [thrown(1)], gap } : { ready: t + .5 };
 };
+// what of an antler hurts, as antler() draws it: the palm from its root on, then the tines
+const TINES = [[-.5, .27, .15], [-.24, .1, .22], [.06, .04, .24], [.36, -.02, .18], [-.2, -.28, .1], [.12, -.38, .11], [.42, -.34, .1], [.61, -.2, .1]];
 /** side: 1 for the antler that leaves first, on the right, -1 for the other. */
 export function antlerAt(t, mind, side) {
   const [hx, hup] = homeOf(side), own = mind?.out?.find((o) => o.side === side), size = mind?.back === undefined ? 1 : Math.min(1, (t - mind.back) / GROW);
@@ -137,11 +144,12 @@ export function antlerAt(t, mind, side) {
     return { side, warn, size, phase: warn ? 'warn' : 'home', x: hx, up: hup, r: .6, safe: true };
   }
   const f = Math.min(1, (t - own.at) / own.time), [tx, tup] = own.to, dx = tx - hx, dup = tup - hup, end = Math.atan2(dx, dup), flying = f < 1, w = 1 / own.time;
+  const x = hx + dx * f, up = hup + dup * f + Math.sin(f * Math.PI) * .5, turn = end + (1 - f) * TAU * 3, cos = Math.cos(turn), sin = Math.sin(turn);
   return {
-    side, warn: 0, r: .6, safe: !flying, phase: flying ? 'fly' : 'stuck', x: hx + dx * f, up: hup + dup * f + Math.sin(f * Math.PI) * .5,
+    side, warn: 0, parts: TINES.map(([u, v, r]) => ({ x: x + SPREAD * (u * side * cos - v * sin), up: up - SPREAD * (u * side * sin + v * cos), r: r * SPREAD })), safe: !flying, phase: flying ? 'fly' : 'stuck', x, up,
     vx: flying ? dx * w : 0, vy: flying ? -(dup + Math.cos(f * Math.PI) * Math.PI * .5) * w : 0,
     // it spins, and lands with its tines ahead
-    turn: end + (1 - f) * TAU * 3, stuck: flying ? 0 : t - own.at - own.time, size: mind.leave === undefined ? 1 : Math.max(0, 1 - (t - mind.leave) / FADE),
+    turn, stuck: flying ? 0 : t - own.at - own.time, size: mind.leave === undefined ? 1 : Math.max(0, 1 - (t - mind.leave) / FADE),
   };
 }
 // spreads to the right from its root at the left; 0,0 is its middle
@@ -170,14 +178,15 @@ export function flyingAntler(g, s, t) {
 export const WAX = 2.8;
 const SWELL = 1;
 const EDGE = RIM[1] - .62;
-const DROP = .24; // its radius
+const DROP = .215; // its radius
 /** over: the height of what it lands on. */
 export const waxAt = (x, offset, over) => (t) => {
   const FALL = Math.sqrt((EDGE - over) / 8.5), at = (t + offset) % WAX, s = at - (WAX - FALL - .45 - SWELL);
   if (s < 0) return { x, up: EDGE, r: DROP, safe: true, size: 0 };
   if (s < SWELL) return { x, up: EDGE - .12 * s / SWELL, r: DROP, safe: true, size: s / SWELL };
   const f = s - SWELL;
-  if (f < FALL) return { x, up: Math.max(over + .2, EDGE - .12 - 8.5 * f * f), r: DROP, size: 1, falling: f / FALL, vy: 17 * f };
+  const up = Math.max(over + .2, EDGE - .12 - 8.5 * f * f), long = .26 + f / FALL * .3; // how high its tail goes
+  if (f < FALL) return { x, up, parts: [{ x, up, r: DROP }, { x, up: up + long * .5, r: .14 }, { x, up: up + long, r: .08 }], size: 1, falling: f / FALL, vy: 17 * f };
   return { x, up: over + .2, r: DROP, safe: true, splash: (f - FALL) / .45 };
 };
 export function wax(g, s, t) {

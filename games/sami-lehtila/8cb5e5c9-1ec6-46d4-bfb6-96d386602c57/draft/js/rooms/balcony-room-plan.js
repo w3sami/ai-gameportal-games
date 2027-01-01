@@ -12,5 +12,6 @@ export const CACTUS = 11.6;
 export const STEPS = [[14.9, 1.75], [16.1, 2.95], [17.3, 4.15]], END = 18.6;
 // hanging baskets: left end, height, width
 export const BASKETS = [[7.7, 6.7, 1.8], [12, 5.6, 1.8]];
-// the flower box high on the left, and where the snapdragons grow in it
-export const BOX = { x: 1.3, w: 4.4, up: 7.7 }, DRAGONS = [2.2, 3.55, 4.9];
+// the flower box high on the left: left end, height, width and how deep it is; the
+// snapdragons grow at DRAGONS, tiles from its left end
+export const BOX = [1.65, 7.7, 4.4], DEEP = .78, DRAGONS = [.55, 1.9, 3.25];

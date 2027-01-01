@@ -1,6 +1,6 @@
 // upstairs lobby: what moves there, when and where, and how it looks
 import { along } from '../motion.js';
-import { eyes, line, place, poly, rect, ring, shade } from '../props.js';
+import { ballRow, eyes, line, place, poly, rect, ring, shade } from '../props.js';
 import { BEAT, CLASH, LACQUER, METRONOME, PIANO, SHELF, TAU, clamp, smooth } from '../rooms/upstairs-lobby-plan.js';
 
 const GOLD = '#ffc93a';
@@ -23,7 +23,8 @@ export const lidAt = (warn) => (t, mind) => {
     fear = s < warn ? clamp(s / .15) : 0; slam = s >= warn && s < warn + SLAM;
     a = s < warn ? WIDE + .1 * smooth(s / warn) : (WIDE + .1) * (1 - k * k); dust = s < warn + SLAM ? 1 : clamp((s - warn - SLAM) / .5);
   } else if (mind) a = WIDE * smooth((t - mind.open) / RISE);
-  const parts = [.9, 1.7, 2.5, 3.3, 4.1, 4.9, 5.7].map((d) => ({ x: PIANO.x + Math.cos(a) * d, up: PIANO.top + Math.sin(a) * d, r: .34 }));
+  // the board hangs below the line of its hinge, and its teeth below that
+  const r = .23 + .12 * clamp(a / .2), at = (d) => [PIANO.x + Math.cos(a) * d + Math.sin(a) * r, PIANO.top + Math.sin(a) * d - Math.cos(a) * r], parts = ballRow(at(.3), at(PIANO.w - .15), r);
   return { x: PIANO.x, up: PIANO.top, a, fear, dust, parts, safe: !slam, vy: slam ? 18 : 0 };
 };
 export function lid(g, s, t) {
@@ -45,8 +46,8 @@ export function lid(g, s, t) {
 // middle and walks past it at either end
 export const weightAt = (t) => {
   const { x, pivot, long, reach, period } = METRONOME, k = t / period * TAU, a = Math.sin(k) * reach;
-  const part = (far, r) => ({ x: x + Math.sin(a) * far, up: pivot - Math.cos(a) * far, r });
-  return { x, up: pivot, a, speed: Math.cos(k), edge: Math.abs(Math.sin(k)), parts: [part(long, .58), part(long - .75, .3), part(long - 1.3, .2), part(long - 1.8, .2)] };
+  const part = (far, r, side = 0) => ({ x: x + Math.sin(a) * far + Math.cos(a) * side, up: pivot - Math.cos(a) * far + Math.sin(a) * side, r }), rod = (far) => { const q = part(far); return [q.x, q.up]; };
+  return { x, up: pivot, a, speed: Math.cos(k), edge: Math.abs(Math.sin(k)), parts: [part(long - .05, .5), part(long + .24, .32, -.29), part(long + .24, .32, .29), ...ballRow(rod(long - .6), rod(long - 1.8), .1)] };
 };
 export function weight(g, s) {
   const { long, period } = METRONOME, way = Math.sign(s.speed);
@@ -68,7 +69,8 @@ export const noteAt = (high) => (t) => {
   const s = t % LAP, n = Math.floor(s / BEAT), f = s / BEAT - n, back = n >= HOPS, at = (i) => FROM + (TO - FROM) * (i <= HOPS ? i : HOPS * 2 - i) / HOPS;
   const j = clamp((f - .16) / .84), top = n % 2 ? high : .7, x = at(n) + (at(n + 1) - at(n)) * j, up = 4 * j * (1 - j) * top;
   const q = f < .16 ? Math.sin(f / .16 * Math.PI) : 0;
-  return { x, up, squash: q, face: back ? -1 : 1, tilt: (back ? -1 : 1) * (j - .5) * .5 * (j > 0 ? 1 : 0), vx: (back ? -1 : 1) * 1.6, vy: -4 * (1 - 2 * j) * top, parts: [{ x: x - .3, up: up + .27, r: .3 }, { x: x + .36, up: up + .27, r: .3 }, { x, up: up + .75, w: .95, h: .45 }] };
+  const tilt = (back ? -1 : 1) * (j - .5) * .5 * (j > 0 ? 1 : 0), turn = (u, v) => [x + u * Math.cos(tilt) + (v - .5) * Math.sin(tilt), up + .5 + (v - .5) * Math.cos(tilt) - u * Math.sin(tilt)], head = (u) => { const [hx, hup] = turn(u, .26); return { x: hx, up: hup, r: .29 }; };
+  return { x, up, squash: q, face: back ? -1 : 1, tilt, vx: (back ? -1 : 1) * 1.6, vy: -4 * (1 - 2 * j) * top, parts: [head(-.32), head(.36), ...ballRow(turn(.04, 1.07), turn(.38, 1.15), .27)] };
 };
 export function note(g, s) {
   g.scale(1 + s.squash * .22, 1 - s.squash * .28); g.translate(0, -.5); g.rotate(s.tilt); g.translate(0, .5);
@@ -82,8 +84,8 @@ export function note(g, s) {
 const ROUND = BEAT * 6, READY = BEAT * 3, HIT = BEAT * 4, APART = 1.32, TOGETHER = .2;
 export const cymbalsAt = (t) => {
   const s = (t + BEAT) % ROUND, gap = along(s, [[0, APART], [READY, APART], [HIT - .2, APART + .1], [HIT, TOGETHER], [HIT + .45, TOGETHER], [ROUND, APART], [ROUND + 1, APART]]);
-  const live = s > HIT - .2 && s < HIT + .12, part = (d) => ({ x: CLASH + d * gap, up: SHELF.up + .08, w: .56, h: 1.6 });
-  return { x: CLASH, up: SHELF.up, gap, warn: s > READY && s < HIT - .2 ? clamp((s - READY) / .3) : 0, ring: s >= HIT ? clamp((s - HIT) / .5) : 1, safe: !live, vx: 0, parts: [part(-1), part(1)] };
+  const live = s > HIT - .2 && s < HIT + .12, part = (d) => { const x = CLASH + d * (gap - .04); return ballRow([x, SHELF.up + .4], [x, SHELF.up + 1.4], .33); };
+  return { x: CLASH, up: SHELF.up, gap, warn: s > READY && s < HIT - .2 ? clamp((s - READY) / .3) : 0, ring: s >= HIT ? clamp((s - HIT) / .5) : 1, safe: !live, vx: 0, parts: [...part(-1), ...part(1)] };
 };
 export function cymbals(g, s, t) {
   if (s.ring < 1) for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + .2, r = .95 + s.ring * .5; g.save(); g.globalAlpha *= 1 - s.ring; line(g, '#fff0a0', .08, Math.cos(a) * r, -.9 + Math.sin(a) * r, Math.cos(a) * (r + .3), -.9 + Math.sin(a) * (r + .3)); g.restore(); }

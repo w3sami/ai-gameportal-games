@@ -6,7 +6,7 @@ import { BED, LEDGE, RAILS, STEP, disc, starPoints } from './nursery-plan.js';
 import { poly } from '../props.js';
 
 export default {
-  name: 'Lastenhuone', items: { batteries: robot },
+  items: { batteries: robot },
   // stars and moons by turns on the paper
   wall: { paper: ['#40598c', '#486296', '#8fa3c8'], panel: ['#e2d3b4', '#7f97b8', '#728aac', '#93a9c6', '#4c5f80'], first: 3.8,
     motif: (g, c) => { poly(g, c, ...starPoints(0, 0, .2)); disc(g, c, .03, .5, .05, 6); } },

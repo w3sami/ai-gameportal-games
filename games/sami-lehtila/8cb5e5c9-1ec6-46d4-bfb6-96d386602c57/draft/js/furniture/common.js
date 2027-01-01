@@ -35,6 +35,17 @@ export function row(g, fill, x, y, w, seed, gap = .82) {
     if (fill === 'hats' && rnd(s + 9) < .5) place(g, at + .04, y - .3, size, () => hat(g, 'beanie', pick(HAT_COLORS, s + 2)), .08);
   }
 }
+let mains = { on: null, since: -Infinity }; // the power as the buttons were last drawn, and when it came on before their eyes
+/** The two buttons that call the lift, on a post `w` wide beside it: grey without the power, and lit with it. As the mains come on both blink three times in a second. */
+export function callButtons(g, w, t, done) {
+  const on = !!done?.has('power'); if (on !== mains.on) mains = { on, since: on && mains.on === false ? t : -Infinity };
+  const woke = t - mains.since, blinks = on && woke >= 0 && woke < 1, lit = blinks ? woke * 3 % 1 < .5 : on, k = blinks ? lit * .6 : on ? Math.max(0, Math.sin(t * 4)) * .35 : 0, m = w / 2;
+  greyed(on ? 0 : .6, () => {
+    const x = -.03, y = -2.2, W = w + .06, H = 1.05, d = .04, c = '#20272e';
+    rect(g, c, x, y, W, H); poly(g, shade(c, .25), x, y, x + W, y, x + W - d, y + d, x + d, y + d, x + d, y + H - d, x, y + H); poly(g, shade(c, -.28), x + W, y, x + W, y + H, x, y + H, x + d, y + H - d, x + W - d, y + H - d, x + W - d, y + d);
+    for (const [v, up] of [[-1.92, -1], [-1.43, 1]]) { poly(g, lit ? blinks ? '#b98a1c' : '#7a5a12' : '#2b2624', ...ring(10, .2, .2).map((q, i) => q + (i % 2 ? v : m))); poly(g, shade(lit ? '#ffd23a' : '#4a3a34', k), m - .13, v - up * .08, m + .13, v - up * .08, m, v + up * .13); }
+  });
+}
 const LOOKS = {
   // an open box: things pile up behind its front boards, under a lid to stand on
   crate(g, { w, h, fill, seed }) {
@@ -171,6 +182,14 @@ const LOOKS = {
   },
 };
 /** t: seconds, done: the quest items held so far. */
-export function furniture(g, x, y, S, f, t, done, mind) {
-  attempt(f, `${f.file}: ${f.look.name || f.look}`, () => place(g, x, y, S, () => greyed(f.decor ? DECOR_GREY : THINGS_GREY, () => (typeof f.look === 'function' ? f.look : LOOKS[f.look])(g, f, t, done, mind))));
+/** Viljo as he is this moment, for a look that shows him (kit.js, `sees`): all that drawHero is given, in the tiles of f's room. */
+export function himFor({ sees }, p) {
+  if (!sees || !p) return null;
+  const { x, floor } = sees, l = p.ladder;
+  return { ...p, x: p.x - x, y: p.y - floor, up: floor - p.y, ladder: l && { ...l, x: l.x - x, top: l.top - floor, bottom: l.bottom - floor } };
+}
+/** p: Viljo, or null when he is not to be seen. */
+export function furniture(g, x, y, S, f, t, done, mind, p = null) {
+  const him = himFor(f, p && { ...p, boots: !!done?.has('boots') });
+  attempt(f, `${f.file}: ${f.look.name || f.look}`, () => place(g, x, y, S, () => greyed(f.decor ? DECOR_GREY : THINGS_GREY, () => (typeof f.look === 'function' ? f.look : LOOKS[f.look])(g, f, t, done, mind, him))));
 }

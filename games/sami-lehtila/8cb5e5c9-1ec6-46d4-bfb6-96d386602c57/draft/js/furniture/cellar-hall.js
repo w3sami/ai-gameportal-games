@@ -1,6 +1,6 @@
 // cellar hall: the furniture drawn for it
 import { greyed, line, place, poly, rect, rnd, shade } from '../props.js';
-import { ARCH, BRASS, IRON, NOOK, STEEL, STONE, WOOD, blob, bone, smooth } from '../rooms/cellar-hall-plan.js';
+import { ARCH, BOWL, BRASS, IRON, STEEL, STONE, WOOD, blob, bone } from '../rooms/cellar-hall-plan.js';
 
 // ---- the wall: a vaulted cellar, rough stones between three ribs
 const stones = (g, base, x0, x1, y0, y1, seed) => {
@@ -56,7 +56,8 @@ export function kennel(g, { w, h }) {
   rect(g, '#7f98a6', -.06, -h, w + .12, .15); rect(g, '#c3d3db', -.06, -h, w + .12, .05);
   place(g, m, -2.28, 1.35, () => bone(g));
 }
-export function bowl(g) {
+export function bowl(g, f, t, done, mind) {
+  if (mind?.full) greyed(0, () => place(g, .04, -BOWL.up - .1, 1.4, () => bone(g, '#fff4dc'), -.3 + Math.sin(t * 11) * .05));
   poly(g, '#2f6fa0', -.5, 0, -.38, -.34, .38, -.34, .5, 0); poly(g, '#5f9fd0', -.5, 0, -.38, -.34, -.1, -.34, -.14, 0); rect(g, '#1d3f5c', -.38, -.38, .76, .08);
   place(g, 0, -.15, .5, () => bone(g, '#e8f1f6'));
 }
@@ -71,18 +72,6 @@ export function arch(g, { w, h }) {
   // the winch over the opening
   rect(g, '#2b3239', m - .62, -4.32, 1.24, .5); for (let i = 0; i < 6; i++) rect(g, i % 2 ? STEEL : IRON, m - .54 + i * .18, -4.24, .16, .34); blob(g, BRASS, m + .78, -4.07, .24, 8); blob(g, shade(BRASS, -.4), m + .78, -4.07, .1, 8); line(g, IRON, .08, m + .78, -4.07, m + 1.0, -3.8);
   rect(g, IRON, m - .04, -3.84, .08, .66);
-}
-
-// ---- the nook behind the wall, left of the opening. The wall gives way to a view of it
-// while he is in there, 0,0 being the room's left end on the floor
-export function nook(g, f, t, done, mind) {
-  const k = mind?.nook !== undefined ? smooth((t - mind.nook) / .2) : mind?.shut !== undefined ? 1 - smooth((t - mind.shut) / .2) : 0; if (k <= 0) return;
-  const { x: a, to: b, h } = NOOK, x = b - (b - a) * k, edge = (d) => [x - d, 0, x - d, -h * .75 - d, x + .4 * k, -h - d, b + .02, -h - d, b + .02, 0];
-  poly(g, '#a5b4a4', ...edge(.08)); g.save(); g.beginPath(); const p = edge(0); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); g.clip();
-  rect(g, '#1c2322', a, -h, b - a, h); stones(g, '#4d4a42', a, b, .05, h, 9); rect(g, '#14181a90', a, -h, b - a, h * .35);
-  for (let i = 0; i < 9; i++) { const u = a + .1 + i * .13; line(g, i % 2 ? '#b98f35' : '#8a6a2a', .05, u, 0, u + (rnd(i) - .5) * .5, -.08 - rnd(i + 4) * .14); }
-  if (mind.bone === undefined) greyed(0, () => place(g, NOOK.bone, -.62 - Math.sin(t * 3) * .05, 1.5, () => bone(g, '#fff4dc'), -.5));
-  g.restore();
 }
 
 // ---- a cask on its side, a crate, pipes, the shelf, the window

@@ -120,12 +120,3 @@ export function flowerBox(g, { w }) {
   for (let i = 0; i < 16; i++) { const x = .15 + i * (w - .3) / 15; poly(g, i % 2 ? '#4a944e' : '#5fae5c', x - .14, .06, x + (i % 3 - 1) * .06, -.22, x + .14, .06); }
   rect(g, '#6d98ad', -.05, 0, w + .1, .13); rect(g, '#a9c9d6', -.05, 0, w + .1, .05);
 }
-export function palm(g, _, t) {
-  for (let i = 0; i < 8; i++) { const y = -.8 - i * .42, x = Math.sin(i * .25) * .22; poly(g, i % 2 ? '#8a6a48' : '#9c7a54', x - .17, y, x + .17, y, x + .22, y - .44, x - .22, y - .44); }
-  const top = -4.2;
-  for (let i = 0; i < 9; i++) {
-    const a = -2.75 + i * .59 + Math.sin(t * .8 + i) * .03, dx = Math.cos(a), dy = Math.sin(a), n = 6;
-    for (let k = 1; k <= n; k++) { const f = k / n, x = .3 + dx * 1.5 * f, y = top + dy * .9 * f + f * f * .75; for (const s of [-1, 1]) poly(g, s < 0 ? '#5a9a5c' : '#417d4a', x, y, x + dx * .22 - dy * s * .1, y + s * .34 * (1.1 - f * .5) + .08, x + dx * .32, y + .06); }
-  }
-  pot(g, 1.1, .9, '#8a6ea0');
-}

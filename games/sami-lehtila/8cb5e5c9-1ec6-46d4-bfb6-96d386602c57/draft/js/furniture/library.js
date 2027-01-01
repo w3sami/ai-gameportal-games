@@ -1,6 +1,6 @@
 // library: its furniture. Each is drawn from the left end, or the middle, of what it stands on
-import { line, poly, rect, ring, rnd, shade } from '../props.js';
-import { CASE, LEVELS, PLINTH, ROW } from '../rooms/library-plan.js';
+import { greyed, line, poly, rect, ring, rnd, shade, THINGS_GREY } from '../props.js';
+import { BOOK, CASE, LEVELS, PLINTH, ROW, SLOT, TURNS } from '../rooms/library-plan.js';
 
 const WOOD = '#8a5a30', LIGHT = '#bd8748', DEEP = '#3c2414', BRASS = '#d3a546';
 // no red among them: red are the big books that turn
@@ -24,10 +24,13 @@ export function greatCase(g, { w, h, seed }) {
   LEVELS.forEach((up, i) => {
     for (let b = 0; b < bays; b++) {
       const x = b * bay + .16, end = (b + 1) * bay - .16;
-      books(g, x, end, -up - .04, ROW - .26, seed + i * 41 + b * 13); books(g, x, end, -up - ROW, (LEVELS[i + 1] ?? h - .1) - up - ROW - .42, seed + i * 23 + b * 57);
+      // the lower row goes round the big books
+      let from = x; for (const q of [...TURNS[i].filter((v) => v > x && v < end), Infinity]) { books(g, from, Math.min(end, q - SLOT), -up - .04, ROW - .3, seed + i * 41 + b * 13 + from * 7); from = q + SLOT; }
+      books(g, x, end, -up - ROW, (LEVELS[i + 1] ?? h - .1) - up - ROW - .42, seed + i * 23 + b * 57);
       rect(g, WOOD, x, -up - ROW, end - x, .1); rect(g, LIGHT, x, -up - ROW, end - x, .035);
     }
   });
+  for (const up of LEVELS.slice(1)) { rect(g, WOOD, 0, -up, w, .3); rect(g, shade(WOOD, -.35), 0, -up + .22, w, .08); }
   for (let b = 0; b <= bays; b++) {
     const x = Math.min(w - .3, Math.max(0, b * bay - .15));
     rect(g, WOOD, x, -h + .3, .3, h - .3); rect(g, LIGHT, x, -h + .3, .08, h - .3); rect(g, shade(WOOD, -.35), x + .24, -h + .3, .06, h - .3);
@@ -81,4 +84,70 @@ export function moonWindow(g) {
 }
 export function carpet(g, { w }) {
   poly(g, '#3f5a4c', 0, 0, w, 0, w - .25, .2, .25, .2); poly(g, BRASS, .3, .05, w - .3, .05, w - .4, .1, .4, .1);
+}
+
+// ---- what turns when he wants it to. `memory` holds what the key was last seen as and
+// since when, so that a turn takes TURN seconds from the moment it is seen
+const TURN = .32, memory = new Map();
+function eased(key, on, t, time) {
+  const was = memory.get(key);
+  if (!was) memory.set(key, { on, since: t - time }); else if (was.on !== on || t < was.since) memory.set(key, { on, since: was.on !== on ? t : t - time });
+  const k = Math.min(1, (t - memory.get(key).since) / time), f = k * k * (3 - 2 * k);
+  return on ? f : 1 - f;
+}
+const RED = '#c8392f', PAGES = '#f3e6c2', GILT = '#ffce4a';
+/** A big book that turns, 0,0 the middle of its foot on the shelf. Out, it has slid towards
+ *  the one who looks and leans out on its foot, so that its pages and one cover show. */
+export function turningBook(g, t, out, i) {
+  const k = eased(`book${i}`, out, t, TURN), { w, h, deep } = BOOK, slide = Math.min(1, k * 1.8) * deep * .62, lean = Math.max(0, k - .3) / .7 * .5;
+  // z comes out of the shelf; what is nearer is drawn lower and to the left
+  const at = (x, y, z) => { const near = slide + z * Math.cos(lean) + y * Math.sin(lean), up = y * Math.cos(lean) - z * Math.sin(lean); return [x - near * .4, -up + near * .2]; };
+  const face = (c, ...pts) => poly(g, c, ...pts.flatMap((p) => at(...p))), l = -w / 2, r = w / 2;
+  // the dark place it leaves
+  rect(g, '#120b08', -SLOT, -h - .04, SLOT * 2, h);
+  // only its front comes out, to the left: what is still in the shelf is behind the books on its right
+  g.beginPath(); g.rect(-3, -3, 3 + SLOT, 6); g.clip();
+  g.translate(0, -.04);
+  if (k > .02) {
+    const [sx, sy] = at(l, 0, 0); g.save(); g.globalAlpha *= .4 * k; poly(g, '#000000', sx, sy + .03, sx + w, sy + .03, r + .1, .02, l + .05, .02); g.restore();
+    // the cover on its right and the pages on top, both reaching back into the shelf
+    face(shade(RED, -.42), [r, 0, 0], [r, h, 0], [r, h, -deep], [r, 0, -deep]);
+    face(shade(RED, -.42), [l, h, 0], [r, h, 0], [r, h, -deep], [l, h, -deep]);
+    face(PAGES, [l + .06, h, -.07], [r - .06, h, -.07], [r - .06, h, -deep + .05], [l + .06, h, -deep + .05]);
+    for (const d of [-.07, .02, .1]) line(g, '#c9b98e', .02, ...at(d, h, -.08), ...at(d, h, -deep + .06));
+  }
+  // the spine: a light edge, raised bands and a gilt lozenge
+  face(RED, [l, 0, 0], [l, h, 0], [r, h, 0], [r, 0, 0]); face(shade(RED, .25), [l, 0, 0], [l, h, 0], [l + .08, h, 0], [l + .08, 0, 0]); face(shade(RED, -.28), [r - .07, 0, 0], [r - .07, h, 0], [r, h, 0], [r, 0, 0]);
+  for (const y of [.1, .24, .7, .82]) face(GILT, [l, y, 0], [l, y + .045, 0], [r, y + .045, 0], [r, y, 0]);
+  face(GILT, [0, .34, 0], [-.11, .48, 0], [0, .62, 0], [.11, .48, 0]);
+}
+/** The bookcase before the passage, 0,0 its left end on the floor. It is hinged at its right
+ *  end and opens like a door into the room. It is DEPTH deep: open, its side shows at the free
+ *  end. As it opens it also moves ASIDE to the right, so that the side leaves the ladder in sight. */
+const DEPTH = .38, ASIDE = .55;
+export function secretCase(g, t, open) {
+  const k = eased('passage', open, t, 1.1), w = 2.4, h = 4.5, a = k * 1.32;
+  // every point goes round the hinge; the free end grows as it comes nearer
+  // z is how far behind the front the point is
+  const at = (x, y, z = 0) => { const far = w - x, near = (far * Math.sin(a) - z * Math.cos(a)) * .15; return [w + ASIDE * k - far * Math.cos(a) - z * Math.sin(a), -h / 2 - (y - h / 2) * (1 + near * .3) + near * .5]; };
+  const quad = (c, x, y, wide, high) => poly(g, c, ...at(x, y), ...at(x, y + high), ...at(x + wide, y + high), ...at(x + wide, y));
+  greyed(THINGS_GREY, () => {
+    if (k) {
+      rect(g, '#0d0a10', 0, -h, w, h); for (let r = 0; r < 9; r++) for (let i = 0; i < 4; i++) rect(g, '#2a2530', Math.max(.06, i * .66 - (r % 2) * .33), -h + .06 + r * .5, Math.min(.6, w - .06 - Math.max(.06, i * .66 - (r % 2) * .33)), .42);
+      // the ladder is always there behind the case
+      for (const x of [w / 2 - .35, w / 2 + .35]) rect(g, '#d8bd7c', x - .035, -h, .07, h); for (let y = .3; y < h; y += .3) rect(g, '#d8bd7c', w / 2 - .35, -y - .035, .7, .07);
+      const side = (c, z, y, deep, high) => poly(g, c, ...at(0, y, z), ...at(0, y + high, z), ...at(0, y + high, z + deep), ...at(0, y, z + deep));
+      side(shade(WOOD, -.12), 0, 0, DEPTH, h); side(shade(WOOD, -.38), DEPTH - .05, 0, .05, h);
+      for (const [y, high] of [[.42, 1.6], [2.2, 1.85]]) { side(shade(WOOD, -.4), .09, y, DEPTH - .2, high); side(shade(WOOD, -.22), .09, y, DEPTH - .24, high - .05); }
+      side(shade(WOOD, -.3), 0, 0, DEPTH, .24); side(LIGHT, 0, h - .16, DEPTH, .16); side(shade(WOOD, -.45), 0, h - .24, DEPTH, .08);
+    }
+    quad(WOOD, 0, 0, w, h); quad('#24170f', .16, .3, w - .32, h - .62);
+    const rows = 4, each = (h - .62) / rows;
+    for (let r = 0; r < rows; r++) {
+      const y = .3 + r * each;
+      for (let x = .2, i = 0; x < w - .4; i++) { const s = r * 31 + i * 3.7, wide = Math.min(.2 + rnd(s) * .15, w - .2 - x), high = (each - .24) * (.72 + rnd(s + 5.3) * .26), c = SPINES[Math.floor(rnd(s + 7.1) * SPINES.length)]; if (rnd(s + 2) > .07) { quad(c, x, y, wide - .025, high); quad(shade(c, .2), x, y, .05, high); if (i % 2) quad(BRASS, x, y + high * .78, wide - .025, .05); } x += wide; }
+      quad(LIGHT, .16, y - .08, w - .32, .08);
+    }
+    quad(shade(WOOD, -.2), 0, 0, w, .24); quad(LIGHT, 0, .3, .07, h - .5); quad(LIGHT, 0, h - .16, w, .16); quad(shade(WOOD, -.4), 0, h - .24, w, .08);
+  });
 }

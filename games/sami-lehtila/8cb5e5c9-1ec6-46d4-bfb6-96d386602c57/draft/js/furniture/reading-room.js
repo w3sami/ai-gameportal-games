@@ -1,5 +1,6 @@
 // reading room: its furniture. Each is drawn from the left end of what it stands on
-import { line, place, poly, rect, ring, rnd, shade } from '../props.js';
+import { greyed, line, place, poly, rect, ring, rnd, shade } from '../props.js';
+import { embrace } from '../enemies/reading-room.js';
 import { FRAME } from '../rooms/reading-room-plan.js';
 
 const WOOD = '#8d5630', LIGHT = '#b87a45', DEEP = '#4e2c1a', GOLD = '#d3a546', MARBLE = '#cfc9bf';
@@ -25,12 +26,11 @@ export function bookcase(g, { w, h, rows = 4, seed }) {
   rect(g, shade(WOOD, -.15), 0, -.4, w, .4); rect(g, LIGHT, 0, -.4, w, .06); for (let x = .3; x < w - .8; x += 1.05) rect(g, shade(WOOD, -.35), x, -.27, .8, .15);
   poly(g, shade(WOOD, -.1), -.1, -h + .14, w + .1, -h + .14, w, -h + .38, 0, -h + .38); rect(g, LIGHT, -.12, -h, w + .24, .15); rect(g, shade(LIGHT, .3), -.12, -h, w + .24, .05);
 }
-/** A shelf on brackets; what: books at its left, a globe or an hourglass at its right end. */
-export function wallshelf(g, { w, what, seed }) {
+/** A shelf on brackets, bare or with books at its right end. */
+export function wallshelf(g, { w, books: stocked, seed }) {
   for (const x of [.3, w - .3]) poly(g, DEEP, x - .07, .14, x + .07, .14, x + .07, .3, x - .07, .55);
   rect(g, WOOD, 0, 0, w, .17); rect(g, shade(LIGHT, .25), 0, 0, w, .055);
-  if (what === 'hourglass') place(g, w - .4, 0, 1, () => { for (const y of [-.08, -.8]) rect(g, GOLD, -.24, y, .48, .08); poly(g, '#cfe6ee', -.18, -.72, .18, -.72, .03, -.4, .18, -.08, -.18, -.08, -.03, -.4); poly(g, '#e0b060', -.09, -.55, .09, -.55, 0, -.4); poly(g, '#e0b060', -.15, -.08, 0, -.24, .15, -.08); });
-  else books(g, w - 1, w - .1, 0, .75, seed);
+  if (stocked) books(g, w - 1, w - .1, 0, .75, seed);
 }
 /** Large old books in a pile, the top one flat and wide. */
 export function pile(g, { w, h, seed }) {
@@ -69,21 +69,41 @@ export function mantel(g, { w, h }) {
   poly(g, GOLD, m - .05, -h + .5, m + .05, -h + .5, m, -h + .62);
   rect(g, '#efebe3', 0, -h, w, .16); rect(g, '#ffffff', 0, -h, w, .05); rect(g, '#9f998e', .1, -h + .16, w - .2, .06);
 }
-/** The gentleman's portrait. The canvas shows only his chair and his pale shape: he is on his way. */
-export function portrait(g) {
+/** The gentleman's portrait. The canvas shows only his chair and his dark shape: he is on his way.
+ *  Once the fire is lit the two ghosts are in it, in each other's arms. */
+export function portrait(g, f, t, done, mind) {
   const { w, h } = FRAME, m = w / 2;
   rect(g, '#9a7230', 0, -h, w, h); rect(g, GOLD, 0, -h, w, .12); rect(g, GOLD, 0, -h, .12, h); rect(g, '#6e4f20', .26, -h + .26, w - .52, h - .52);
   rect(g, '#2a2f3d', .34, -h + .34, w - .68, h - .68); poly(g, '#3a4254', .34, -h + .34, m + .2, -h + .34, .34, -.9);
-  poly(g, '#5e3040', m - .85, -.34, m - .85, -1.9, m - .55, -2.5, m + .55, -2.5, m + .85, -1.9, m + .85, -.34); poly(g, '#1d212c', m - .55, -.34, m - .58, -1.6, m - .3, -2.2, m + .3, -2.2, m + .58, -1.6, m + .55, -.34);
+  const home = mind?.from ? Math.max(0, Math.min(1, (t - mind.fled - 1) / .5)) : 0;
+  if (home < 1) { poly(g, '#5e3040', m - .85, -.34, m - .85, -1.9, m - .55, -2.5, m + .55, -2.5, m + .85, -1.9, m + .85, -.34); poly(g, '#1d212c', m - .55, -.34, m - .58, -1.6, m - .3, -2.2, m + .3, -2.2, m + .58, -1.6, m + .55, -.34); }
+  if (home) {
+    g.save(); g.globalAlpha *= home; g.beginPath(); g.rect(.34, -h + .34, w - .68, h - .68); g.clip();
+    rect(g, '#6b3a34', .34, -h + .34, w - .68, h - .68); poly(g, '#8a4c3a', .34, -h + .34, m + .5, -h + .34, .34, -.7);
+    place(g, m, -1.55, .92, () => greyed(.12, () => embrace(g, t))); g.restore();
+  }
   for (const [x, y] of [[.13, -.13], [w - .13, -.13], [.13, -h + .13], [w - .13, -h + .13]]) poly(g, '#f0cf72', x - .2, y, x, y - .2, x + .2, y, x, y + .2);
   rect(g, '#f0cf72', m - .34, -.24, .68, .2);
 }
-/** Bricks and ashes; logs that burn once they are lit. 0,0 is the middle. */
+/** Bricks and ashes; logs that catch fire once they are lit: a small flame on the logs that
+ *  spreads over them in CATCH seconds. 0,0 is the middle. */
+const CATCH = 1.6;
+let cold = -Infinity; // when the logs were last seen unlit
 export function hearth(g, t, got) {
+  if (!got || t < cold) cold = got ? -Infinity : t;
+  const k = got ? Math.min(1, (t - cold) / CATCH) : 0, full = g.globalAlpha;
   rect(g, '#16110f', -1.15, -2, 2.3, 2);
-  for (let r = 0; r < 6; r++) for (let i = 0; i < 5; i++) { const x = Math.max(-1.15, -1.15 + i * .55 - (r % 2) * .27), e = Math.min(1.15, -1.15 + i * .55 - (r % 2) * .27 + .5); if (e > x) rect(g, got ? '#5a2a1c' : '#2c2628', x, -1.96 + r * .32, e - x, .27); }
-  if (got) for (const [c, k] of [['#c9401c', 1], ['#ec7a26', .72], ['#ffd069', .42]]) { const p = [-.75 * k, -.2]; for (let i = 0; i < 7; i++) p.push((-.75 + i * .25) * k, -.25 - k * (i % 2 ? 1.15 : .5) - Math.sin(t * 11 + i * 2.1) * .1 * k); p.push(.75 * k, -.2); poly(g, c, ...p); }
-  else poly(g, '#7d7a7c', -.8, 0, -.4, -.14, .1, -.1, .5, -.16, .85, 0);
+  for (const [c, a] of [['#2c2628', 1], ['#5a2a1c', k]]) if (a) {
+    g.globalAlpha = full * a;
+    for (let r = 0; r < 6; r++) for (let i = 0; i < 5; i++) { const from = -1.15 + i * .55 - (r % 2) * .27, x = Math.max(-1.15, from), e = Math.min(1.15, from + .5); if (e > x) rect(g, c, x, -1.96 + r * .32, e - x, .27); }
+  }
+  g.globalAlpha = full;
+  if (k < 1) poly(g, '#7d7a7c', -.8, 0, -.4, -.14, .1, -.1, .5, -.16, .85, 0);
+  if (k) {
+    // narrow at first and on top of the logs, then wide and from under them
+    const wide = .16 + .84 * k * k, tall = .3 + .7 * k, foot = -.2 - .3 * (1 - k);
+    for (const [c, z] of [['#c9401c', 1], ['#ec7a26', .72], ['#ffd069', .42]]) { const p = [-.75 * z * wide, foot]; for (let i = 0; i < 7; i++) p.push((-.75 + i * .25) * z * wide, foot - .05 - (z * (i % 2 ? 1.15 : .5) + Math.sin(t * 11 + i * 2.1) * .1 * z) * tall); p.push(.75 * z * wide, foot); poly(g, c, ...p); }
+  }
   for (const [x, y, a] of [[-.05, -.18, .06], [.05, -.4, -.14]]) place(g, x, y, 1, () => { rect(g, '#4d2c1c', -.7, -.14, 1.4, .28); rect(g, '#7a4a2c', -.7, -.14, 1.4, .09); poly(g, '#b98254', ...ring(7, .15).map((v, i) => (i % 2 ? v : v + .7))); }, a);
   for (const s of [-1, 1]) { line(g, '#3c3a42', .1, s * .9, 0, s * .9, -.62); poly(g, GOLD, ...ring(8, .11).map((v, i) => (i % 2 ? v - .7 : v + s * .9))); }
   line(g, '#3c3a42', .08, -.95, -.12, .95, -.12);
@@ -99,4 +119,16 @@ export function pane(g) {
 }
 export function carpet(g, { w }) {
   poly(g, '#6c2f42', 0, 0, w, 0, w - .25, .2, .25, .2); poly(g, GOLD, .3, .05, w - .3, .05, w - .4, .1, .4, .1);
+}
+/** Firelight over the whole room: `colour` gives the wall and the furniture more of their own
+ *  colours, `glow` is the warm light round the hearth. Both 0..1. Drawn after all other furniture. */
+export function firelight(g, { w, tall, glow, colour }, t, done, mind) {
+  const lit = mind?.lit ? Math.max(0, Math.min(1, (t - mind.lit) / 2)) : 0; if (!lit) return;
+  const flick = 1 + Math.sin(t * 7.3) * .035 + Math.sin(t * 17.9) * .025, near = [w / 2, -1, .5, w / 2, -1, 11 * flick], full = g.globalAlpha;
+  const wash = (mode, alpha, fill) => { g.globalCompositeOperation = mode; g.globalAlpha = full * Math.min(1, alpha * lit); g.fillStyle = fill; g.fillRect(0, -tall, w, tall); };
+  const round = (...stops) => { const q = g.createRadialGradient(...near); stops.forEach(([at, c]) => q.addColorStop(at, c)); return q; };
+  wash('saturation', colour, '#e06a10');
+  wash('soft-light', glow, round([0, '#ffc070'], [.5, '#ff9a4acc'], [1, '#ff8a3a55']));
+  wash('lighter', glow * flick, round([0, '#ff7a2070'], [.35, '#ff6a1a30'], [1, '#ff5a1000']));
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = full;
 }

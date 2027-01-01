@@ -1,5 +1,5 @@
 // lobby: the furniture drawn for it
-import { antlerAt, cuckoo, cuckooAt, halberdAt } from '../enemies/lobby.js';
+import { antlerAt, cuckoo, halberdAt } from '../enemies/lobby.js';
 import { gaze, line, place, poly, rect, ring, shade } from '../props.js';
 import { ARMOUR, DOOR, DRIPS, RIM, TAU } from '../rooms/lobby-plan.js';
 
@@ -54,7 +54,8 @@ export function armour(g, f, t, done, mind) {
 
 // ---- the grandfather clock and its cuckoo, which strikes twice
 export const CLOCK = 13.2;
-export function clock(g, { w, h }, t) {
+/** bird: where the cuckoo is at a time, the same as its hazard has. */
+export function clock(g, { w, h, bird }, t) {
   const m = w / 2, swing = Math.sin(t * Math.PI) * .17;
   // foot, base, waist
   rect(g, '#4a2818', -.06, -.16, w + .12, .16); facet(g, WOOD, 0, -.95, w, .8, .07); facet(g, '#a2622f', .22, -.8, w - .44, .5, .05);
@@ -74,7 +75,7 @@ export function clock(g, { w, h }, t) {
   // cornice, flat on top
   poly(g, shade(WOOD, -.15), 0, -h + .3, w, -h + .3, w + .1, -h + .12, -.1, -h + .12); rect(g, '#c07a3c', -.12, -h, w + .24, .14); rect(g, '#e0a868', -.12, -h, w + .24, .05);
   // the bird's arm is part of the clock as long as the clock is in view
-  g.translate(-CLOCK, 0); cuckoo(g, cuckooAt(t), t);
+  g.translate(-CLOCK, 0); cuckoo(g, bird(t), t);
 }
 export function moose(g, f, t, done, mind) {
   const both = [1, -1].map((side) => antlerAt(t, mind, side)), warn = Math.max(...both.map((s) => s.warn)), awake = mind?.out ? 1 : Math.min(1, warn * 2), shake = warn * Math.sin(t * 60) * .025;

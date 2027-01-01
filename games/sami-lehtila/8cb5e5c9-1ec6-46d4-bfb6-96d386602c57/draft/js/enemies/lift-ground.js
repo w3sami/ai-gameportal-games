@@ -1,7 +1,7 @@
 // lift-ground: what moves there, when and where, and how it looks
 import { along } from '../motion.js';
-import { eyes, line, place, poly, rect, shade } from '../props.js';
-import { BRASS, SIDEBOARD, LOCKS, PALM, PILE, WARDROBE, TAU, disc } from '../rooms/lift-ground-plan.js';
+import { eyes, line, place, poly, rect, ballRow, shade } from '../props.js';
+import { BRASS, SIDEBOARD, DRIFT, PALM, PILE, WARDROBE, TAU, disc } from '../rooms/lift-ground-plan.js';
 
 // ---- the bags. Each sleeps until he comes near: at `wake` it opens its eyes, at
 // `near` it rears up and snaps at the side he is on. Then it has its mouth full, chews
@@ -18,17 +18,22 @@ export const hungry = (bag, chew) => (mind, him, t) => {
   if (level && Math.abs(d) < bag.near) return { hit: t, side };
   return high > -bag.below && high < 1.8 && Math.abs(d) < bag.wake ? (mind && !mind.side ? mind : { seen: t }) : undefined;
 };
+/** What of a bag bites: the lower half, the lid at its angle and the mouth between them. */
+function jaws({ x, up, side, rear, gape, size }) {
+  const R = -rear * .28, at = (u, v) => { const p = u - .12 * rear, q = v - .12 * rear; return [x + side * size * (p * Math.cos(R) - q * Math.sin(R)), up - size * (p * Math.sin(R) + q * Math.cos(R))]; };
+  const lid = (u, v, a) => { const p = u + .72, q = v + .5; return at(-.72 + p * Math.cos(a) + q * Math.sin(a), -.5 - p * Math.sin(a) + q * Math.cos(a)); }, r = .25 * size;
+  return [...ballRow(at(-.5, -.25), at(.5, -.25), r), ...ballRow(lid(-.5, -.75, gape), lid(.5, -.75, gape), r), ...(gape > .4 ? ballRow(at(-.4, -.6), lid(.15, -.5, gape / 2), r) : [])];
+}
 export const biteAt = (bag, chew) => (t, mind) => {
   const side = mind?.side ?? -1, s = mind?.side ? t - mind.hit : 99, done = SHUT + chew, w = WIDE * bag.size, leap = bag.far - w / 2;
   const out = along(s, [[0, 0], [REARED, -.12], [SNAP, 1], [SHUT + chew * .45, 1], [done - .1, 0], [99, 0]]);
   const flying = s > REARED && s < SNAP, f = (s - REARED) / (SNAP - REARED);
   const drop = along(s, [[0, 0], [REARED, 0], [SNAP, 1], [done - .4, 1], [done - .1, 0], [99, 0]]);
   const x = bag.x + side * out * leap, up = bag.up + (bag.land - bag.up) * drop + (flying ? Math.sin(f * Math.PI) * .3 : 0);
+  const gape = along(s, [[0, .08], [REARED * .7, .95], [REARED, 1.05], [SNAP - .03, .9], [SHUT, 0], [99, 0]]), rear = along(s, [[0, 0], [REARED, 1], [SNAP, -.4], [SHUT + .1, 0], [99, 0]]);
   return {
-    x, up, x0: x, up0: up, w, h: 1.25 * bag.size,
+    x, up, x0: x, up0: up, parts: jaws({ x, up, side, rear, gape, size: bag.size }), gape, rear,
     side, s, bag, out, asleep: !mind, chewing: s > SHUT && s < done, shuffle: s > SHUT + chew * .45 && s < done,
-    gape: along(s, [[0, .08], [REARED * .7, .95], [REARED, 1.05], [SNAP - .03, .9], [SHUT, 0], [99, 0]]),
-    rear: along(s, [[0, 0], [REARED, 1], [SNAP, -.4], [SHUT + .1, 0], [99, 0]]),
     awake: mind ? Math.min(1, (t - (mind.seen ?? -9)) * 6) : 0,
     safe: !(s > REARED * .75 && s < SHUT + .08), vx: flying ? side * 12 : 0, vy: flying ? -3 : 0,
   };
@@ -76,7 +81,7 @@ export function bag(g, s, t) {
 
 /** A round of hops. stops: [x, up, wait, top], top being how high the hop that leaves the
  *  stop rises above the higher of its two ends. Gives where it is at time t and the stop
- *  it left, `wait` while on it and `f` 0..1 while in the air. */
+ *  it left, `wait` while on it and `f` 0..1 while in the air, `land` seconds before it lands. */
 function round(stops, g) {
   const legs = []; let start = 0;
   stops.forEach(([x, up, wait, top], i) => {
@@ -86,7 +91,7 @@ function round(stops, g) {
   return (t) => {
     const at = t % start, l = legs.findLast((q) => at >= q.start), s = at - l.start, a = s - l.wait;
     if (a < 0) return { x: l.x, up: l.up, i: l.i, s, left: -a, f: 0, vx: 0, vy: 0, flying: false };
-    return { x: l.x + (l.tx - l.x) * a / l.fly, up: l.up + l.v * a - g * a * a / 2, i: l.i, s, left: 0, f: a / l.fly, vx: (l.tx - l.x) / l.fly, vy: g * a - l.v, flying: true };
+    return { x: l.x + (l.tx - l.x) * a / l.fly, up: l.up + l.v * a - g * a * a / 2, i: l.i, s, left: 0, f: a / l.fly, vx: (l.tx - l.x) / l.fly, vy: g * a - l.v, flying: true, land: l.fly - a };
   };
 }
 
@@ -94,12 +99,38 @@ function round(stops, g) {
 // sleeps drawn into its shell among the souvenirs, peeps out, and goes for its walk in
 // hops, snapping at every landing: along the sideboard, down on the floor and back
 const TOP = SIDEBOARD[1], PAUSE = .1;
+const CALM = 1.1; // seconds from the fire being gone to the crab going on
+const crabWay = (high, rest) => { const h = [PAUSE, high]; return round([[6.7, TOP, rest, high], [5.75, TOP, ...h], [4.8, TOP, PAUSE, high * .8], [3.6, 0, ...h], [2.75, 0, 1, high], [3.6, 0, PAUSE, .5], [4.8, TOP, ...h], [5.75, TOP, ...h]], 22); };
+/** The crab's own time, which stands still while it hides. Its mind is undefined until it is
+ *  first scared, then { lost, hold, since } while it hides and { lost, hold, back } after:
+ *  `hold` is the time it stops at, the end of the hop it was on. */
+const crabTime = (m, t) => !m ? t : m.since !== undefined ? Math.min(t - m.lost, m.hold) : t < m.back + CALM ? m.hold : t - m.lost;
+/** It fears a burning match that is nearer than `fear` tiles, and comes out when it has gone. */
+export function crabFears(high, rest, fear) {
+  const at = crabWay(high, rest);
+  return (was, him, t) => {
+    const c = crabTime(was, t), q = at(c), hiding = was?.since !== undefined;
+    const near = him.done.has('flame') && Math.hypot(him.x - q.x, him.up - q.up) < fear + (hiding ? 1 : 0);
+    if (near && !hiding) return { lost: t - c, hold: c + (q.flying ? q.land + .001 : 0), since: t };
+    if (!near && hiding && c >= was.hold) return { lost: t + CALM - was.hold, hold: was.hold, back: t };
+    return was;
+  };
+}
+/** What of the crab hurts: the shell, the big claw, the eyes and the raised claw. */
+const shell = ({ x, up, way, tall }) => {
+  const at = (u, v) => ({ x: x + way * (u - .06) / tall, up: up + v * tall });
+  return [{ ...at(-.17, 0), w: .92 / tall, h: .74 * tall }, { ...at(.64, .02), w: .7 / tall, h: .46 * tall }, { ...at(.16, .82), r: .2 }, { ...at(.5, .78), r: .18 }];
+};
 export function crabAt(high, rest) {
-  const h = [PAUSE, high], at = round([[6.7, TOP, rest, high], [5.75, TOP, ...h], [4.8, TOP, PAUSE, high * .8], [3.6, 0, ...h], [2.75, 0, 1, high], [3.6, 0, PAUSE, .5], [4.8, TOP, ...h], [5.75, TOP, ...h]], 22);
-  return (t) => {
-    const q = at(t), still = !q.flying && (q.i === 0 || q.i === 4), peep = still ? Math.max(0, 1 - q.left / .7) : 1;
+  const at = crabWay(high, rest);
+  return (t, m) => {
+    const q = at(crabTime(m, t)), still = !q.flying && (q.i === 0 || q.i === 4), peep = still ? Math.max(0, 1 - q.left / .7) : 1;
+    // how far it is in its shell for fear: in at once, out slowly
+    const hid = !m ? 0 : m.since !== undefined ? Math.min(1, (t - m.since) / .15) : Math.max(0, Math.min(1, 1.4 - (t - m.back) / CALM * 1.4));
+    const afraid = m?.since !== undefined, calming = !!m && !afraid && t < m.back + CALM;
     // it looks where it is going, and turns round while it is in its shell
-    return { ...q, w: 1.05, h: .95, still, out: still ? Math.max(peep, 1 - q.s / .2) : 1, warn: still ? peep : 0, way: q.i < 4 && !(q.i === 0 && still && q.s < .25) ? -1 : q.i === 4 && still && q.s < .25 ? -1 : 1, snap: q.flying ? Math.max(0, 1 - q.f * 3) : still ? 0 : 1, safe: still && q.left > .06 };
+    const way = q.i < 4 && !(q.i === 0 && still && q.s < .25) ? -1 : q.i === 4 && still && q.s < .25 ? -1 : 1, tall = q.flying ? 1 + Math.min(.1, Math.abs(q.vy) * .01) : still || hid > 0 ? 1 : .88;
+    return { ...q, parts: shell({ ...q, way, tall }), tall, still: still || hid > 0, hid, out: (still ? Math.max(peep, 1 - q.s / .2) : 1) * (1 - hid), warn: hid ? .8 : still ? peep : 0, way, snap: hid ? 0 : q.flying ? Math.max(0, 1 - q.f * 3) : still ? 0 : 1, safe: afraid || calming || (still && q.left > .06) };
   };
 }
 const RED = '#e8432c', DARK = '#a3241c', PALE = '#ff8a5c';
@@ -109,7 +140,7 @@ function claw(g, a) {
   g.save(); g.rotate(-a * .6); poly(g, RED, -.1, .04, -.1, -.14, .08, -.24, .3, -.18, .45, -.02, .24, -.05, .06, .03); poly(g, PALE, -.1, -.14, .08, -.24, .3, -.18, .06, -.13); g.restore();
 }
 export function crab(g, s, t) {
-  const o = s.out, stretch = s.flying ? 1 + Math.min(.1, Math.abs(s.vy) * .01) : s.still ? 1 : .88;
+  const o = s.out, stretch = s.tall;
   g.scale(s.way, 1); g.translate(-.06 + s.warn * Math.sin(t * 55) * .02, 0); g.scale(1 / stretch, stretch);
   g.lineJoin = 'round';
   const open = s.snap > .5 ? 0 : .7 + Math.sin(t * 14) * .3;
@@ -128,6 +159,8 @@ export function crab(g, s, t) {
     line(g, '#d9936c', .035, -.58, -.44, -.36, -.4, -.22, -.52); line(g, '#d9936c', .035, -.46, -.24, -.2, -.24, -.02, -.44, .02, -.62);
     poly(g, '#ff8fa0', .22, -.6, .08, -.5, .02, -.26, .1, -.04, .22, -.02, .16, -.2, .16, -.42);
     if (o <= .3) poly(g, '#7a2f3c', .2, -.52, .12, -.4, .1, -.2, .2, -.08, .18, -.24);
+    // one frightened eye in the dark of a wide open shell
+    if (s.hid > .8) { poly(g, '#4a1a28', .24, -.56, .06, -.46, 0, -.28, .08, -.1, .22, -.06); disc(g, '#ffffff', .12, -.32, .115, 8); disc(g, '#2a1a14', .15, -.31, .045, 6); }
   });
   // the arm in front with the big claw
   if (o > 0) { line(g, RED, .11, .14, -.22, .14 + .2 * o, -.16, .14 + .32 * o, -.22); place(g, .14 + .36 * o, -.23, 1.1 * o, () => claw(g, open), s.flying ? -.3 : -.05); }
@@ -142,7 +175,7 @@ export function crab(g, s, t) {
 export const NUT = .44;
 export function nutAt(rest) {
   const at = round([[12.55, PALM[1], rest, 1.1], [13.95, 0, .08, 1.1], [15.35, PILE[1], .08, 1.2], [15.65, WARDROBE[1], .08, 1], [13.6, PALM[1], .08, .6]], 24);
-  return (t) => { const q = at(t), still = !q.flying && q.i === 0; return { ...q, foot: q.up, up: q.up + NUT, r: NUT, still, warn: still ? Math.max(0, 1 - q.left / .8) : 0, safe: still && q.left > .06, turn: q.flying ? q.f * TAU * (q.vx < 0 ? -1 : 1) * (q.i ? 1 : 2) : 0 }; };
+  return (t) => { const q = at(t), still = !q.flying && q.i === 0; return { ...q, foot: q.up, up: q.up + NUT, r: NUT + .02, still, warn: still ? Math.max(0, 1 - q.left / .8) : 0, safe: still && q.left > .06, turn: q.flying ? q.f * TAU * (q.vx < 0 ? -1 : 1) * (q.i ? 1 : 2) : 0 }; };
 }
 export function nut(g, s, t) {
   const squash = s.still ? 1 - s.warn * .12 * (1 + Math.sin(t * 40) * .4) : s.flying ? 1 : .74;
@@ -158,26 +191,33 @@ export function nut(g, s, t) {
   if (open > 0) place(g, 0, -.02, 1.5, () => eyes(g, [0, 0], Math.min(1, open * 1.6)));
 }
 
-// ---- the key: turns in one lock, shoots across the room into the other. It goes
-// over whoever crouches on what is under it
-const LONG = .62, FLY = .85, WARN = .8; // from its middle to its teeth
-export const keyAt = (rest) => (t) => {
-  const half = rest + FLY, n = Math.floor(t / half), s = t - n * half, way = n % 2 ? 1 : -1, [a, b] = way < 0 ? [LOCKS[1], LOCKS[0]] : LOCKS;
-  const from = a[0] + way * LONG, to = b[0] - way * LONG, f = Math.max(0, (s - rest) / FLY), go = f * f * (1.7 - .7 * f);
-  // it came with its teeth first, so it has to turn round before it leaves
-  const face = along(s, [[0, -way], [rest - WARN - .3, -way], [rest - WARN, way], [99, way]]), out = Math.sin(Math.min(1, Math.max(0, (s - (rest - WARN - .3)) / .3)) * Math.PI) * .2;
-  return { x: s < rest ? from + way * out : from + (to - from) * go, up: a[1], w: 1.2, h: .28, way, face, f, s, warn: s > rest - WARN && f === 0 ? (s - rest + WARN) / WARN : 0, twist: s < rest - WARN - .3 ? Math.cos(s * 9) : 1, safe: f === 0, vx: f > 0 ? way * 8 : 0, n };
+// ---- the mask: the third face of the carved pole, off on its own. It drifts from side to
+// side as a sine and bobs as it goes, a whole number of times a round, so that every round is
+// the same. It goes over whoever crouches on what is under it
+const CHIN = .45, BOBS = 5; // CHIN: from its middle down to its teeth
+export const maskAt = (round, bob) => (t) => {
+  const w = t * TAU / round, [a, b, up] = DRIFT, run = Math.sin(w);
+  const x = (a + b) / 2 - (b - a) / 2 * Math.cos(w), mid = up + bob * Math.sin(w * BOBS), rock = Math.cos(w * BOBS), lean = Math.sin(run * .2 + rock * .06);
+  return { x, up: mid - CHIN, parts: [{ x: x + lean * .19, up: mid - .2, w: .98, h: .78 }, { x: x - lean * .4, up: mid - .66, w: .66, h: .5 }], run, rock, vx: (b - a) / 2 * run * TAU / round };
 };
-export function key(g, s, t) {
-  if (s.f > 0) for (const [y, l] of [[-.2, .8], [0, 1.3], [.2, .8]]) line(g, '#ffffff80', .045, -s.way * .7, y, -s.way * (.7 + l), y);
-  g.translate(-s.way * s.warn * .1, s.warn * Math.sin(t * 60) * .035);
-  g.scale(Math.abs(s.face) < .12 ? .12 : s.face, 1);
-  // drawn with its teeth to the right
-  poly(g, '#a86a0a', -.05, -.09, .62, -.09, .62, .09, -.05, .09); rect(g, '#ffd24a', -.05, -.09, .67, .1);
-  g.save(); g.scale(1, Math.abs(s.twist) < .15 ? .15 : s.twist); for (const [x, h] of [[.3, .22], [.46, .3]]) { rect(g, '#c98a14', x, .05, .12, h); rect(g, '#ffe28a', x, .05, .04, h); } g.restore();
-  rect(g, BRASS, .02, -.13, .08, .26);
-  disc(g, '#a86a0a', -.33, 0, .36, 8, .4); disc(g, '#ffc62e', -.35, -.02, .31, 8, .4); disc(g, '#ffe9a0', -.38, -.06, .2, 8, .4);
-  // its tassel trails behind
-  const wave = Math.sin(t * 20) * .06; line(g, '#e0263a', .05, -.64, 0, -.78, .1 + wave); poly(g, '#e0263a', -.78, .02 + wave, -1.02, .04 + wave * 2, -1.04, .26 + wave * 2, -.76, .16 + wave); poly(g, '#ff6a78', -.78, .02 + wave, -1.02, .04 + wave * 2, -1.02, .12 + wave * 2);
-  const open = s.f > 0 ? 1 : s.warn; if (open > 0) place(g, -.35, .01, 1.3, () => eyes(g, [0, 0], Math.min(1, open * 1.6)));
+const TEAL = '#1fb5a0', DEEP = '#0d6f68', LIGHT = '#6fe6cf', BONE = '#fff3d6';
+export function mask(g, s, t) {
+  g.translate(0, -CHIN);
+  const fast = Math.abs(s.run), back = -Math.sign(s.run);
+  if (fast > .5) for (const [y, l] of [[-.35, .5], [0, .8], [.35, .5]]) line(g, '#ffffff70', .05, back * .8, y, back * (.8 + l * fast), y);
+  g.rotate(s.run * .2 + s.rock * .06);
+  // raffia at its cheeks, blown back as it goes
+  for (const d of [-1, 1]) for (let i = 0; i < 3; i++) { const y = -.12 + i * .2, w = Math.sin(t * 14 + i * 2) * .04; poly(g, i % 2 ? '#e0542e' : '#ff8a3c', d * .4, y - .08, d * .4, y + .1, d * .62 - s.run * .3, y + .2 + w); }
+  // the jaw snaps all the way
+  const open = .06 + Math.abs(Math.sin(t * 9)) * .15;
+  poly(g, '#3a0f1c', -.32, .1, .32, .1, .27, .36 + open, -.27, .36 + open);
+  poly(g, DEEP, -.36, .3 + open, -.26, .24 + open, .26, .24 + open, .36, .3 + open, .2, .56 + open, -.2, .56 + open); poly(g, TEAL, -.36, .3 + open, -.26, .24 + open, .08, .24 + open, .02, .56 + open, -.2, .56 + open);
+  for (let i = -1; i <= 1; i++) poly(g, BONE, i * .17 - .07, .27 + open, i * .17, .15 + open, i * .17 + .07, .27 + open);
+  // the face: a brow like a crest, a long nose and a row of teeth
+  poly(g, DEEP, -.5, -.42, -.24, -.58, .24, -.58, .5, -.42, .44, .12, .34, .2, -.34, .2, -.44, .12); poly(g, TEAL, -.5, -.42, -.24, -.58, .1, -.58, .06, .2, -.34, .2, -.44, .12); poly(g, LIGHT, -.5, -.42, -.24, -.58, -.17, -.54, -.4, -.38, -.36, .1, -.44, .12);
+  for (const [x, c] of [[-.2, '#e0542e'], [0, BONE], [.2, '#e0542e']]) poly(g, c, x - .09, -.54, x, -.72, x + .09, -.54, x, -.42);
+  for (const d of [-1, 1]) poly(g, '#e0542e', d * .22, .02, d * .4, -.06, d * .37, .08, d * .22, .12);
+  poly(g, LIGHT, -.05, -.3, .03, -.3, .02, .1, -.13, .1); poly(g, DEEP, .03, -.3, .07, -.3, .13, .1, .02, .1);
+  for (let i = -1.5; i <= 1.5; i++) poly(g, BONE, i * .15 - .07, .16, i * .15 + .07, .16, i * .15 + .04, .28, i * .15 - .04, .28);
+  place(g, 0, -.17, 1.45, () => eyes(g, [0, 0], 1));
 }

@@ -78,6 +78,28 @@ export function urinal(g, { w, h, hat }) {
   rect(g, shade(CHINA, -.1), -.04, -h, w + .08, .17); rect(g, shade(CHINA, .65), -.04, -h, w + .08, .07);
   if (hat) { poly(g, '#b0457f', .16, -1.14, .74, -1.2, .56, -1.84); poly(g, '#d777a8', .16, -1.14, .42, -1.17, .56, -1.84); for (const [x, y] of [[.42, -1.34], [.56, -1.5]]) rect(g, '#d9b45a', x, y, .08, .08); }
 }
+/** The remote control in the middle one, its batteries leaking, and a shine out of the bowl that tells of it. 0,0 is the floor under it.
+ *  In the row and in a thought (carried.js) there is no trash to tell of, and it is drawn without the shine. */
+export function remote(g, t, got, trash) {
+  if (got) return;
+  const LIP = -1.14, pulse = .5 + .5 * Math.sin(t * 2.4), drip = (t * .5) % 1, shines = !!trash?.of;
+  // the shine: rays that turn slowly, and a halo
+  if (shines) {
+  g.save(); g.translate(0, LIP - .35);
+  for (const [r, a] of [[1.15, .1], [.85, .14], [.55, .2]]) { g.save(); g.globalAlpha *= a * (.6 + pulse * .7); poly(g, '#ffe27a', ...ring(18, r * (1 + pulse * .08))); g.restore(); }
+  g.globalAlpha *= .22 + pulse * .2; g.rotate(t * .25);
+  for (let i = 0; i < 8; i++) { g.rotate(TAU / 8); poly(g, '#fff3b0', -.05, -.3, .05, -.3, .16, i % 2 ? -1.35 : -1.05, -.16, i % 2 ? -1.35 : -1.05); }
+  g.restore();
+  }
+  // it stands in the bowl, whose lip hides its lower end
+  g.save(); g.beginPath(); g.rect(-1, LIP - 2, 2, 2); g.clip(); g.translate(0, LIP + .2 - Math.abs(Math.sin(t * 2.4)) * .04); g.rotate(.2);
+  poly(g, '#15171f', -.24, 0, .24, 0, .24, -1.02, -.24, -1.02); poly(g, '#4a5068', -.2, 0, .13, 0, .13, -.98, -.2, -.98); rect(g, '#ff3b46', -.14, -.92, .13, .11);
+  for (let r = 0; r < 3; r++) for (let i = 0; i < 2; i++) rect(g, ['#ffd24a', '#7df0c0', '#ffffff'][r], -.14 + i * .16, -.72 + r * .16, .1, .09);
+  g.restore();
+  poly(g, '#9be23c', .1, LIP, .34, LIP, .3, LIP + .16, .24, LIP + .1, .18, LIP + .24, .13, LIP + .1); if (drip < .7) poly(g, '#9be23c', ...ring(6, .05).map((v, i) => v + (i % 2 ? LIP + .24 + drip * 1.2 : .18)));
+  // glints that go up from it
+  if (shines) for (let i = 0; i < 3; i++) { const k = (t * .45 + i / 3) % 1, x = Math.sin(i * 2.6 + 1) * .5, y = LIP - .5 - k * 1.1, r = .13 * Math.sin(k * Math.PI); poly(g, '#ffffff', x, y - r, x + r * .3, y - r * .3, x + r, y, x + r * .3, y + r * .3, x, y + r, x - r * .3, y + r * .3, x - r, y, x - r * .3, y - r * .3); }
+}
 const paperRoll = (g, x, y) => { g.save(); g.translate(x, y - .25); poly(g, '#a8a3b4', ...ring(10, .25)); poly(g, '#e6e2ee', ...ring(10, .22)); poly(g, '#b98a5a', ...ring(8, .1)); poly(g, '#4a3222', ...ring(8, .065)); g.restore(); };
 /** A shelf with a pile of spare paper; `rolls` is how many lie side by side at the bottom. */
 export function paperShelf(g, { w, rolls, at = .2 }) {

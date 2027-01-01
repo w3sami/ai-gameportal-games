@@ -43,8 +43,8 @@ export function cog(g, n, a, c, spokes = 5) {
 // rope: x of the rails, the height they stop at below and above, and the pulleys
 export const WEIGHTS = { left: 7.4, right: 12.6, low: .45, high: 8.65, w: 1.16, h: 1.55, pulley: 10.72, r: .36 };
 
-// ---- the hub the torn cable whirls round
-export const HUB = { x: 14.7, up: 7.72 };
+// ---- the hub the torn cable whirls round, over who crouches on the wheel below and under who stands on the beam above
+export const HUB = { x: 14.7, up: 8.08 };
 // ---- where the spanner turns cartwheels: its left end at the start, its length, the turns
 export const SPANNER = { x: 2.65, long: 1.2, turns: 2 };
 

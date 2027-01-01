@@ -25,7 +25,7 @@ export const ELBOW = [midOf(AUNT), 2.72];
 export const PIPE = [13.6, 2.35];
 export const BURST = DRESSER.x + DRESSER.w + .45;
 // ---- the sabre comes out of the general's frame level with a standing man's head
-export const HILT = [GENERAL.x + GENERAL.w - .15, topOf(UNCLE) + 1.14];
+export const HILT = [GENERAL.x + GENERAL.w - .15, topOf(UNCLE) + 1.36];
 export const REACH = UNCLE.x + UNCLE.w + .1 - HILT[0];
 // ---- where the boy's chestnut flies from and what it hits on its way [x, height]
 export const FORK = [9.65, 7.85];

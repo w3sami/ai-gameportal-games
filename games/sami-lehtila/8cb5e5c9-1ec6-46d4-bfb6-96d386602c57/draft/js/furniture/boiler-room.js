@@ -23,8 +23,7 @@ export function wall(g, w, h) {
 }
 
 // ---- the boiler. No face on it: the gauge is what one looks at. f.round: its seconds
-/** mind.him: where he hides behind it; the plates turn into a view of that place. */
-export function boiler(g, f, t, done, mind) {
+export function boiler(g, f, t) {
   const { w, h } = f, b = beat(t, f.round), k = pressure(b), hard = smooth((k - .6) / .4), m = w / 2;
   g.save(); g.translate(m + Math.sin(t * 53) * .025 * hard, 0); g.scale(1 + .025 * hard, 1); g.translate(-m, 0);
   for (const x of [.35, w - 1.15]) { poly(g, DARK, x - .1, 0, x + .9, 0, x + .75, -.5, x + .05, -.5); rect(g, '#59656f', x - .1, -.08, 1, .08); }
@@ -40,7 +39,6 @@ export function boiler(g, f, t, done, mind) {
   rect(g, STEEL, 3.32, -1.2, .3, .09);
   g.restore();
   gauge(g, m, -2.95, k, t, hard);
-  if (mind?.him) behind(g, mind.him, w, t);
 }
 const gauge = (g, x, y, k, t, hard) => {
   blob(g, shade(BRASS, -.35), x, y + .04, .98, 14); blob(g, BRASS, x - .02, y, .93, 14); blob(g, '#f6efdf', x, y, .78, 14);
@@ -53,13 +51,6 @@ const gauge = (g, x, y, k, t, hard) => {
     blob(g, '#2b343c', x, y, .1, 8);
   });
 };
-// A look through the plates at the narrow warm place behind the boiler.
-const behind = (g, { x, since }, w, t) => {
-  const k = smooth((t - since) / .2), a = Math.max(.12, x - .95 * k), b = Math.min(w - .12, x + .95 * k), h = 2.05 * k; if (b - a < .3 || h < .3) return;
-  const hole = (d) => [a - d, 0, a - d, -h * .72 - d, a + (b - a) * .22, -h - d, a + (b - a) * .78, -h - d, b + d, -h * .72 - d, b + d, 0];
-  poly(g, '#a8bcc0', ...hole(.07)); g.save(); g.beginPath(); const p = hole(0); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); g.clip();
-  rect(g, '#2a1a1c', a, -h, b - a, h); bricks(g, '#5d3830', .1, w - .1, 0, 2.1, 7); rect(g, '#17101480', a, -h, b - a, h * .3); g.restore();
-};
 
 // ---- in the wall: dull pipes, too dark to look like something to stand on
 function pipes(g) {
@@ -67,7 +58,7 @@ function pipes(g) {
   ways.forEach((way, n) => {
     for (const [k, w] of [[-.4, r * 2], [-.12, r * 1.1]]) { g.lineJoin = 'bevel'; line(g, shade(c, k), w, ...way.flatMap(([x, up]) => [x, -up])); }
     for (const [x, up] of way.slice(1, -1)) { blob(g, shade(c, -.45), x, -up, r * 1.4, 8, .39); blob(g, shade(c, -.1), x, -up, r * .95, 8, .39); }
-    for (const d of n ? [2.6, 5, 8.2] : [3.2, 6.4]) { const q = pipeAt(n, d), u = Math.abs(q.dx) > .5; rect(g, '#2b2024', q.x - (u ? .07 : .34), -q.up - (u ? .34 : .07), u ? .14 : .68, u ? .68 : .14); }
+    for (const d of n ? [5, 9.3] : [3.2, 6.4]) { const q = pipeAt(n, d), u = Math.abs(q.dx) > .5; rect(g, '#2b2024', q.x - (u ? .07 : .34), -q.up - (u ? .34 : .07), u ? .14 : .68, u ? .68 : .14); }
   });
 }
 const dial = (g, x, y, a) => { blob(g, '#2b2024', x, y, .42, 10); blob(g, '#8d7a68', x, y, .33, 10); line(g, '#3a2020', .05, x, y, x + Math.cos(a) * .25, y + Math.sin(a) * .25); };

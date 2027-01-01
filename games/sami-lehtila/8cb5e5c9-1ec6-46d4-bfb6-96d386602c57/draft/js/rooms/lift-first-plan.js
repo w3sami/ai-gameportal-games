@@ -13,9 +13,6 @@ export const facet = (g, c, x, y, w, h, d = .06) => { rect(g, c, x, y, w, h); po
 // ---- the lift's shaft, which stays clear from floor to ceiling
 export const SHAFT = [8.5, 11.5];
 
-// ---- the lift boy's glass case and the two heights it stops at
-export const CASE = { x: 4.4, half: 1, base: .3, tall: 2.95, stops: [0, 4.9], top: 9.3 };
-
 // ---- what one can stand on: [left end, height, width]
 export const CABINET = [6, 2.6, 2];
 export const MASKS = [.5, 4.9, 2.5];
@@ -26,5 +23,9 @@ export const SLAB = [14.75, 4.9, 2.3];
 export const RIGHT = [11.95, 7.1, 2.15];
 export const BONES = [15.7, 9.3, 2.5];
 
-// ---- the vases: middle of the bracket, its height, the way it falls and what it lands on
-export const VASES = [{ x: 6.5, up: 9.5, way: 1, over: LEFT[1], offset: 0 }, { x: 13.5, up: 9.5, way: -1, over: RIGHT[1], offset: 3.1 }];
+// ---- the vases: every level on the way down as [height, where it lands, the edge it
+// leaves by], from the bracket to the floor. near: from where to where he stirs it, at any height
+export const VASES = [
+  { stops: [[9.5, 6.5, 7.12], [LEFT[1], 7.12, 5.5], [MASKS[1], 2.3, 3.25], [CABINET[1], 6.7, 5.55], [0, 5]], near: [3.6, 5.6] },
+  { stops: [[9.5, 13.5, 12.88], [RIGHT[1], 12.88, 14.4], [SLAB[1], 15.7, 14.45], [COLUMN[1], 13.5, 14.95], [0, 15.4]], near: [12.1, 16.9] },
+];

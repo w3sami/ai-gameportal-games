@@ -1,5 +1,5 @@
 // lift-ground: the furniture drawn for it
-import { line, place, poly, rect, rnd, shade } from '../props.js';
+import { callButtons, line, place, poly, rect, rnd, shade } from '../props.js';
 import { BRASS, TAU, disc, facet } from '../rooms/lift-ground-plan.js';
 
 const WOOD = '#8a3f2c', TEAK = '#b0713a', RED = '#b5303c', LEAF = '#3f9a45';
@@ -9,9 +9,7 @@ const rod = (g, x, y, w, h) => { rect(g, shade(BRASS, -.25), x, y, w, h); if (w 
 export function pillar(g, { w, h, button }, t, done) {
   facet(g, '#2f5f66', 0, -h, w, h, .05); for (const x of [.12, .25]) rect(g, BRASS, x, -h + 1, .04, h - 1.9);
   for (const [y, k] of [[-.55, .1], [-h + .3, .1], [-h + .75, .04]]) facet(g, BRASS, -k, y, w + k * 2, y === -.55 ? .55 : .4, .05);
-  if (!button) return;
-  facet(g, BRASS, .02, -1.95, w - .04, .72, .04); const lit = done?.has('power') && Math.sin(t * 2.4) > .3;
-  poly(g, lit ? '#ffe9a8' : '#5a3a20', w / 2 - .1, -1.65, w / 2 + .1, -1.65, w / 2, -1.83); poly(g, '#5a3a20', w / 2 - .1, -1.52, w / 2 + .1, -1.52, w / 2, -1.34);
+  if (button) callButtons(g, w, t, done);
 }
 
 // ---- the sideboard: holiday things have been stuffed in its drawers, and on it
@@ -53,30 +51,96 @@ export function keepsakes(g, { w, h }) {
   facet(g, shade(WOOD, .12), -.1, -h, w + .2, .2, .04); rect(g, shade(WOOD, .6), -.1, -h, w + .2, .05);
 }
 
-// ---- the carved pole they would not leave behind: a glum face on a merry one, and
-// a pair of wings to stand on
-export function pole(g, { w, h }) {
-  const m = w / 2, A = TEAK, B = shade(TEAK, -.3), C = shade(TEAK, .3), D = shade(TEAK, -.6);
-  facet(g, shade(WOOD, -.25), m - .72, -.24, 1.44, .24, .05);
-  const block = (y, k, r) => { poly(g, B, m - r, y, m - r - .06, y - k * .5, m - r, y - k, m + r, y - k, m + r + .06, y - k * .5, m + r, y); poly(g, A, m - r, y, m - r - .06, y - k * .5, m - r, y - k, m + r * .35, y - k, m + r * .35, y); poly(g, C, m - r, y, m - r - .06, y - k * .5, m - r, y - k, m - r + .13, y - k, m - r + .1, y); };
-  const face = (y, glum, c) => {
-    for (const d of [-1, 1]) { poly(g, D, m + d * .08, y - .95, m + d * .5, y - (glum ? .82 : 1.02), m + d * .46, y - .68, m + d * .12, y - .68); poly(g, '#f0e2c0', m + d * .15, y - .87, m + d * .42, y - .85, m + d * .38, y - .73, m + d * .17, y - .73); disc(g, '#2a1a14', m + d * .27, y - .79, .055, 6); poly(g, c, m + d * .06, y - 1.02, m + d * .54, y - (glum ? .9 : 1.12), m + d * .54, y - (glum ? .98 : 1.2), m + d * .06, y - 1.13); }
-    poly(g, C, m - .08, y - .95, m + .04, y - .95, m + .17, y - .5, m - .17, y - .5); poly(g, B, m + .02, y - .95, m + .08, y - .95, m + .17, y - .5, m + .04, y - .5);
-    const s = glum ? -.1 : .1; poly(g, D, m - .42, y - .36 - s, m, y - .4 + s * .3, m + .42, y - .36 - s, m + .36, y - .14, m - .36, y - .14); for (let i = -2; i <= 2; i++) rect(g, '#f0e2c0', m + i * .14 - .055, y - .33 + (glum ? .02 : 0), .11, .11);
+// ---- the carved pole they would not leave behind: a glum face on a merry one, on
+// their backs the other way round, and a pair of wings under the shelf one stands on.
+// They are three pieces on one axle. The one he touches as he goes past turns, and it
+// stays as it stops. The shelf and the foot stay still
+const FULL = 9, TOUCH = .25, MIDDLE = .65; // how fast he runs; how near the pole's middle he touches it; from his feet to his middle
+const TOPS = [1.77, 3.25]; // where the lowest piece ends, and the one on it
+/** How far a piece has turned at time t, in radians. p: { from, by, at, long }: it slows down evenly over `long` seconds. */
+const turnAt = (p, t) => (p ? p.from + p.by * (1 - (1 - Math.max(0, Math.min(1, (t - p.at) / p.long))) ** 2) : 0);
+const speedAt = (p, t) => (p && t < p.at + p.long ? 2 * p.by / p.long * (1 - Math.max(0, t - p.at) / p.long) : 0);
+/** Turns the piece at the height of his middle as he goes past the pole: `turns` times round at a full run and less
+ *  when slower, in `long` seconds. The side near him goes his way, and a piece that already goes faster that way goes on. */
+export const turning = ([x, high, w], turns, long) => (was, him, t) => {
+  const s = was ?? { pieces: [] }, m = x + w / 2, dt = t - (s.t ?? t), step = him.x - (s.x ?? him.x), now = { ...s, x: him.x, t };
+  if (him.behind || him.up > high - .3 || !step || Math.abs(step) > 1 || Math.min(s.x, him.x) > m + TOUCH || Math.max(s.x, him.x) < m - TOUCH) return now;
+  const up = him.up + MIDDLE, i = TOPS.filter((top) => up > top).length, by = Math.max(-1, Math.min(1, step / Math.max(dt, .001) / FULL)) * turns * TAU, p = s.pieces[i], speed = speedAt(p, t);
+  if (speed * by > 0 && Math.abs(speed) > Math.abs(2 * by / long)) return now;
+  now.pieces = [0, 1, 2].map((k) => (k === i ? { from: turnAt(p, t) % TAU, by, at: t, long } : s.pieces[k]));
+  return now;
+};
+/** What is heard of the pole, as a hazard that never hurts: each piece clicks over `notches` notches a turn, so the clicks
+ *  come as fast as it turns. highs: how high the pieces sound in hertz, from the lowest up. Time goes in spans of SPAN
+ *  seconds, and `clicks` has those of span n, which begins LEAD seconds late so that a picture is drawn before it:
+ *  { wait, high, fast }, seconds from now and 0..1 of the fastest. */
+export const clatterAt = ([x, high, w], highs, notches) => (t, s) => {
+  const n = Math.floor(t / SPAN), from = n * SPAN + LEAD, clicks = [];
+  (s?.pieces ?? []).forEach((p, i) => {
+    if (!p?.by) return;
+    const step = TAU / notches, a = turnAt(p, from), b = turnAt(p, from + SPAN), way = Math.sign(p.by);
+    for (let k = way > 0 ? Math.floor(a / step) + 1 : Math.ceil(a / step) - 1; way > 0 ? k * step <= b : k * step >= b; k += way) {
+      const at = p.at + p.long * (1 - Math.sqrt(Math.max(0, 1 - (k * step - p.from) / p.by)));
+      clicks.push({ wait: Math.max(0, at - t), high: highs[i] * (k % 2 ? 1 : 1.04), fast: Math.min(1, Math.abs(speedAt(p, at)) / 15) });
+    }
+  });
+  return { x, up: 0, w, h: high, safe: true, n, clicks };
+};
+const SPAN = .08, LEAD = .034; // SPAN is longer than the .06 s in which a sound is not begun anew (audio.js)
+const SIDES = 8, GREEN = '#3f8a7a', BONE = '#f0e2c0', DARK = shade(TEAK, -.6);
+/** How a surface that looks a radians away from the front is lit: the light comes from the left. */
+const lit = (c, a) => shade(c, -.06 - .34 * Math.sin(a));
+export function pole(g, { w, h }, t, done, s) {
+  const m = w / 2; let turn = 0; // of the piece being drawn
+  // what is carved lies on a round of radius r: u is how far it is from the middle of its face, back: 1 on the back
+  const on = (r, back) => { const a0 = turn + back * Math.PI; return (u, y, out = 0) => { const a = Math.asin(u / r) + a0; return [m + Math.sin(a) * (r + out), y, Math.cos(a)]; }; };
+  // a flat piece of carving, cut off where the wood turns away
+  const carve = (c, r, back, ...p) => {
+    const w0 = turn + back * Math.PI, a0 = Math.atan2(Math.sin(w0), Math.cos(w0)), q = []; let seen = false;
+    for (let i = 0; i < p.length; i += 2) { const a = Math.asin(p[i] / r) + a0; if (Math.abs(a) < Math.PI / 2) seen = true; q.push(m + r * Math.sin(Math.max(-Math.PI / 2, Math.min(Math.PI / 2, a))), p[i + 1]); }
+    if (seen && Math.cos(a0) > -.7) poly(g, lit(c, a0 * .6), ...q);
   };
-  block(-.24, 1.45, .6); face(-.34, false, '#3f8a7a'); rect(g, RED, m - .62, -1.76, 1.24, .12);
-  block(-1.76, 1.4, .55); face(-1.82, true, RED); rect(g, '#3f8a7a', m - .57, -3.24, 1.14, .1);
-  block(-3.24, 1.2, .5);
-  for (let i = 0; i < 3; i++) poly(g, [BRASS, RED, '#3f8a7a'][i], m - .4, -3.4 - i * .3, m, -3.56 - i * .3, m + .4, -3.4 - i * .3, m + .4, -3.52 - i * .3, m, -3.68 - i * .3, m - .4, -3.52 - i * .3);
-  for (const d of [-1, 1]) for (let i = 0; i < 4; i++) poly(g, [A, RED, C, '#3f8a7a'][i], m + d * .2, -h + .1, m + d * (.36 + i * .17), -h + .1, m + d * (.4 + i * .15), -h + .95 - i * .17, m + d * .26, -h + .7);
-  facet(g, A, -.04, -h, w + .08, .26, .05); rect(g, shade(A, .55), -.04, -h, w + .08, .055);
-}
-
-// ---- the lock at either end of the key's way. 0,0 is its keyhole
-export function lock(g, { way }) {
-  g.scale(way, 1);
-  poly(g, shade(BRASS, -.4), -.3, -.62, 0, -.8, .3, -.62, .3, .58, 0, .78, -.3, .58); poly(g, BRASS, -.25, -.58, 0, -.74, .25, -.58, .25, .54, 0, .72, -.25, .54); poly(g, shade(BRASS, .35), -.25, -.58, 0, -.74, 0, .72, -.25, .54);
-  disc(g, '#2a1a14', 0, -.03, .14, 8); poly(g, '#2a1a14', -.06, 0, .06, 0, .11, .3, -.11, .3); for (const y of [-.52, .5]) disc(g, shade(BRASS, -.45), 0, y, .05, 6);
+  // a piece with eight sides, `out` wider in the middle
+  const block = (y, k, r, wood = TEAK, out = .06) => { for (let i = 0; i < SIDES; i++) {
+    const a = turn + i * TAU / SIDES, d = Math.PI / SIDES; if (Math.cos(a) < -.35) continue;
+    const x = (b, r) => m + r * Math.sin(b), c = lit(wood, a), l = Math.sin(a - d), e = Math.sin(a + d); if (Math.cos(a - d) < 0 && Math.cos(a + d) < 0 || e <= l) continue;
+    const R = (r) => r / Math.cos(d) * .94; poly(g, c, x(a - d, R(r)), y, x(a - d, R(r + out)), y - k * .5, x(a - d, R(r)), y - k, x(a + d, R(r)), y - k, x(a + d, R(r + out)), y - k * .5, x(a + d, R(r)), y);
+  } };
+  // what stands out of the wood: a nose, seen from the side as he turns away
+  const nose = (y, r, back) => {
+    const at = on(r, back), [lx, , lz] = at(-.17, 0), [rx, , rz] = at(.17, 0), [tx, , tz] = at(0, 0, .04), [px, , pz] = at(0, 0, .24); if (pz < -.35) return;
+    const a = turn + back * Math.PI, sides = [[lx, a - 1], [rx, a + 1]]; if (Math.sin(a) < 0) sides.reverse();
+    for (const [x, b] of sides) poly(g, lit(shade(TEAK, .16), b), tx, y - .97, px, y - .5, x, y - .5);
+  };
+  const face = (y, r, glum, c, back) => {
+    const k = (...a) => carve(a[0], r, back, ...a.slice(1));
+    for (const d of [-1, 1]) {
+      k(DARK, d * .08, y - .95, d * .5, y - (glum ? .82 : 1.02), d * .46, y - .68, d * .12, y - .68); k(BONE, d * .15, y - .87, d * .42, y - .85, d * .38, y - .73, d * .17, y - .73);
+      k('#2a1a14', d * .22, y - .84, d * .32, y - .84, d * .32, y - .74, d * .22, y - .74); k(c, d * .06, y - 1.02, d * .5, y - (glum ? .9 : 1.12), d * .5, y - (glum ? .98 : 1.2), d * .06, y - 1.13);
+    }
+    const s = glum ? -.1 : .1; k(DARK, -.42, y - .36 - s, 0, y - .4 + s * .3, .42, y - .36 - s, .36, y - .14, -.36, y - .14); for (let i = -2; i <= 2; i++) { const x = i * .14 - .055, v = y - .33 + (glum ? .02 : 0); k(BONE, x, v, x + .11, v, x + .11, v + .11, x, v + .11); }
+    nose(y, r, back);
+  };
+  // a wing is a board that stands out to one side
+  const wing = (d) => {
+    const c = Math.cos(turn), q = Math.sin(turn), thick = .09, X = (u, z) => m + d * u * c + z * q;
+    for (let i = 0; i < 4; i++) {
+      const p = [[.2, -h + .1], [.36 + i * .17, -h + .1], [.4 + i * .15, -h + .95 - i * .17], [.26, -h + .7]], tone = [TEAK, RED, shade(TEAK, .3), GREEN][i], near = c >= 0 ? thick : -thick;
+      p.forEach(([u, y], j) => { const [v, z] = p[(j + 1) % 4]; poly(g, shade(tone, -.35), X(u, -thick), y, X(v, -thick), z, X(v, thick), z, X(u, thick), y); });
+      poly(g, lit(tone, Math.asin(c >= 0 ? q : -q) * .6), ...p.flatMap(([u, y]) => [X(u, near), y]));
+    }
+  };
+  facet(g, shade(WOOD, -.25), m - .72, -.24, 1.44, .24, .05);
+  rect(g, DARK, m - .26, -h + .2, .52, h - .4); rect(g, shade(TEAK, -.4), m - .26, -h + .2, .14, h - .4); // the axle
+  for (const [i, y, k, r, c, eyes] of [[0, -.32, 1.26, .6, RED, -.34], [1, -1.86, 1.2, .55, GREEN, -1.82]]) {
+    turn = turnAt(s?.pieces[i], t); block(y, k, r); block(y - k, .1, r + .05, c, 0);
+    for (const back of [0, 1]) face(eyes, r, i !== back, i ? RED : GREEN, back);
+  }
+  turn = turnAt(s?.pieces[2], t); const hind = Math.sin(turn) > 0 ? 1 : -1; // the wing that points away from us
+  wing(hind); block(-3.34, 1.1, .5);
+  for (const back of [0, 1]) for (let i = 0; i < 3; i++) carve([BRASS, RED, GREEN][i], .5, back, -.4, -3.4 - i * .3, 0, -3.56 - i * .3, .4, -3.4 - i * .3, .4, -3.52 - i * .3, 0, -3.68 - i * .3, -.4, -3.52 - i * .3);
+  wing(-hind);
+  facet(g, TEAK, -.04, -h, w + .08, .26, .05); rect(g, shade(TEAK, .55), -.04, -h, w + .08, .055);
 }
 
 // ---- a shelf of presents that were never given
@@ -150,12 +214,13 @@ export function pile(g, { w, h }) {
   rect(g, shade('#a8743c', .55), 0, -h, w, .06);
 }
 
-// ---- a pair of skis on ropes makes a shelf, with a straw hat hanging from it
+// ---- the roof rack hangs from ropes with a pair of skis strapped under it, and a straw hat
+// from their end. The game draws the rack itself: a slab .4 thick from 0 down
 export function skis(g, { w }) {
-  for (const x of [.4, w - .45]) line(g, '#c9b48a', .06, x, -2.45, x, .3);
-  for (const [y, c] of [[.15, '#a8503c'], [0, '#d98a3c']]) { poly(g, shade(c, -.25), -.05, y + .13, -.05, y, w - .15, y, w + .12, y - .22, w + .2, y - .2, w + .02, y + .13); rect(g, shade(c, .35), -.05, y, w - .1, .05); }
-  for (const x of [.4, w - .45]) rect(g, '#c9b48a', x - .05, -.02, .1, .33);
-  place(g, w - .95, .3, 1, () => { poly(g, shade('#e6c878', -.25), -.5, .5, -.2, .3, .2, .3, .5, .5, .2, .58, -.2, .58); poly(g, '#e6c878', -.24, .4, -.17, .06, .17, .06, .24, .4); poly(g, '#f6e2a4', -.24, .4, -.17, .06, -.02, .06, -.04, .4); rect(g, RED, -.24, .3, .48, .1); });
+  for (const x of [.4, w - .45]) line(g, '#c9b48a', .06, x, -2.45, x, .1);
+  place(g, w - .95, .68, 1, () => { poly(g, shade('#e6c878', -.25), -.5, .5, -.2, .3, .2, .3, .5, .5, .2, .58, -.2, .58); poly(g, '#e6c878', -.24, .4, -.17, .06, .17, .06, .24, .4); poly(g, '#f6e2a4', -.24, .4, -.17, .06, -.02, .06, -.04, .4); rect(g, RED, -.24, .3, .48, .1); });
+  for (const [y, x, c] of [[.62, .12, '#a8503c'], [.48, 0, '#d98a3c']]) { poly(g, shade(c, -.25), x + .3, y, w - .1, y, w - .1, y + .14, x + .3, y + .14, x - .02, y + .32, x, y + .16); rect(g, shade(c, .3), x + .3, y, w - .4 - x, .05); }
+  for (const x of [1.1, w - 1.7]) { rect(g, '#3a3036', x, .4, .14, .4); rect(g, '#c9b48a', x + .03, .54, .08, .1); }
 }
 export const WALL = {
   paper: ['#b9584e', '#c46459', '#e09a7a'], panel: ['#e2bd72', '#24505a', '#1d434d', '#356a74', '#152f38'],

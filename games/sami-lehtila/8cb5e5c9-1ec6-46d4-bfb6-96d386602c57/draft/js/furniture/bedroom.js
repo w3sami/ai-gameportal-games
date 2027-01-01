@@ -1,5 +1,5 @@
 // bedroom: the furniture drawn for it, and the goldfish bowl
-import { line, place, poly, rect, shade } from '../props.js';
+import { THINGS_GREY, greyed, line, place, poly, rect, shade } from '../props.js';
 import { BED, CHEST, GLASS, GOLD, STAND, WALNUT, disc, slab } from '../rooms/bedroom-plan.js';
 
 const CREAM = '#efe5d2', PLUM = '#7b4a78', TEAL = '#4f8a8f', ROSE = '#c9808c';
@@ -7,30 +7,53 @@ function board(g, w) {
   for (const x of [.3, w - .42]) { poly(g, shade(GOLD, -.35), x, .15, x + .12, .15, x + .12, .5, x + .04, .62); }
   slab(g, WALNUT, 0, 0, w, .18, .05); rect(g, GOLD, .05, .13, w - .1, .04);
 }
-// ---- the four-poster. Its springs feel him land: the mind is where and when he did
+// ---- the four-poster. Its springs feel him land, and not when he comes up through them:
+// the mind is where and when he did and how hard, 0..1, by the height `peak` he fell from
+const TREMBLE = 1.3, FULL = 3;
 export const sprung = (mind, him, t) => {
-  const on = him.x > BED.x - .2 && him.x < BED.x + BED.w + .2 && him.up > BED.up - .05 && him.up < BED.up + .4;
-  if (on && !(t - mind?.hit < .3)) return { hit: t, x: him.x };
-  return mind && t - mind.hit < 1 ? mind : undefined;
+  const near = him.x > BED.x - .4 && him.x < BED.x + BED.w + .4 && him.up > BED.up - .01;
+  if (near && him.up < BED.up + .01) return mind?.on ? mind : { hit: t, x: him.x, hard: Math.sqrt(Math.min(1, Math.max(.05, ((mind?.peak ?? BED.up) - BED.up) / FULL))), on: true };
+  if (near) return { ...mind, on: false, peak: Math.max(mind?.on ? 0 : mind?.peak ?? 0, him.up) };
+  return mind && t - mind.hit < TREMBLE ? { ...mind, on: false, peak: undefined } : undefined;
 };
-export function fourPoster(g, { w, h }, t, done, mind) {
-  const s = mind ? t - mind.hit : 9, dip = .5 * Math.exp(-4.5 * s) * Math.cos(s * 17), at = mind ? mind.x - BED.x : w / 2, top = -BED.up;
-  const sag = (x) => dip * Math.max(0, 1 - Math.abs(x - at) / 1.7) ** 1.5;
-  // the back curtain and what is dark behind and below
-  rect(g, '#4b2c48', .2, -h + .2, w - .4, h - BED.up); for (let x = .3; x < w - .3; x += .55) poly(g, '#5b3757', x, -h + .2, x + .27, -h + .2, x + .22, top, x + .05, top);
-  rect(g, '#150f1c', .15, -1.1, w - .3, 1.1);
-  // headboard, padded and buttoned
-  poly(g, WALNUT, .15, top + .3, .15, -3.3, .5, -3.7, .85, -3.3, .85, top + .3); poly(g, ROSE, .28, top, .28, -3.2, .5, -3.42, .72, -3.2, .72, top); for (const y of [-2.9, -2.4, -1.98]) disc(g, GOLD, .5, y, .05, 6);
-  // the mattress and the quilt over it, both giving way under him
-  const n = 20, edge = (from, to, up) => Array.from({ length: n + 1 }, (_, i) => { const x = from + (to - from) * i / n; return [x, up + sag(x)]; });
-  poly(g, CREAM, ...edge(.2, w - .2, top + .03).flat(), w - .2, -1.02, .2, -1.02);
-  poly(g, PLUM, ...edge(1.7, w - .18, top).flat(), w - .18, -.9, 1.7, -.9);
-  poly(g, shade(PLUM, .3), ...edge(1.7, w - .18, top).flat(), ...edge(1.7, w - .18, top + .13).reverse().flat());
+const TOP = -BED.up;
+/** What hangs behind the mattress. */
+function backCurtain(g, w, h) { rect(g, '#4b2c48', .2, -h + .2, w - .4, h - 1.1); for (let x = .3; x < w - .3; x += .55) poly(g, '#5b3757', x, -h + .2, x + .27, -h + .2, x + .22, -1.1, x + .05, -1.1); }
+/** The mattress, the quilt and the pillow. sag(x): how far the top has given way at x; hop: how high the pillow flies. */
+function bedding(g, w, sag = () => 0, hop = 0, pillow = true) {
+  const n = 24, edge = (from, to, up) => Array.from({ length: n + 1 }, (_, i) => { const x = from + (to - from) * i / n; return [x, up + sag(x)]; });
+  poly(g, CREAM, ...edge(.2, w - .2, TOP + .03).flat(), w - .2, -1.02, .2, -1.02);
+  poly(g, PLUM, ...edge(1.7, w - .18, TOP).flat(), w - .18, -.9, 1.7, -.9);
+  poly(g, shade(PLUM, .3), ...edge(1.7, w - .18, TOP).flat(), ...edge(1.7, w - .18, TOP + .13).reverse().flat());
   for (let x = 2.05; x < w - .4; x += .62) { const y = -1.24 + sag(x) * .5; poly(g, shade(PLUM, .45), x, y - .14, x + .12, y, x, y + .14, x - .12, y); }
-  poly(g, ROSE, ...edge(1.62, 1.95, top - .02).flat(), 1.95, -.9, 1.62, -.9);
-  poly(g, '#ffffff', .75, top + .02 + sag(1), .7, top - .3, 1.1, top - .42, 1.62, top - .3, 1.7, top + .02 + sag(1.6)); poly(g, '#cfc5bd', 1.2, top + .02 + sag(1.2), 1.4, top - .36, 1.62, top - .3, 1.7, top + .02 + sag(1.6));
-  // springs peep out below the frame
+  poly(g, ROSE, ...edge(1.62, 1.95, TOP - .02).flat(), 1.95, -.9, 1.62, -.9);
+  if (pillow) place(g, 1.2, TOP + .02 + sag(1.2) - hop, 1, () => { poly(g, '#ffffff', -.45, 0, -.5, -.32, -.1, -.44, .42, -.32, .5, 0); poly(g, '#cfc5bd', 0, 0, .2, -.38, .42, -.32, .5, 0); }, hop * .5);
   slab(g, WALNUT, .1, -1.12, w - .2, .22, .05);
+}
+const heldAt = (x) => Math.min(1, Math.max(0, x - .1) / .5, Math.max(0, BED.w - .1 - x) / .5);
+/** The bed while it trembles: the renderer's light edge of the level is straight, so all
+ *  that moves is drawn over it here, with an edge that bends. At rest nothing is drawn. */
+export const tremblingAt = (t, mind) => ({ x: BED.x, up: 0, w: .1, h: .1, safe: true, s: mind?.hit === undefined ? 99 : t - mind.hit, at: (mind?.x ?? 0) - BED.x, hard: mind?.hard ?? 0 });
+export function trembling(g, { s, at, hard }) {
+  if (s >= TREMBLE) return;
+  const { w } = BED, dip = .62 * hard * Math.min(1, s / .04) * Math.exp(-3 * s) * Math.cos(s * 13) * Math.min(1, (TREMBLE - s) / .3);
+  softTop(g, (x) => dip * Math.max(0, 1 - Math.abs(x - at) / 2.6) ** 1.4, Math.max(0, Math.sin(Math.min(1, s / .55) * Math.PI)) * .45 * hard); // it bends most where he landed
+}
+/** The top of the bed over the straight one, bent: `give(x)` says how far down it is at x of the bed, and `hop` how high the pillow is. Both of its ends are held. */
+export function softTop(g, give, hop = 0) {
+  const { w, roof } = BED, sag = (x) => give(x) * heldAt(x);
+  g.save(); g.beginPath(); g.rect(.26, TOP - 1.1, w - .52, 1.97); g.clip();
+  greyed(THINGS_GREY, () => { g.save(); g.beginPath(); g.rect(0, TOP - .02, w, .7); g.clip(); backCurtain(g, w, roof); g.restore(); bedding(g, w, sag, hop); });
+  const n = 30, curve = (up) => Array.from({ length: n + 1 }, (_, i) => { const x = .1 + (w - .2) * i / n; return [x, TOP + sag(x) + up]; });
+  poly(g, '#0c0a12a0', ...curve(.1).flat(), ...curve(.17).reverse().flat()); poly(g, '#f6e7c4', ...curve(0).flat(), ...curve(.1).reverse().flat());
+  g.restore();
+}
+export function fourPoster(g, { w, h }, t, done, mind) {
+  backCurtain(g, w, h); rect(g, '#150f1c', .15, -1.1, w - .3, 1.1);
+  // headboard, padded and buttoned
+  poly(g, WALNUT, .15, TOP + .3, .15, -3.3, .5, -3.7, .85, -3.3, .85, TOP + .3); poly(g, ROSE, .28, TOP, .28, -3.2, .5, -3.42, .72, -3.2, .72, TOP); for (const y of [-2.9, -2.4, -1.98]) disc(g, GOLD, .5, y, .05, 6);
+  bedding(g, w, undefined, 0, !(mind && t - mind.hit < TREMBLE)); // in the air the pillow is drawn by trembling()
+  // springs peep out below the frame
   for (let x = .5; x < w - .3; x += .5) poly(g, x % 1 ? '#d9b45a' : '#c09a44', x - .25, -.9, x + .25, -.9, x, -.72);
   // posts turned on a lathe, and the roof
   for (const x of [0, w - .26]) {
@@ -104,12 +127,8 @@ export function gardenWindow(g, { w, h }) {
 /** A striped hatbox, its lid 0.6 up. */
 function hatbox(g, x, y, w, h, c) { slab(g, c, x, y - h, w, h, .04); for (let i = .1; i < w - .1; i += .24) rect(g, shade(c, .4), x + i, y - h + .1, .09, h - .1); slab(g, shade(c, -.2), x - .05, y - h - .02, w + .1, .16, .03); line(g, GOLD, .04, x + w / 2 - .12, y - h - .12, x + w / 2, y - h - .03, x + w / 2 + .12, y - h - .12); }
 export function hatShelf(g, { w }) { board(g, w); hatbox(g, .15, 0, .95, .5, ROSE); hatbox(g, .28, -.5, .7, .38, TEAL); }
-/** Scent bottles with a puffer. */
-export function scentShelf(g, { w }) {
-  board(g, w);
-  for (const [x, r, c] of [[.4, .22, ROSE], [.92, .17, TEAL]]) { poly(g, c, x - r, 0, x - r * 1.2, -r * 1.4, x - r * .4, -r * 2.2, x + r * .4, -r * 2.2, x + r * 1.2, -r * 1.4, x + r, 0); poly(g, shade(c, .4), x - r, 0, x - r * 1.2, -r * 1.4, x - r * .4, -r * 2.2, x - r * .2, 0); rect(g, GOLD, x - .05, -r * 2.2 - .12, .1, .13); }
-  line(g, GOLD, .04, .4, -.56, .1, -.6); disc(g, PLUM, .06, -.58, .11, 8);
-}
+/** Bare, so that the trash on it stands out. */
+export function wallShelf(g, { w }) { board(g, w); }
 /** An alarm clock and a pile of books. */
 export function clockShelf(g, { w }) {
   board(g, w); [[.8, PLUM], [.7, TEAL], [.76, GOLD]].forEach(([bw, c], i) => slab(g, c, w - .15 - bw + i * .03, -.17 - i * .17, bw, .17, .03));

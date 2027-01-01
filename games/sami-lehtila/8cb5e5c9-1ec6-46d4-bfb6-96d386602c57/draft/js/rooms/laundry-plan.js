@@ -18,6 +18,6 @@ export const DOORS = [0, 1, 2, 3].map((n) => {
 export const LINES = { up: 8.4, ends: [[2.4, 9.3], [10.9, 17.7]] };
 export const TABLE = { x: 12.5, w: 3.4, h: 2.4 };
 // `mouth`: how high its rollers meet; the sheet flies out of them to the left
-export const MANGLE = { x: 16.05, w: 1.9, h: 4.4, mouth: 3.66 };
+export const MANGLE = { x: 16.05, w: 1.9, h: 4.67, mouth: 3.93 };
 export const TOWELS = { x: 2.1, w: 2.5, up: 4.2 };
 export const SOAPS = { x: 12.3, w: 2.6, up: 6.6 };

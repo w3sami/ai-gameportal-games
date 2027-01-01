@@ -15,15 +15,16 @@ export const SHAFT = [8.5, 11.5];
 export const SIDEBOARD = [4.3, 2.3, 3.6];
 export const KEEPSAKES = [5.2, 4.9, 2.7];
 export const POLE = [1.75, 4.9, 1.7];
-export const PRESENTS = [.9, 7.4, 2.5];
+export const PRESENTS = [.9, 7.7, 2.5];
 export const SURFBOARD = [4.6, 9.4, 3];
 export const PILE = [15, 2.3, 2.8];
 export const WARDROBE = [14.9, 4.8, 3];
 export const PALM = [11.95, 7, 2.5];
 export const SKIS = [15.4, 9, 4.35];
 
-// ---- the two locks the key flies between: [x of the keyhole, height]
-export const LOCKS = [[.72, 6.12], [7.78, 6.12]];
+// ---- the way of the mask: from x to x, and the height of its middle. Its chin goes over who
+// crouches on the pole or the keepsakes, and its brow stays under who stands on the presents
+export const DRIFT = [.8, 7.4, 6.96];
 
 // ---- the bags that bite. x, up: where it sits; land: the height it bites at; far: how
 // far from x its teeth reach; near: how close he may come; wake: how far off it

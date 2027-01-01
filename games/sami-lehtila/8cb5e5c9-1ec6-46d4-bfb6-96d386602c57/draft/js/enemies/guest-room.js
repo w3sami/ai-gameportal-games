@@ -1,5 +1,5 @@
 // guest room: what moves there, when and where, and how it looks
-import { eyes, greyed, line, place, poly, rect, shade, THINGS_GREY } from '../props.js';
+import { ballRow, eyes, greyed, line, place, poly, rect, shade, THINGS_GREY } from '../props.js';
 import { BED, BRASS, LEATHER, LINEN, LUGGAGE, clamp, disc, slab, smooth } from '../rooms/guest-room-plan.js';
 
 const INK = '#1a1018', QUILT = '#e2563f';
@@ -14,8 +14,8 @@ export const bedAt = (rest, flight) => (t) => {
   const { creak, out } = bedClock(t, rest, flight), fly = out > 0;
   const lift = !fly ? 0 : out < SNAP ? (out / SNAP) ** 1.7 : out < flight - LOWER ? 1 : 1 - smooth((out - flight + LOWER) / LOWER);
   const a = lift * Math.PI / 2, c = Math.cos(a), n = Math.sin(a), snaps = fly && out < SNAP + .05;
-  // the row of balls lies along the upper side of the mattress
-  const parts = [.7, 1.3, 1.9, 2.5, 3.1, 3.7].map((d) => ({ x: BED.x + d * c - .15 * n, up: BED.up + d * n + .15 * c, r: .36 }));
+  // the mattress on its boards, the pillow and the foot board; d along the bed, over its upper side `high`
+  const at = (d, high) => [BED.x + d * c - high * n, BED.up + d * n + high * c], parts = [...ballRow(at(.25, -.22), at(BED.w - .25, -.22), .26), ...ballRow(at(.35, .02), at(.9, .02), .22), ...ballRow(at(BED.w - .1, .2), at(BED.w - .1, 0), .13)];
   return { x: BED.x, up: BED.up, a, creak: fly ? 0 : creak, awake: fly ? clamp((flight - out) * 2) : clamp(creak * 4), since: out - SNAP, parts, safe: !snaps, vx: snaps ? -9 : 0, vy: snaps ? -13 : 0 };
 };
 export function bed(g, s, t) {
@@ -43,12 +43,16 @@ export function bed(g, s, t) {
 
 // ---- the guest: a ghost in a nightcap, asleep under the quilt. The bed throws him out,
 // and he sweeps round the room with his candle and dives back under the quilt
-const WAY = [[6.9, 1.75], [11, 4.85], [14, 5.75], [17.5, 8.15], [14.5, 9.6], [11.3, 8.3], [6.2, 8], [8.3, 5.2], [6.9, 1.75]];
+const WAY = [[6.9, 1.75], [10.8, 3.25], [14, 5.75], [17.5, 8.15], [14.5, 9.6], [11.3, 8.3], [6.2, 8], [8.3, 5.2], [6.9, 1.75]];
 const bend = (a, b, c, d, f) => b + .5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)));
 const along = (f) => { const k = clamp(f) * (WAY.length - 1), i = Math.min(WAY.length - 2, Math.floor(k)), q = (n) => WAY[Math.max(0, Math.min(WAY.length - 1, n))]; return [0, 1].map((e) => bend(q(i - 1)[e], q(i)[e], q(i + 1)[e], q(i + 2)[e], k - i)); };
+/** How he holds himself in flight: the way he faces, his size, how far his shirt streams behind him and his tilt. */
+const poseOf = ({ f, vx, vy }) => ({ dir: vx < 0 ? -1 : 1, size: .6 + clamp((1 - f) * 9) * .4, drag: Math.min(.5, Math.abs(vx) * .05), tilt: Math.max(-.3, Math.min(.3, vy * .03)) });
 export const guestAt = (rest, flight) => (t) => {
   const { creak, out } = bedClock(t, rest, flight), f = clamp(out / flight), [x, up] = along(f), [nx, nup] = along(f + .01), step = .01 * flight, home = out <= 0;
-  return { x, up, r: .56, home, creak: home ? creak : 0, f, safe: home || f > .96, vx: home ? 0 : (nx - x) / step, vy: home ? 0 : (up - nup) / step };
+  const q = { x, up, home, creak: home ? creak : 0, f, safe: home || f > .96, vx: home ? 0 : (nx - x) / step, vy: home ? 0 : (up - nup) / step }, { dir, size, drag, tilt } = poseOf(q);
+  // the shirt, its hem, the cap and the hand with the candle, turned as he is drawn
+  return { ...q, parts: [[-.02, .02, .53], [-.12 - drag * .5, .4, .27], [-.02, -.62, .36], [.82, -.1, .24]].map(([u, v, r]) => ({ x: x + dir * size * (u * Math.cos(tilt) - v * Math.sin(tilt)), up: up - size * (u * Math.sin(tilt) + v * Math.cos(tilt)), r: r * size })) };
 };
 const MIST = '#d9ccff', DUSK = '#a493e0', PALE = '#f8f4ff';
 function nightcap(g, sway) {
@@ -71,9 +75,9 @@ export function guest(g, s, t) {
     if (!s.creak) for (let i = 0; i < 3; i++) { const a = (t * .35 + i / 3) % 1; disc(g, '#ffffff70', -1.2 + Math.sin(a * 6) * .12 + a * .3, -.95 - a * 1.1, .05 + a * .08, 7); }
     return;
   }
-  const dir = s.vx < 0 ? -1 : 1, tuck = clamp((1 - s.f) * 9), drag = Math.min(.5, Math.abs(s.vx) * .05), w = (i) => Math.sin(t * 8 + i * 1.8) * .08;
+  const { dir, size, drag, tilt } = poseOf(s), w = (i) => Math.sin(t * 8 + i * 1.8) * .08;
   for (const i of [2, 1]) { g.save(); g.globalAlpha *= .16; g.translate(-s.vx * .06 * i, -s.vy * .06 * i); disc(g, MIST, 0, 0, .56 - i * .06, 9); g.restore(); }
-  g.scale(dir * (.6 + tuck * .4), .6 + tuck * .4); g.rotate(Math.max(-.3, Math.min(.3, s.vy * .03)));
+  g.scale(dir * size, size); g.rotate(tilt);
   // the nightshirt streams behind him
   poly(g, DUSK, -.5, -.4, .3, -.5, .52, 0, .46, .5, .2 - drag * .4, .42 + w(0), -.02 - drag, .78 + w(1), -.24 - drag, .5 + w(2), -.52 - drag * 1.3, .74 + w(3), -.56, .2);
   poly(g, MIST, -.5, -.4, .1, -.5, .3, 0, .2, .4, -.02 - drag, .7 + w(1), -.24 - drag, .44 + w(2), -.5 - drag * 1.3, .68 + w(3), -.56, .2); poly(g, PALE, -.5, -.4, .1, -.5, -.06, -.14, -.42, .02);
@@ -89,14 +93,15 @@ export function guest(g, s, t) {
 
 // ---- the travelling alarm clock. It winds itself up at one end of the floor, rings, and
 // runs to the other, fast at first and slower as the spring gives out
-const PAUSE = 1.9, RINGS = .95, ENDS = [2.9, 17.2], TINY = .44;
+const PAUSE = 1.9, RINGS = .95, ENDS = [2.9, 17.2], hopOf = (go) => Math.abs(Math.sin(go * 46)) * .1;
 export const alarmAt = (run) => (t) => {
   const half = PAUSE + run, s = t % (half * 2), back = s >= half, u = s % half, from = ENDS[back ? 1 : 0], to = ENDS[back ? 0 : 1], f = clamp((u - PAUSE) / run);
   const go = 1 - (1 - f) ** 1.7, runs = u >= PAUSE, speed = runs ? (to - from) * 1.7 * (1 - f) ** .7 / run : 0;
-  return { x: from + (to - from) * go, up: .52, r: TINY, dir: back ? -1 : 1, safe: !runs, runs, ring: runs ? 1 : clamp((u - PAUSE + RINGS) / RINGS), wind: runs ? 0 : clamp(u / (PAUSE - RINGS)), go, vx: speed, vy: 0 };
+  const x = from + (to - from) * go, mid = .58 + hopOf(go), parts = [{ x, up: mid, r: .46 }, ...[-1, 1].map((d) => ({ x: x + d * .24, up: mid + .44, r: .17 }))];
+  return { x, up: .52, parts, dir: back ? -1 : 1, safe: !runs, runs, ring: runs ? 1 : clamp((u - PAUSE + RINGS) / RINGS), wind: runs ? 0 : clamp(u / (PAUSE - RINGS)), go, vx: speed, vy: 0 };
 };
 export function alarm(g, s, t) {
-  const ringing = !s.runs && s.ring > 0, pace = s.go * 46, hop = s.runs ? Math.abs(Math.sin(pace)) * .1 : ringing ? Math.abs(Math.sin(t * 30)) * .09 * s.ring : 0;
+  const ringing = !s.runs && s.ring > 0, pace = s.go * 46, hop = s.runs ? hopOf(s.go) : ringing ? Math.abs(Math.sin(t * 30)) * .09 * s.ring : 0;
   g.scale(s.dir, 1);
   // two thin legs in boots
   for (const d of [0, 1]) { const k = s.runs ? Math.sin(pace + d * Math.PI) : 0, x = -.12 + d * .24, fx = x + k * .28, fy = .5 - (s.runs ? Math.max(0, Math.cos(pace + d * Math.PI)) * .16 : 0); line(g, INK, .06, x, .3 - hop, fx, fy - .06); poly(g, '#d8323f', fx - .09, fy - .1, fx + .04, fy - .1, fx + .17, fy, fx - .09, fy + .02); }
@@ -120,8 +125,10 @@ export function alarm(g, s, t) {
 const MUTTER = .85, BITES = 1.35, WIDE = .8, HINGE = LUGGAGE.w / 2 - .06, SEAM = .5;
 export const suitcaseAt = (rest) => (t) => {
   const s = t % (rest + MUTTER + BITES), warn = clamp((s - rest) / MUTTER), b = (s - rest - MUTTER) / BITES, bites = b > 0;
-  const open = bites ? Math.abs(Math.sin(b * Math.PI * 3)) ** .8 * WIDE : warn * (.05 + Math.abs(Math.sin(t * 19)) * .07), x = LUGGAGE.x + LUGGAGE.w / 2, y = SEAM + .2;
-  return { x, up: LUGGAGE.low, open, warn, bites, holds: bites, safe: !bites, vx: 0, vy: bites ? -8 : 0, parts: [.45, 1, 1.6].map((d) => ({ x: x + HINGE - d * Math.cos(open), up: LUGGAGE.low + y + d * Math.sin(open), r: .36 })) };
+  const open = bites ? Math.abs(Math.sin(b * Math.PI * 3)) ** .8 * WIDE : warn * (.05 + Math.abs(Math.sin(t * 19)) * .07), x = LUGGAGE.x + LUGGAGE.w / 2;
+  // the lid that snaps; d along it from the hinge
+  const at = (d) => [x + HINGE - d * Math.cos(open) + .18 * Math.sin(open), LUGGAGE.low + SEAM + d * Math.sin(open) + .18 * Math.cos(open)];
+  return { x, up: LUGGAGE.low, open, warn, bites, holds: bites, safe: !bites, vx: 0, vy: bites ? -8 : 0, parts: ballRow(at(.15), at(LUGGAGE.w - .28), .23) };
 };
 export function suitcase(g, s, t) {
   const w = LUGGAGE.w, c = '#2fa58c', awake = s.bites ? 1 : clamp(s.warn * 4);
@@ -141,7 +148,7 @@ export function suitcase(g, s, t) {
     if (s.open > .02) for (let i = 0; i < 8; i++) poly(g, '#ffffff', -w / 2 + .06 + i * .2, -SEAM, -w / 2 + .22 + i * .2, -SEAM, -w / 2 + .14 + i * .2, -SEAM - .15);
     place(g, HINGE, -SEAM, 1, () => {
       const l = w - .06; if (s.open > .02) for (let i = 0; i < 8; i++) poly(g, '#ffffff', -l + .1 + i * .2, 0, -l + .26 + i * .2, 0, -l + .18 + i * .2, .15);
-      slab(g, shade(c, .12), -l, -.4, w, .4, .07); rect(g, '#fff6dc', -l, -.4, w, .07); for (const x of [-l + .38, -l + 1.5]) rect(g, LEATHER, x, -.4, .14, .4);
+      slab(g, shade(c, .12), -l, -.4, w, .4, .07); greyed(0, () => rect(g, '#fff6dc', -l, -.4, w, .09)); for (const x of [-l + .38, -l + 1.5]) rect(g, LEATHER, x, -.4, .14, .4);
       rect(g, BRASS, -l, -.4, .18, .15); rect(g, BRASS, w - l - .18, -.4, .18, .15);
       if (awake) place(g, -l / 2 - .02, -.2, 1.9, () => eyes(g, [0, 0], awake)); else place(g, -l / 2 - .02, -.2, 1.5, () => shut(g, 0, 0));
     }, s.open);

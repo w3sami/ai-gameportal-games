@@ -1,5 +1,6 @@
 // The cellar hall: the dog and its chain, and the iron gate.
 // A link of the chain: short and high, the pitch tells how tight it is.
+import { clang, creak, whoosh } from './palette.js';
 const link = (s, from, gain, wait = 0) => { s.tone({ from, time: .06, type: 'triangle', gain, wait }); s.tone({ from: from * 2.7, time: .035, gain: gain * .5, wait }); s.noise({ from: from * 3, time: .03, narrow: 3, gain: gain * .5, wait }); };
 const bark = (s, from, gain, wait = 0) => { s.tone({ from: from * 1.5, to: from * .7, time: .15, type: 'sawtooth', gain, wait }); s.noise({ from: from * 5, to: from * 2.5, time: .14, narrow: 1.2, gain: gain * 1.2, wait }); };
 const iron = (s, from, gain, wait = 0) => { for (const [k, time, loud] of [[1, .7, 1], [1.52, .5, .6], [2.37, .3, .4], [3.6, .14, .25]]) s.tone({ from: from * k, time, type: k === 1 ? 'triangle' : 'sine', gain: gain * loud, wait }); };
@@ -17,4 +18,7 @@ export default {
     down: (s) => { s.tone({ from: 80, to: 42, time: .3, gain: .6 }); iron(s, 118, .4); iron(s, 171, .2, .03); s.noise({ from: 500, time: .12, gain: .4 }); },
     wind: (s) => { for (let i = 0; i < 8; i++) link(s, 210 + i * 9, .08, i * .1625); },
   },
+
+  'heiluva lyhty': { turn: (s) => { creak(s, 420, .03, 0, .2); clang(s, 900, .02, .05, .12); }, pass: (s) => whoosh(s, 300, .1) },
+  'koiran kirppu': { fly: (s) => s.tone({ from: 900, to: 2200, time: .06, gain: .06 }) },
 };

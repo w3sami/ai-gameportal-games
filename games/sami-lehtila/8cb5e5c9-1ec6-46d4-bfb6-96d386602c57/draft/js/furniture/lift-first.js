@@ -1,6 +1,6 @@
 // lift-first: the furniture drawn for it
-import { line, place, poly, rect, ring, rnd, shade } from '../props.js';
-import { BRASS, CASE, PLASTER, TAU, facet } from '../rooms/lift-first-plan.js';
+import { callButtons, line, place, poly, rect, ring, rnd, shade } from '../props.js';
+import { BRASS, PLASTER, TAU, facet } from '../rooms/lift-first-plan.js';
 
 const MARBLE = '#cfc6b8', WOOD = '#7a4428', VELVET = '#a3243c';
 const ball = (g, c, x, y, r, n = 8) => { g.save(); g.translate(x, y); poly(g, c, ...ring(n, r, .2)); poly(g, shade(c, .4), ...ring(n, r * .5, .2).map((v) => v - r * .25)); g.restore(); };
@@ -22,10 +22,7 @@ export function shaft(g, { w, h }) {
 export function pilaster(g, { h, w, button }, t, done) {
   rect(g, shade(MARBLE, -.12), 0, -h, w, h); rect(g, shade(MARBLE, .3), 0, -h, .1, h); rect(g, shade(MARBLE, -.4), w - .07, -h, .07, h); for (const x of [.16, .25]) rect(g, shade(MARBLE, -.35), x, -h + 1, .035, h - 1.9);
   facet(g, MARBLE, -.08, -.5, w + .16, .5, .05); facet(g, MARBLE, -.08, -h + .3, w + .16, .42, .05); rect(g, BRASS, -.08, -h + .72, w + .16, .07);
-  if (!button) return;
-  facet(g, BRASS, .02, -1.95, w - .04, .72, .04);
-  const blink = done?.has('power') && Math.sin(t * 2.4) > .3;
-  poly(g, blink ? '#ffe9a8' : '#5a3a20', w / 2 - .1, -1.65, w / 2 + .1, -1.65, w / 2, -1.83); poly(g, '#5a3a20', w / 2 - .1, -1.52, w / 2 + .1, -1.52, w / 2, -1.34);
+  if (button) callButtons(g, w, t, done);
 }
 /** The dial that tells where the lift is; its needle has got stuck and twitches. */
 export function dial(g, f, t) {
@@ -34,15 +31,6 @@ export function dial(g, f, t) {
   poly(g, shade(BRASS, -.35), -1.08, .16, ...arc(1.08), 1.08, .16); poly(g, BRASS, -1, .1, ...arc(1), 1, .1); poly(g, '#f1e8d2', ...arc(.84)); poly(g, '#dccfb2', 0, 0, ...Array.from({ length: 6 }, (_, i) => at(Math.PI * (.5 + i / 10), .84)).flat());
   for (let i = 0; i < 4; i++) { const a = Math.PI * (.14 + i * .24); ball(g, i === 2 ? '#c33a3a' : '#5a3a28', ...at(a, .66), .075); }
   const a = Math.PI * (.38 + Math.max(0, Math.sin(t * 1.3)) * Math.sin(t * 31) * .025); line(g, '#3a2420', .06, 0, 0, ...at(a, .58)); ball(g, shade(BRASS, -.1), 0, 0, .13);
-}
-
-// ---- the two rails the lift boy's case climbs along
-export function rails(g) {
-  const h = CASE.top;
-  // boards behind them, close together, so that nobody takes it for a ladder
-  rect(g, shade(WOOD, -.3), -.6, -h, 1.2, h); for (const x of [-.52, -.16, .2]) { rect(g, shade(WOOD, -.1), x, -h, .32, h); rect(g, shade(WOOD, .08), x, -h, .05, h); }
-  for (const x of [-.66, .54]) { rect(g, shade(WOOD, -.35), x - .05, -h, .22, h); rect(g, shade(BRASS, -.25), x, -h, .12, h); rect(g, shade(BRASS, .3), x, -h, .04, h); }
-  poly(g, WOOD, -.95, -h - .5, 1.52, -h - .5, 1.44, -h + .35, -.85, -h + .35); poly(g, shade(WOOD, .22), -.95, -h - .5, 1.52, -h - .5, 1.48, -h - .4, -.89, -h - .4);
 }
 
 // ---- the cabinet: drawers below, treasures under glass above

@@ -33,5 +33,5 @@ export const SHOWER = { x: 4.7, up: 6.7, w: 1.4 };
 export const TUB = { x: 7.6, w: 4.7, h: 2.1 };
 export const MIXER = [9.9, 5.3];
 export const SHELF = { x: 6.4, up: 7, w: 5.6 };
-export const DRYER = { x: 9.2, up: 8.13 };
+export const DRYER = { x: 9.2, up: 8.25 };
 export const COUNTER = { x: 13.3, w: 4.2, h: 2.7 };

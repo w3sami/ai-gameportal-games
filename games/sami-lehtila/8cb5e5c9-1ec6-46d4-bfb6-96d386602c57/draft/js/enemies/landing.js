@@ -1,7 +1,7 @@
 // landing: what moves there, when and where, and how it looks. All of it keeps
 // time to the waltz of the gramophone
 import { along } from '../motion.js';
-import { eyes, line, place, poly, rect, ring, shade } from '../props.js';
+import { ballRow, eyes, line, place, poly, rect, ring, shade } from '../props.js';
 import { BAR, BEAT, FLIGHTS, HORN, LANTERN, RAIL, RUG, TAU, TICKER } from '../rooms/landing-plan.js';
 
 const clamp = (v) => Math.max(0, Math.min(1, v));
@@ -13,8 +13,8 @@ const smooth = (v) => { const k = clamp(v); return k * k * (3 - 2 * k); };
 const HALF = 1.15, LEAN = .34, START = HORN[0] + .25;
 export const waveAt = (high, pace) => (t) => {
   const s = t % BAR, left = (RUG[1] - START) / pace - s, size = left > 0 ? smooth(.25 + s * 1.9) * clamp(left / .3) : 0, c = START + Math.min(s * pace, RUG[1] - START), top = high * size;
-  // narrow at the crest, which leans forward, and wide below it
-  const parts = [{ x: c + .06, up: 0, w: HALF * 1.1, h: Math.max(.1, top * .5) }, { x: c + LEAN * size * .8, up: 0, w: HALF * .55, h: Math.max(.1, top * .92) }];
+  // narrow at the crest, which leans forward, and wide below it: at the share k of its height as wide as the rug below draws it
+  const parts = [.22, .5, .75, .95].map((k) => ({ x: c + LEAN * size * k ** 1.5, up: 0, w: HALF * 4 / Math.PI * Math.acos(Math.sqrt(k)), h: Math.max(.1, top * k) }));
   return { x: 0, up: 0, c, size, top, parts, safe: size < .5, vx: pace };
 };
 // how the horn draws breath before a wave and what is left of the blast after it
@@ -79,7 +79,7 @@ export function springAt(t) {
   const walks = s < HOPS * BEAT, leaps = s >= LEAP && s < LANDED, warn = Math.max(clamp((s - LEAP + .9) / .8) * (s < LEAP), clamp((s - ROUND + .8) / .7));
   return {
     x: 0, up: 0, coils, over, rise: walks ? smooth((s / BEAT - step - .84) / .16) : 0, warn, walks, leaps, safe: !walks && !leaps, open: walks || leaps ? 1 : warn, vx: walks ? 4 : leaps ? -6 : 0, vy: walks ? 3 : 0,
-    parts: [0, 3, 7, 11, 14].map((i) => ({ x: coils[i].x, up: coils[i].up + .1, r: .36 })),
+    parts: coils.filter((_, i) => i % 2 === 0).flatMap(({ x, up, turn }) => { const u = Math.cos(turn) * .3, v = Math.sin(turn) * .3; return ballRow([x - u, up + .13 + v], [x + u, up + .13 - v], .17); }),
   };
 }
 const RAINBOW = ['#ff3b5c', '#ff7a1f', '#ffc81f', '#7ddc2e', '#19c6a4', '#2f9bff', '#9a5bff'];
@@ -101,11 +101,12 @@ export function spring(g, s, t) {
 
 // ---- the moth goes round the lantern on a square-cornered path, and over its roof so
 // low that one has to duck
-const ORBIT = { wide: 1.8, high: 1.65, over: 1.4, period: BEAT * 6 };
+const ORBIT = { wide: 1.8, high: 1.92, over: 1.94, period: BEAT * 6 };
 export function mothAt(t) {
   const at = (q) => { const a = q / ORBIT.period * TAU, c = Math.cos(a), s = Math.sin(a), k = (c ** 4 + s ** 4) ** -.25; return [LANTERN.x + c * k * ORBIT.wide, LANTERN.top + ORBIT.over - ORBIT.high + s * k * ORBIT.high]; };
   const [x, up] = at(t), [x2, up2] = at(t + .02);
-  return { x, up, r: .42, vx: (x2 - x) / .02, vy: (up - up2) / .02 };
+  const wide = (.72 + Math.sin(t * 24) * .28) * .95;
+  return { x, up, parts: [{ x, up: up - .1, w: 1.8 * wide, h: .68 }, { x, up: up - .55, w: wide, h: .6 }], vx: (x2 - x) / .02, vy: (up - up2) / .02 };
 }
 export function moth(g, s, t) {
   const flap = Math.sin(t * 24), way = s.vx < 0 ? -1 : 1;
@@ -126,7 +127,7 @@ export function moth(g, s, t) {
 // ---- the arm of the metronome, there and back in four beats. size: 1 is its full size
 export const armAt = (size) => (t) => {
   const { x, reach } = TICKER, pivot = TICKER.shelf + TICKER.pivot * size, k = t / (BEAT * 4) * TAU, a = Math.sin(k) * reach, part = (far, r) => ({ x: x + Math.sin(a) * far * size, up: pivot + Math.cos(a) * far * size, r: r * size });
-  return { x, up: pivot, a, size, speed: Math.cos(k), edge: Math.abs(Math.sin(k)), parts: [part(.4, .2), part(.8, .2), part(1.3, .42), part(1.8, .24)] };
+  return { x, up: pivot, a, size, speed: Math.cos(k), edge: Math.abs(Math.sin(k)), parts: [...[.2, .32, .44, .56, .68, .8].map((far) => part(far, .08)), part(1.3, .43), part(1.8, .1), part(1.95, .1), part(2.08, .08)] };
 };
 export function arm(g, s) {
   const { long } = TICKER, way = Math.sign(s.speed);

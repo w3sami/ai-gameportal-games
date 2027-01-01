@@ -7,7 +7,7 @@ const round = (t, loop) => ((t % loop) + loop) % loop;
 
 // ---- dangers
 // A tin wakes in the box, rolls along each board, drops to the next and ends in the barrel.
-export const TIN = { r: .4, speed: 2.9, wake: .8, splash: .5, every: 2.5, count: 3 };
+export const TIN = { r: .4, rim: .42, speed: 2.9, wake: .8, splash: .5, every: 2.5, count: 3 };
 const LEGS = (() => {
   const out = [], G = 26, r = TIN.r; let at = TIN.wake;
   const roll = (a, b, up) => { const time = Math.abs(b - a) / TIN.speed; out.push({ at, time, a, b, up: up + r, v: Math.sign(b - a) * TIN.speed }); at += time; };
@@ -20,7 +20,7 @@ export function tinAt(t0) {
   if (!leg) return { x: 2.25 + .5 * (t / TIN.wake) ** 2, up: 7.9 + r, r, safe: true, stage: 'wake', k: t / TIN.wake, turn: 0 };
   if (t >= LEGS.end) return { x: 5.98, up: 1.6, r, safe: true, stage: t < LEGS.end + TIN.splash ? 'splash' : 'gone', k: (t - LEGS.end) / TIN.splash, turn: 0 };
   const s = t - leg.at, x = leg.a + (leg.b - leg.a) * s / leg.time, fall = leg.G ? leg.G * s : 0;
-  return { x, up: leg.up - fall * s / 2, r, vx: leg.v, vy: fall, stage: leg.G ? 'fall' : 'roll', turn: x / r, sunk: leg === LEGS.at(-1) };
+  return { x, up: leg.up - fall * s / 2, r: TIN.rim, vx: leg.v, vy: fall, stage: leg.G ? 'fall' : 'roll', turn: x / r, sunk: leg === LEGS.at(-1) };
 }
 export function drawTin(g, h, t) {
   if (h.stage === 'gone') return;
@@ -37,10 +37,12 @@ export function drawTin(g, h, t) {
   g.restore();
 }
 
-const HAM = { x: 10.1, up: 6.8, long: 5.85, swing: .43, period: 4, r: .58 };
+const HAM = { x: 10.1, up: 6.8, long: 5.85, swing: .43, period: 4 };
+const MEAT = [[.08, .6], [-.42, .38], [-.7, .18]]; // down from its middle along the string, radius
 export function hamAt(t) {
   const w = 2 * PI / HAM.period, a = HAM.swing * sin(t * w), v = HAM.swing * w * cos(t * w) * HAM.long;
-  return { x: HAM.x + sin(a) * HAM.long, up: HAM.up - cos(a) * HAM.long, r: HAM.r, a, vx: v * cos(a), vy: -v * sin(a) };
+  const x = HAM.x + sin(a) * HAM.long, up = HAM.up - cos(a) * HAM.long;
+  return { x, up, parts: MEAT.map(([d, r]) => ({ x: x + sin(a) * d, up: up - cos(a) * d, r })), a, vx: v * cos(a), vy: -v * sin(a) };
 }
 export function drawHam(g, h) {
   g.save(); g.rotate(-h.a);
@@ -55,10 +57,10 @@ export function drawHam(g, h) {
   g.save(); g.scale(1.5, 1.5); eyes(g, [0, -.06], 1); g.restore(); g.restore();
 }
 
-// The bottle in the wine rack froths, shoots its cork into the cheese and calms down.
-export const CORK = { loop: 4.4, warn: 1.2, from: 16.5, to: CHEESE.x + CHEESE.r - .05, up: 8.3, speed: 9.5, stuck: 1.3 };
+// The bottle in the wine rack froths, shoots its cork into the cheese and calms down. The cork goes over who crouches on the meat rail.
+export const CORK = { loop: 4.4, warn: 1.2, from: 16.5, to: CHEESE.x + CHEESE.r - .05, up: 8.77, speed: 9.5, stuck: 1.3 };
 export function corkAt(t0) {
-  const t = round(t0, CORK.loop), out = CORK.loop - CORK.warn - CORK.air, put = (x, more) => ({ x, up: CORK.up, r: .26, vx: 0, vy: 0, ...more });
+  const t = round(t0, CORK.loop), out = CORK.loop - CORK.warn - CORK.air, put = (x, more) => ({ x, up: CORK.up, parts: [{ x: x + .01, up: CORK.up - .215, w: .66, h: .43 }], vx: 0, vy: 0, ...more });
   if (t < CORK.air) return put(CORK.from - t * CORK.speed, { vx: -CORK.speed, stage: 'fly', k: t / CORK.air });
   if (t < CORK.air + CORK.stuck) return put(CORK.to, { safe: true, stage: 'stuck', k: (t - CORK.air) / CORK.stuck });
   return put(CORK.from, { safe: true, stage: 'rest', k: max(0, (t - CORK.air - out) / CORK.warn) });
@@ -69,7 +71,7 @@ export function drawCork(g, h, t) {
   if (h.stage === 'stuck') { const s = max(0, h.k - .75) * 4; if (h.k < .25) for (let i = 0; i < 5; i++) { const a = -1.1 + i * .55, d = .2 + h.k * 2.4; rect(g, '#ffe37a', cos(a) * d, sin(a) * d, .1, .1); } place(g, s * .35 + sin(t * 60) * .05 * (1 - min(1, h.k * 4)), s * s * .7, 1, () => { g.globalAlpha *= 1 - s; cork(g); g.globalAlpha /= max(.001, 1 - s); }, s * 2); return; }
   g.rotate(sin(h.k * 40) * .25); cork(g);
 }
-export const bottleAt = (t) => ({ ...corkAt(t), x: 17.2, up: CORK.up, r: .3, safe: true, vx: 0, vy: 0 });
+export const bottleAt = (t) => ({ ...corkAt(t), x: 17.2, up: CORK.up, parts: undefined, r: .3, safe: true, vx: 0, vy: 0 });
 export function drawBottle(g, h, t) {
   const shake = h.stage === 'rest' ? h.k : 0;
   g.save(); g.translate(sin(t * 63) * .05 * shake, sin(t * 47) * .04 * shake);
@@ -88,12 +90,13 @@ export function drawBottle(g, h, t) {
 
 // The tin of fermented herring swells, bursts and lets out a cloud.
 const STINK = { loop: 4.8, swell: 1.5, out: 1.5, r: 1.15 };
+const PUFFS = [[0, .1, .72], [-.62, .16, .46], [.62, .1, .48], [-.4, -.42, .5], [.38, -.48, .5], [0, -.66, .42], [0, .62, .4]]; // to the side, down, radius, at its full size
 /** x, up: what the tin stands on. */
 export const stinkAt = ([x, up], late) => (t0) => {
   const t = round(t0 + late, STINK.loop), quiet = STINK.loop - STINK.out - STINK.swell, put = (r, rise, more) => ({ x, up: up + .42 + rise, r, rise, ...more });
   if (t >= STINK.out) return put(.3, .1, { safe: true, stage: 'tin', k: max(0, (t - STINK.out - quiet) / STINK.swell), rest: (t - STINK.out) / quiet });
   const f = t / STINK.out, r = STINK.r * min(1, .35 + f * 3.2);
-  return put(r, r * .66, { safe: f > .78, stage: 'cloud', k: f, vy: -3 });
+  return put(r, r * .66, { parts: PUFFS.map(([a, b, c]) => ({ x: x + a * r / STINK.r, up: up + .42 + r * .66 - b * r / STINK.r, r: c * r / STINK.r })), safe: f > .78, stage: 'cloud', k: f, vy: -3 });
 };
 // one on top of the pyramid and one below on the sacks, by turns
 export const STINKERS = [[[16.48, 3.8], 0], [[13.05, 1.1], STINK.loop / 2]];
@@ -110,17 +113,20 @@ export function drawStink(g, h, t) {
   g.restore();
   if (!open) return;
   const fade = h.safe ? 1 - (h.k - .78) / .22 : 1; g.save(); g.globalAlpha *= .92 * fade; g.scale(h.r / STINK.r, h.r / STINK.r);
-  const puffs = [[0, .1, .72], [-.62, .16, .46], [.62, .1, .48], [-.4, -.42, .5], [.38, -.48, .5], [0, -.66, .42], [0, .62, .4]];
-  for (const [color, dx, dy, k] of [['#4f8a12', .05, .07, 1.06], ['#8fd01e', 0, 0, .98], ['#c8f04a', -.09, -.11, .62]]) puffs.forEach(([x, y, r], i) => disc(g, color, x + dx + sin(t * 5 + i * 2) * .04, y + dy + cos(t * 4 + i) * .04, r * k, 9, i + t * .5));
+  for (const [color, dx, dy, k] of [['#4f8a12', .05, .07, 1.06], ['#8fd01e', 0, 0, .98], ['#c8f04a', -.09, -.11, .62]]) PUFFS.forEach(([x, y, r], i) => disc(g, color, x + dx + sin(t * 5 + i * 2) * .04, y + dy + cos(t * 4 + i) * .04, r * k, 9, i + t * .5));
   g.scale(2.1, 2.1); eyes(g, [0, -.06], 1); poly(g, '#2f5208', -.12, .14, -.05, .1, .05, .1, .12, .14, .07, .22, -.07, .22);
   g.restore();
 }
 
-// The trap stands set and never moves. Stepping into it springs it: the mind is
+// The trap stands set on the floor at `x` and never moves. Stepping into it springs it: the mind is
 // the moment it did.
-const TRAP = { x: 14.92, up: 6.2, w: 1.45, h: .75 };
-export const springTrap = (sprung, him, t) => sprung ?? (Math.abs(him.x - TRAP.x) < TRAP.w / 2 + .15 && him.up > TRAP.up - .1 && him.up < TRAP.up + TRAP.h ? { at: t } : undefined);
-export const trapAt = (t, sprung) => ({ ...TRAP, bar: sprung ? min(1, (t - sprung.at) / .07) : 0 });
+const TRAP = { up: 0, w: 1.45, h: .75 };
+export const springTrap = (x) => (sprung, him, t) => sprung ?? (Math.abs(him.x - x) < TRAP.w / 2 + .15 && him.up > TRAP.up - .1 && him.up < TRAP.up + TRAP.h ? { at: t } : undefined);
+export const trapAt = (x) => (t, sprung) => {
+  const bar = sprung ? min(1, (t - sprung.at) / .07) : 0, { up } = TRAP;
+  // the board, the eyes over the spring, and the bar on the side it lies on
+  return { ...TRAP, x, bar, parts: [{ x, up, w: 1.52, h: .24 }, { x: x - .02, up, w: .5, h: .78 }, { x: x + (bar > .5 ? .4 : -.4), up, w: .74, h: bar > .5 ? .5 : .4 }] };
+};
 export function drawTrap(g, h) {
   g.save();
   poly(g, '#8a4a1c', -.76, 0, -.76, -.2, .76, -.2, .76, 0); poly(g, '#f0a04a', -.76, -.1, -.7, -.24, .7, -.24, .76, -.1); poly(g, '#c9702a', -.76, -.1, .76, -.1, .76, -.03, -.76, -.03);

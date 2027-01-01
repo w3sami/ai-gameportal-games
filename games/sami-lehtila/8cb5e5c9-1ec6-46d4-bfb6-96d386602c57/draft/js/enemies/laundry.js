@@ -11,7 +11,10 @@ const OPEN = .6, SLAM = .15, FALL = .25, WARN = .8;
 export const doorAt = ({ x, up, late }, round) => (t) => {
   const s = (t + (1 - late) * round) % round, shut = round * OPEN, live = s > shut || s < FALL * .8;
   const open = s < FALL ? (s / FALL) ** 2 : s < shut ? 1 : 1 - smooth((s - shut) / SLAM);
-  return { x, up, open, warn: s < shut ? smooth((s - shut + WARN) / WARN) : 0, foam: s > shut ? smooth((s - shut) / .2) : Math.max(0, 1 - s / FALL), safe: !live, parts: [{ x, up: up + .05, w: 2.4, h: 1.35 }] };
+  const foam = s > shut ? smooth((s - shut) / .2) : Math.max(0, 1 - s / FALL), wide = .55 + .45 * foam, high = .6 + .4 * foam;
+  // the door, and the suds round it: on the floor below one crouches under them
+  const suds = foam > .2 ? [[2.5, 1.2], [2, 1.72]].map(([w, h]) => ({ x, up: up + .79 - h * high / 2, w: w * wide, h: h * high })) : [];
+  return { x, up, open, warn: s < shut ? smooth((s - shut + WARN) / WARN) : 0, foam, safe: !live, parts: [{ x, up, w: BANK.r * 2, h: Math.max(.2, BANK.r * 2 * (1 - open)) }, ...suds] };
 };
 const SUDS = Array.from({ length: 15 }, (_, i) => { const a = i / 15 * Math.PI * 2; return { x: Math.cos(a) * (.93 + rnd(i) * .12), y: Math.sin(a) * (.6 + rnd(i + 40) * .1), r: .17 + rnd(i + 80) * .13 }; });
 const RAGS = ['#ff5a4d', '#ffc928', '#3f86f7', '#e0408f', '#35c08a'];
@@ -72,11 +75,12 @@ export const sheetAt = (long) => (t) => {
   const s = (t + 1) % LASH.round, { warn, out, hold, back } = LASH;
   const k = s < out ? 0 : s < out + .22 ? smooth((s - out) / .22) : s < hold ? 1 : 1 - smooth((s - hold) / (back - hold));
   const w = .3 + k * (long - .3);
-  return { x: MANGLE.x - w / 2, up: MANGLE.mouth - .24, w, h: .5, k, blow: s > out && s < hold, tense: s > warn && s < out ? smooth((s - warn) / (out - warn)) : 0, wake: s < warn ? 0 : s < back ? 1 : 1 - (s - back) / (LASH.round - back), safe: k < .06, vx: s > out && s < out + .22 ? -12 : 0 };
+  const x = MANGLE.x - w / 2, up = MANGLE.mouth - .24;
+  return { x, up, parts: [{ x, up: up + .05, w, h: .4 }], long: w, k, blow: s > out && s < hold, tense: s > warn && s < out ? smooth((s - warn) / (out - warn)) : 0, wake: s < warn ? 0 : s < back ? 1 : 1 - (s - back) / (LASH.round - back), safe: k < .06, vx: s > out && s < out + .22 ? -12 : 0 };
 };
 export function sheet(g, h, t) {
-  const mouth = h.w / 2, n = 12, wave = (u) => Math.sin(u * 8 - t * (h.blow ? 26 : 9)) * .09 * u, top = [], low = [];
-  for (let i = 0; i <= n; i++) { const u = i / n, x = mouth - u * h.w; top.push([x, -.42 + wave(u)]); low.push([x, -.08 + wave(u)]); }
+  const mouth = h.long / 2, n = 12, wave = (u) => Math.sin(u * 8 - t * (h.blow ? 26 : 9)) * .09 * u, top = [], low = [];
+  for (let i = 0; i <= n; i++) { const u = i / n, x = mouth - u * h.long; top.push([x, -.42 + wave(u)]); low.push([x, -.08 + wave(u)]); }
   if (h.blow) for (const [y, l] of [[-.62, .8], [.08, .6]]) line(g, '#ffffff90', .05, -mouth + .2, y, -mouth + .2 + l, y);
   for (let i = 0; i < n; i++) {
     const [a, b, c, d] = [top[i], top[i + 1], low[i + 1], low[i]], m = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k], pink = i % 2;
@@ -96,15 +100,19 @@ const SOCKS = [
   { hop: .8, r: .4, colors: ['#e8323f', '#fff3dc'], stops: [3.4, 5.4, 7.4, 9, 11.4, 13.4, 15.4, 17.1].map((x) => [x, LINES.up]) },
   { hop: .85, r: .4, late: .4, colors: ['#7a4df0', '#ffd23f'], stops: [[3.9, TOWELS.up], [6.6, BANK.top], [8.7, BANK.top], [10.8, BANK.top]] },
 ];
+/** How wide and how high it is: flat as it lands, long as it leaps. */
+const stretch = (f) => { const low = f >= 1 ? 1 : Math.max(0, 1 - Math.min(f, 1 - f) / .12), long = f < .5 && !low ? .1 : 0; return [1 + low * .2 - long, 1 - low * .22 + long]; };
+const flapping = (t, f) => Math.sin(t * 15) * .06 + (f - .5) * .22;
 export const sockAt = (n, arc) => moving((t) => {
   const { hop, r, stops, late = 0 } = SOCKS[n], last = stops.length - 1, k = t / hop + late, i = Math.floor(k) % (last * 2), f = Math.min(1, (k - Math.floor(k)) / .88);
   const [ax, ah] = stops[i <= last ? i : last * 2 - i], j = (i + 1) % (last * 2), [bx, bh] = stops[j <= last ? j : last * 2 - j];
-  return { x: ax + (bx - ax) * f, up: ah + (bh - ah) * f + r + 4 * arc * f * (1 - f), r, f, to: Math.sign(bx - ax), n };
+  const x = ax + (bx - ax) * f, up = ah + (bh - ah) * f + r + 4 * arc * f * (1 - f), to = Math.sign(bx - ax), [wide, high] = stretch(f), sway = flapping(t, f) * .7;
+  return { x, up, parts: [{ x: x + .1 * to * wide, up: up - r, w: .82 * wide, h: .62 * high }, { x: x - (.11 + sway) * to * wide, up: up - r, w: .5 * wide, h: 1.1 * high }], f, to, n };
 });
 export function sock(g, { f, to, n }, t) {
-  const { r, colors: [c, stripe] } = SOCKS[n], low = f >= 1 ? 1 : Math.max(0, 1 - Math.min(f, 1 - f) / .12), long = f < .5 && !low ? .1 : 0;
-  g.translate(0, r); g.scale(to * (1 + low * .2 - long), 1 - low * .22 + long); g.translate(0, -r);
-  const flap = Math.sin(t * 15) * .06 + (f - .5) * .22;
+  const { r, colors: [c, stripe] } = SOCKS[n], [wide, high] = stretch(f);
+  g.translate(0, r); g.scale(to * wide, high); g.translate(0, -r);
+  const flap = flapping(t, f);
   // the leg stands up from the foot and its open top flaps
   poly(g, shade(c, -.3), -.3, .16, -.3 - flap * .4, -.36, -.34 - flap, -.62, .12 - flap, -.66, .1 - flap * .4, -.36, .14, -.02, .4, .06, .5, .24, .4, .4, -.18, .4);
   poly(g, c, -.3, .16, -.3 - flap * .4, -.36, -.34 - flap, -.62, -.04 - flap, -.65, -.04, -.1, .1, .16, .44, .2, .36, .32, -.24, .3);

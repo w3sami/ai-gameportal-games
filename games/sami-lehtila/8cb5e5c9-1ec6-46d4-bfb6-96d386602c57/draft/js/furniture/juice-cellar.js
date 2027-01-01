@@ -1,8 +1,8 @@
 // juice cellar: the furniture drawn for it
-import { greyed, line, place, poly, rect, ring, rnd, shade } from '../props.js';
-import { COPPER, CREAM, IRON, JUICES, OAK, SHELF, STEEL, blob, kick, roll, spin } from '../rooms/juice-cellar-plan.js';
+import { line, place, poly, rect, ring, rnd, shade } from '../props.js';
+import { COPPER, CREAM, IRON, JUICES, OAK, PIPE, PRESS, SHELF, STEEL, aimAt, blob, kick, mix, smooth } from '../rooms/juice-cellar-plan.js';
 
-const FRUITS = ['#d8323f', '#ff8a1f', '#8fbf3a', '#ffc928', '#7a3fa8'];
+export const FRUITS = ['#d8323f', '#ff8a1f', '#8fbf3a', '#ffc928', '#7a3fa8'];
 const DARK = '#4a2c16';
 
 // ---- the wall: limewash gone violet with juice, three niches full of bottles, tiled foot
@@ -13,7 +13,7 @@ export function wall(g, w, h) {
   for (const [x0, y0, rows, n] of [[8.1, 4.1, 4, 3], [18.3, 9.3, 4, 2], [.2, 8.3, 3, 2]]) for (let r = 0; r < rows; r++) for (let i = 0; i < n + (r % 2 ? 0 : 1); i++) { const c = shade('#a85f58', (rnd(r * 7 + i + x0) - .5) * .25), x = x0 + i * .7 + (r % 2) * .35; if (x + .64 < w) { rect(g, c, x, -y0 - r * .34, .64, .28); rect(g, shade(c, .2), x, -y0 - r * .34, .64, .05); } }
   for (const [m, y] of [[2.6, 6.2], [12.4, 5.9], [16.6, 8.8]]) niche(g, m, y, m);
   // stains that ran down the wall
-  for (const [x, y, l, c] of [[4.9, 7.6, 2.3, '#a82f5a'], [9.7, 10.6, 1.8, '#8f3fa4'], [14, 10.2, 1.4, '#b8502a'], [18.6, 6.6, 2.4, '#a82f5a']]) { blob(g, `${c}90`, x, -y, .5, 9); for (const [d, k] of [[-.28, .6], [-.02, 1], [.24, .75]]) poly(g, `${c}90`, x + d - .08, -y, x + d + .08, -y, x + d + .05, -y + l * k, x + d, -y + l * k + .12, x + d - .05, -y + l * k); }
+  for (const [x, y, l, c] of [[4.9, 7.6, 2.3, '#b8702a'], [9.7, 10.6, 1.8, '#8f3fa4'], [14, 10.2, 1.4, '#b8502a'], [18.6, 6.6, 2.4, '#8f3fa4']]) { blob(g, `${c}90`, x, -y, .5, 9); for (const [d, k] of [[-.28, .6], [-.02, 1], [.24, .75]]) poly(g, `${c}90`, x + d - .08, -y, x + d + .08, -y, x + d + .05, -y + l * k, x + d, -y + l * k + .12, x + d - .05, -y + l * k); }
   // glazed tiles along the foot
   rect(g, '#3a2b44', 0, -1.7, w, 1.7);
   for (let r = 0; r < 2; r++) for (let i = 0; i < w / .8; i++) { const c = shade((i + r) % 4 ? '#8fb0a4' : '#c9606a', (rnd(i * 3 + r) - .5) * .18), x = i * .8, y = -.8 - r * .8; rect(g, c, x + .03, y + .03, .74, .74); poly(g, shade(c, .22), x + .03, y + .03, x + .5, y + .03, x + .03, y + .5); }
@@ -47,28 +47,12 @@ export function cask(g, { w, h }) {
   // the plank on top makes it a step
   rect(g, DARK, .1, -h, w - .2, .2); rect(g, '#d9a35e', 0, -h, w, .1);
 }
-/** The cask that rocks in a cradle on springs; mind.hit is his last landing on it. */
-export function rocker(g, { w, h }, t, done, mind) {
-  const m = w / 2, a = roll(t, mind), s = mind ? t - mind.hit.at : 9, dip = s < .5 ? Math.sin(s * 14) * .16 * Math.exp(-s * 5) : 0, r = h / 2 - .12;
-  // the cradle: a curved rail between two horns, on coils
-  for (const x of [.42, w - .42]) { const z = [0, 1, 2, 3, 4, 5].flatMap((i) => [x + (i % 2 ? .16 : -.16), -.06 - i * (.09 - dip * .12)]); line(g, IRON, .1, ...z); line(g, STEEL, .05, ...z); }
-  rect(g, DARK, 0, -.1, w, .1);
-  g.translate(0, dip);
-  poly(g, shade('#b5443c', -.35), -.12, -1.25, .12, -1.3, .42, -.75, m, -.42, w - .42, -.75, w - .12, -1.3, w + .12, -1.25, w - .1, -.45, w - .5, -.3, .5, -.3, .1, -.45); poly(g, '#c9564a', -.12, -1.25, .0, -1.28, .3, -.68, m, -.34, m, -.3, .5, -.3, .1, -.45);
-  place(g, m + Math.sin(a) * .1, -h / 2 - .06, 1, () => { head(g, r, 11, a); g.rotate(a); place(g, 0, -.3, 1.15, () => { blob(g, '#c65400', 0, 0, .34, 9); blob(g, '#ff8a1f', -.03, -.03, .28, 9); poly(g, '#5c8a3a', .02, -.3, .3, -.5, .2, -.28); }); });
-  // a padded saddle on top: it stays level while the cask rolls under it
-  poly(g, '#7a2430', .12, -h + .24, .2, -h + .02, w - .2, -h + .02, w - .12, -h + .24); poly(g, '#d8505a', .1, -h + .12, .22, -h, w - .22, -h, w - .1, -h + .12); for (let x = .5; x < w - .3; x += .5) blob(g, '#ffd98a', x, -h + .14, .05, 6);
-  // juice sloshing out of the seams at either end of the roll
-  if (Math.abs(a) > .24) for (let i = 0; i < 3; i++) { const f = (t * 1.6 + i / 3) % 1; blob(g, '#ff9a3a', m + Math.sign(a) * (r + .02 + f * .15), -h / 2 + f * .8, .07 * (1 - f * .5), 6); }
-}
 /** Two kegs hung in a rack on the wall; one stands on its top board. */
 export function kegs(g, { w }) {
   for (const x of [.12, w - .28]) { rect(g, DARK, x, 0, .16, 1.75); rect(g, '#93683f', x, 0, .06, 1.75); }
   for (const [x, s] of [[.93, 5], [2.07, 8]]) place(g, x, .98, 1, () => { head(g, .56, s); rect(g, COPPER, -.05, .18, .1, .2); blob(g, FRUITS[s % 5], 0, -.14, .15, 7); });
   rect(g, DARK, .05, 1.5, w - .1, .2); rect(g, '#93683f', .05, 1.5, w - .1, .07);
   rect(g, DARK, 0, 0, w, .24); rect(g, '#d9a35e', -.05, 0, w + .1, .1);
-  // a funnel and a strainer left on it
-  place(g, w - .55, 0, 1, () => { poly(g, shade(COPPER, -.25), -.38, -.62, .38, -.62, .08, -.2, .05, 0, -.05, 0, -.08, -.2); poly(g, COPPER, -.38, -.62, .05, -.62, 0, 0, -.05, 0, -.08, -.2); rect(g, shade(COPPER, .3), -.4, -.68, .8, .08); });
 }
 /** Wicker demijohns hanging under a plank on ropes. */
 export function demijohns(g, { w }) {
@@ -85,37 +69,53 @@ export function apples(g, { w, h }) {
   for (let i = 0; i < 7; i++) apple(g, .26 + i * (w - .52) / 6, -h + .42 + (i % 2) * .08, .22, i % 3 === 1 ? '#a8c040' : '#d8404a');
   for (let i = 0; i < 2; i++) { const y = -h + .66 + i * .43; rect(g, '#93683f', 0, y, w, .38); rect(g, '#c09250', 0, y, w, .07); }
   for (const x of [0, w - .2]) { rect(g, '#7d5529', x, -h, .2, h); rect(g, '#b98a4a', x, -h, .07, h); }
-  rect(g, DARK, -.02, -h, w + .04, .16); rect(g, '#d9a35e', -.05, -h, w + .1, .09); apple(g, w + .3, -.17, .19, '#d8404a');
+  rect(g, DARK, -.02, -h, w + .04, .16); rect(g, '#d9a35e', -.05, -h, w + .1, .09);
 }
 export function bottleShelf(g, { w }) {
   for (const x of [.5, w / 2, w - .5]) { poly(g, IRON, x - .07, .1, x + .07, .1, x + .07, .95, x - .07, .95); poly(g, IRON, x - .5, .2, x + .5, .2, x, .72); poly(g, shade(IRON, .3), x - .5, .2, x - .3, .2, x, .6, x, .72); }
   rect(g, DARK, 0, 0, w, .26); rect(g, '#93683f', 0, .06, w, .1); rect(g, '#d9a35e', -.05, 0, w + .1, .08);
   // a ring of old juice where each bottle stands
-  for (const [i, b] of SHELF.bottles.entries()) { const x = b - SHELF.x, c = shade(JUICES[i], -.1); rect(g, c, x - .3, .02, .6, .09); poly(g, c, x - .2, .1, x - .06, .1, x - .13, .3 + rnd(i) * .3); }
+  for (const [i, b] of Object.entries(SHELF.bottles)) { const x = b - SHELF.x, c = shade(JUICES[i - 1], -.1); rect(g, c, x - .3, .02, .6, .09); poly(g, c, x - .2, .1, x - .06, .1, x - .13, .3 + rnd(+i) * .3); }
+}
+/** A plank on two brackets. */
+export function plank(g, { w }) {
+  for (const x of [.4, w - .4]) { rect(g, IRON, x - .07, .1, .14, .75); poly(g, shade(IRON, .2), x - .3, .2, x + .3, .2, x, .62); }
+  rect(g, DARK, 0, 0, w, .24); rect(g, '#93683f', 0, .06, w, .1);
 }
 export function fruit(g, { w }) {
   for (const x of [.4, w - .4]) poly(g, DARK, x - .07, .1, x + .07, .1, x + .07, .6, x - .07, .5);
-  // a wicker basket heaped with fruit
-  place(g, .85, 0, 1, () => { for (const [x, y, i] of [[-.38, -.56, 0], [-.1, -.6, 1], [.2, -.58, 3], [.44, -.54, 2], [-.24, -.8, 2], [.08, -.86, 0], [.32, -.78, 1], [0, -1.04, 3]]) apple(g, x, y, .2, FRUITS[i]); poly(g, '#7a5a2a', -.62, -.52, .62, -.52, .46, 0, -.46, 0); for (let v = 0; v < 3; v++) for (let k = 0; k < 7; k++) if ((k + v) % 2) rect(g, '#c79a55', -.5 + k * .145 + v * .01, -.49 + v * .16, .13, .13); rect(g, '#c79a55', -.65, -.57, 1.3, .1); });
   rect(g, DARK, 0, 0, w, .22); rect(g, '#d9a35e', -.05, 0, w + .1, .1);
 }
-/** The juice extractor: its drum whirls, and what is left of the fruit leaves by the chute. */
-export function press(g, { w, h, round }, t) {
-  const k = spin(t, round), hit = kick(t, round), m = w / 2 + .1, shake = Math.max(0, k - .4) * .05;
-  g.translate(Math.sin(t * 61) * shake + hit * .1, Math.sin(t * 47) * shake * .5);
+/** The juice extractor, the pulp lying in its drum. Its pipe turns to where the next peel goes, and sinks to
+ *  rest once the room is calm: since when is its mind. What else moves in it is drawn over it by `whirl`
+ *  (enemies/), a hazard, so that it goes when the room calms down. */
+export const sinceCalm = (mind, him) => him.calm;
+export function press(g, { w, h, round }, t, done, since) {
+  const m = w / 2 + .1;
   for (const x of [.4, w - .5]) { poly(g, IRON, x - .1, 0, x + .34, 0, x + .24, -.24, x, -.24); }
   poly(g, shade(CREAM, -.35), .15, -.2, .05, -1, .25, -2.2, .6, -h + .1, w - .4, -h + .1, w - .1, -2.2, w, -1, w - .1, -.2); poly(g, CREAM, .15, -.2, .05, -1, .25, -2.2, .6, -h + .1, w * .62, -h + .1, w * .7, -.2);
   rect(g, '#d8505a', .1, -.62, w - .16, .16); rect(g, '#f08a80', .1, -.62, w * .6, .06);
-  // the chute, which jerks at every throw
-  poly(g, shade(COPPER, -.4), .5, -2.35, -.2 - hit * .15, -2.42, -.38 - hit * .15, -1.78, .4, -1.55); poly(g, COPPER, .5, -2.35, -.2 - hit * .15, -2.42, -.26 - hit * .15, -2.14, .44, -2); poly(g, '#2e1420', -.2 - hit * .15, -2.42, -.38 - hit * .15, -1.78, -.26 - hit * .15, -1.82, -.1 - hit * .15, -2.36);
-  // the window of the drum: pulp going round
-  blob(g, IRON, m, -1.42, .86, 14); blob(g, STEEL, m, -1.42, .78, 14); blob(g, '#3a1a2c', m, -1.42, .68, 14);
-  greyed(.45 * (1 - k), () => { const turn = t * 2 + (k > .5 ? t * 12 : 0); for (let i = 0; i < 9; i++) { const a = turn + i * .7, r = .28 + (i % 3) * .13; blob(g, FRUITS[i % 5], m + Math.cos(a) * r, -1.42 + Math.sin(a) * r, .15, 6, a); } });
-  greyed(0, () => { const o = .35 + k * .65, y = -1.52; for (const d of [-1, 1]) { const x = m + d * .28; poly(g, '#fff', x - .22, y - (.12 - d * .1) * o, x + .22, y - (.12 + d * .1) * o, x + .16, y + .2 * o, x - .16, y + .2 * o); const p = d * .02 - .05; rect(g, '#c3152b', x + p - .07, y - .04 * o, .15, .17 * o); line(g, '#1a1018', .09, x - .26, y - (.18 - d * .14) * o, x + .26, y - (.18 + d * .14) * o); }
-    line(g, '#1a1018', .08, m - .26, -.98, m - .1, -1.06 - k * .04, m + .1, -1.06 - k * .04, m + .26, -.98); });
-  // the lid he stands on, and the warning lamp
-  rect(g, IRON, .3, -h + .06, w - .5, .16); rect(g, STEEL, .2, -h, w - .3, .1); greyed(k > .6 ? 0 : .5, () => blob(g, k > .6 && Math.sin(t * 22) > 0 ? '#ff5a3a' : '#7a2430', w - .42, -.92, .12, 8));
+  const calm = since === undefined ? 0 : smooth(t - since);
+  pipe(g, mix(aimAt(t, round), PIPE.rest, calm), kick(t, round) * (1 - calm)); drum(g, m);
+  for (const [x, y, i] of [[-.42, .3, 0], [-.14, .3, 1], [.16, .3, 2], [.42, .28, 3], [-.28, .46, 4], [.02, .5, 0], [.3, .46, 1]]) blob(g, FRUITS[i], m + x, -1.42 + y, .15, 6, i);
+  // the hopper on top, full of fruit, and the lamp
+  for (let i = 0; i < 4; i++) blob(g, FRUITS[i], m - .5 + i * .34, -h - .52 - (i % 2) * .08, .24, 8);
+  poly(g, shade(COPPER, -.4), m - .95, -h - .5, m + .95, -h - .5, m + .4, -h + .14, m - .4, -h + .14); poly(g, COPPER, m - .95, -h - .5, m + .2, -h - .5, m + .05, -h + .14, m - .4, -h + .14); blob(g, '#7a2430', w - .42, -.92, .12, 8);
 }
+/** The pipe at an angle, on its joint at the side of the machine; `hit` 0..1 is how far a throw has kicked it back. */
+function pipe(g, aim, hit) {
+  const x = PIPE.x - PRESS.x, y = -PIPE.up, back = hit * .16, L = -PIPE.long + back;
+  poly(g, IRON, x - .1, y - .3, x + .5, y - .42, x + .5, y + .42, x - .1, y + .3);
+  g.save(); g.translate(x, y); g.rotate(aim); // to the left is out of the pipe
+  poly(g, shade(COPPER, -.4), .2, -.24, L + .12, -.27, L, -.37, L, .37, L + .12, .27, .2, .24);
+  poly(g, COPPER, .2, -.24, L + .12, -.27, L, -.37, L, .02, .2, .02);
+  poly(g, shade(COPPER, .3), .1, -.17, L + .14, -.2, L + .14, -.1, .1, -.08);
+  rect(g, shade(COPPER, -.55), L + .2, -.27, .07, .54); poly(g, '#2e1420', L - .02, -.33, L + .07, -.25, L + .07, .25, L - .02, .33);
+  g.restore();
+  blob(g, IRON, x, y, .3, 10); blob(g, STEEL, x - .02, y - .02, .2, 10); blob(g, IRON, x, y, .07, 6);
+}
+/** The window of the drum, m its middle. */
+export function drum(g, m) { blob(g, IRON, m, -1.42, .86, 14); blob(g, STEEL, m, -1.42, .78, 14); blob(g, '#3a1a2c', m, -1.42, .68, 14); }
 export function lamp(g) {
   const light = g.createLinearGradient(0, 0, 0, 4.5); light.addColorStop(0, '#ffdf9038'); light.addColorStop(1, '#ffdf9000'); poly(g, light, -.4, 0, .4, 0, 2.2, 4.5, -2.2, 4.5);
   rect(g, IRON, -.03, -1.6, .06, .9); poly(g, '#3f6a5c', -.55, -.25, -.18, -.72, .18, -.72, .55, -.25); poly(g, '#7fae9c', -.55, -.25, -.18, -.72, -.02, -.72, -.1, -.25); blob(g, '#fff0b8', 0, -.16, .2, 8);

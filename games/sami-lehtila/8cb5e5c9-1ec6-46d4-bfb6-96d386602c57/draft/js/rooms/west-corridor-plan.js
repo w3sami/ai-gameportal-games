@@ -15,8 +15,9 @@ export const WHALE = { x: 12.3, up: 2.2, w: 1.9, h: 1.8 };
 export const topOf = (p) => p.up + p.h;
 // The flying fish leaps between these two spots on the painted water [x, height].
 export const POOLS = [[4.2, 6.05], [15.05, 6.55]];
-// The ship's anchor hangs at x over the frame. hole: height of the hole its chain comes from
-export const ANCHOR = { x: 8.95, rest: 7.5, hole: 8.85 };
+// The ship's anchor hangs at x against the side of the ship. hole: height of the hole in the
+// hull that its chain comes from; small: its size in the picture, against 1 outside it
+export const ANCHOR = { x: 9.1, rest: 7.37, hole: 8.32, small: .74 };
 
 // ---- what stands on the floor: left end, width, height
 export const CONSOLE = { x: 3, w: 3, h: 2.2 };

@@ -21,7 +21,7 @@ const PAUSE = 1.1; // seconds from the end of the pipe to the next lump
 export const lumpAt = (t, cycle) => (t % cycle) / (cycle - PAUSE) * (LONG + 2) - 1;
 /** When it gets to a point s tiles along the pipe. */
 export const passes = (s, cycle) => (s + 1) / (LONG + 2) * (cycle - PAUSE);
-/** x, how far along the pipe that is, and whether it blows up or to the right. */
+/** x, how far along the pipe that is, and whether it blows up or sideways. */
 export const VALVES = [
   { x: 5, s: 5, rises: true },
   { x: 6.95, s: 9.55 },
@@ -29,13 +29,14 @@ export const VALVES = [
   { x: 11.75, s: 14.35 },
   { x: 14.4, s: 19.6, rises: true },
 ];
-export const JET = { up: 1, h: .7, long: 1.9, tall: 2.3 };
+/** The steam: the middle of the sideways ones, which is the height of their valves; how thick it is; how far it gets sideways and upwards. */
+export const JET = { up: 1.66, h: .64, long: 1.9, tall: 2.3 };
 
 // ---- the rest of what one climbs on: [x, up, w]
 export const TANK = [7.7, 7.9, 3.5], DUCT = [1.4, 9.4, 4.2], RACK = [15.7, 7.8, 2.9];
 
 // ---- water: where a drop hangs and what it lands on: [x, from, onto]
-export const LEAKS = [[2.5, 8.72, 5.2], [8.9, 6.1, 2.6], [9.9, 11, 7.9]];
+export const LEAKS = [[2.5, 8.72, 5.2], [17.05, 11.35, 7.85], [9.9, 11, 7.9]];
 
 // ---- the spider under the right hand stretch: how far it goes along it, and its thread
 export const WEB = { from: 14.7, to: 17.1, home: 16, up: 3.86, low: .5, hook: 4.4 };

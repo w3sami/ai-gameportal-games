@@ -1,5 +1,5 @@
 // east-corridor: the relatives who lean out of their portraits, when they do it and how they look
-import { eyes, line, place, poly, rect, ring, shade } from '../props.js';
+import { eyes, greyed, line, place, poly, rect, ring, shade } from '../props.js';
 import { AUNT, BOY, BURST, ELBOW, FORK, GENERAL, HILT, HITS, PIPE, REACH, TAU, UNCLE, clamp, midOf, smooth } from '../rooms/east-corridor-plan.js';
 
 // The relatives draw in the room's own tiles: 0,0 is the room's left end on the floor.
@@ -29,11 +29,12 @@ export const fanAt = (gap, swing) => (t) => {
   return {
     x: ex, up: eh, x0: ex, up0: eh, side, at, lean, open, warn: raps ? 0 : warn, raps, f, hx, hup, awake: raps ? 1 : Math.max(smooth(warn * 3), 1 - s / .5), safe: !raps,
     vx: -side * Math.cos(at) * pace * 1.6, vy: 0,
-    parts: [.25, .6, .95, 1.2].map((d) => ({ x: hx + Math.sin(lean) * d, up: hup - Math.cos(lean) * d, r: .27 })),
+    parts: [-.4, -.2, 0, .2, .4, .6, .8, .95, 1.1].map((d) => ({ x: hx + Math.sin(lean) * d, up: hup - Math.cos(lean) * d, r: d > 0 ? .1 + .1 * d : .15 })),
   };
 };
 const LACE = '#fff3dc', PLUM = '#9b3fc0';
-export const aunt = fromRoom((g, s, t) => {
+export const aunt = fromRoom((g, s, t) => { auntBust(g, s, t); auntArm(g, s, t); });
+function auntBust(g, s, t) {
   const m = midOf(AUNT), sway = s.raps ? -s.side * Math.sin(s.f * Math.PI) * .12 : s.warn * s.side * .14, shake = s.warn * Math.sin(t * 58) * .02;
   within(g, AUNT, 0, () => place(g, m + shake, -AUNT.up - .12, 1, () => {
     // puffed sleeves, a high lace collar with a cameo
@@ -53,7 +54,9 @@ export const aunt = fromRoom((g, s, t) => {
     // the lorgnette
     for (const d of [-1, 1]) { g.strokeStyle = '#ffd24a'; g.lineWidth = .03; g.beginPath(); g.arc(d * .155, -1.33, .16, 0, TAU); g.stroke(); }
   }));
-  // the trail of the rap
+}
+/** Her arm in its long glove and the fan, with the trail of the rap. */
+function auntArm(g, s, t) {
   const [ex, eh] = ELBOW;
   if (s.raps) for (const [r, a] of [[2.1, '88'], [1.7, '55'], [1.3, '33']]) { const from = TAU / 4 - s.at, tail = .9 * Math.sin(s.f * Math.PI) * s.side; g.strokeStyle = '#ffffff' + a; g.lineWidth = .11; g.beginPath(); g.arc(ex, -eh, r, Math.min(from, from - tail), Math.max(from, from - tail)); g.stroke(); }
   // arm in a long glove
@@ -66,7 +69,7 @@ export const aunt = fromRoom((g, s, t) => {
     for (let i = 0; i <= n; i++) line(g, '#5a2412', .035, 0, 0, ...at(1.2, i));
     poly(g, '#d9bfa0', -.15, -.12, .13, -.14, .17, .1, 0, .2, -.16, .1); poly(g, LACE, -.15, -.12, .13, -.14, .02, .04, -.16, .1); poly(g, '#ffd24a', ...ring(6, .06));
   }, -s.lean);
-});
+}
 
 // ---- the uncle blows smoke rings along the floor, one at a time. A ring grows to its full
 // size and has a hole that a jump goes through; on the low pedestal one is inside it
@@ -76,7 +79,7 @@ export const ringAt = (gap, pace, hole) => (t) => {
   const s = t % gap, run = (PIPE[0] - BURST) / pace, k = smooth(s / GROW), far = Math.min(s, run), size = hole + TUBE * 2, high = size * mix(.22, 1, k), x = PIPE[0] - far * pace, up = mix(PIPE[1], size / 2, k), burst = clamp((s - run) / GONE), tube = TUBE * mix(.4, 1, k);
   return {
     x, up, high, tube, burst, gone: s > run + GONE, k, safe: k < .6 || s > run, vx: s < run ? -pace : 0, vy: 0,
-    parts: [{ x, up: up - high / 2, w: .5, h: tube }, { x, up: up + high / 2 - tube, w: .5, h: tube }],
+    parts: [{ x, up: up - high / 2, w: .7, h: tube }, { x, up: up + high / 2 - tube, w: .7, h: tube }],
   };
 };
 export function smokeRing(g, s, t) {
@@ -93,12 +96,15 @@ export function smokeRing(g, s, t) {
   }
   if (s.k > .5 && !s.burst) place(g, -rx, -ry * .96, 1.25 * s.k, () => eyes(g, [0, 0], 1));
 }
-export const uncleAt = (gap) => (t) => {
-  const s = t % gap, puff = smooth((s - gap + PUFF) / PUFF * 1.3), blow = s < .55 ? 1 - smooth(s / .55) : 0;
-  return { x: midOf(UNCLE), up: UNCLE.up, x0: midOf(UNCLE), up0: UNCLE.up, puff, blow, out: Math.max(puff, blow), blows: s < .3 };
-};
-export const uncle = fromRoom((g, s, t) => {
-  const m = midOf(UNCLE), out = mix(.55, 1, s.out), hx = m - .15 - out * .72, hy = -3.05 + .05 * s.out + Math.sin(t * 1.7) * .02, shake = s.puff * Math.sin(t * 50) * .015;
+const LEAN = .12, headAt = (out) => [midOf(UNCLE) - .15 - out * .72, -3.05 + .05 * out];
+// The bowl of the pipe in the head's own tiles: at PIPE when he leans out all the way, which is when a ring is born.
+const BOWL = (() => { const [hx, hy] = headAt(1), x = PIPE[0] + .12 - hx, y = .3 - PIPE[1] - hy, c = Math.cos(LEAN), n = Math.sin(LEAN); return [x * c - y * n, x * n + y * c]; })();
+/** The uncle and his pipe, 0,0 the left lower corner of his frame. f.gap: seconds from one ring to the
+ *  next. since: when the room calmed down (`calmed`); from then on he comes to rest, and the pipe goes out. */
+export function uncle(g, f, t, done, since) { greyed(0, () => { g.translate(-UNCLE.x, UNCLE.up); smoker(g, f.gap, t, since === undefined ? 1 : 1 - smooth(t - since)); }); }
+function smoker(g, gap, t, alive) {
+  const beat = t % gap, puff = alive * smooth((beat - gap + PUFF) / PUFF * 1.3), blow = alive * (beat < .55 ? 1 - smooth(beat / .55) : 0), s = { puff, blow, out: Math.max(puff, blow) };
+  const m = midOf(UNCLE), out = mix(.55, 1, s.out), [hx, high] = headAt(out), hy = high + alive * Math.sin(t * 1.7) * .02, shake = s.puff * Math.sin(t * 50) * .015;
   within(g, UNCLE, -1, () => {
     // a quilted smoking jacket, leaning out
     poly(g, '#8a1733', m - 1.3, -1.5, m - 1.02, -2.3, m - .62, -2.62, m + .5, -2.5, m + .86, -2.1, m + .95, -1.5); poly(g, '#c92a4a', m - 1.3, -1.5, m - 1.02, -2.3, m - .62, -2.62, m - .1, -2.56, m - .2, -1.5);
@@ -106,12 +112,6 @@ export const uncle = fromRoom((g, s, t) => {
     poly(g, '#26304f', m - .82, -2.68, m - .3, -2.72, m - .05, -2.3, m - .45, -1.55, m - .7, -1.55); poly(g, '#3f528c', m - .82, -2.68, m - .5, -2.7, m - .55, -1.55, m - .7, -1.55);
     line(g, '#d98a62', .42, m - .4, -2.55, hx + .1, hy + .1);
   });
-  // the pipe, which glows as he draws on it
-  const px = PIPE[0] + .12, py = -PIPE[1] + .3, mx = hx - .34, my = hy + .22;
-  g.lineJoin = 'round'; line(g, '#3a1a10', .1, mx, my, mix(mx, px, .5), my + .22, px + .06, py + .12); line(g, '#8a4a2a', .04, mx, my - .02, mix(mx, px, .5), my + .19, px + .06, py + .08);
-  poly(g, '#7a3a1e', px - .2, py - .26, px + .2, py - .26, px + .15, py + .16, px - .12, py + .18); poly(g, '#c8763f', px - .2, py - .26, px, py - .26, px - .02, py + .17, px - .12, py + .18);
-  poly(g, s.puff > .3 ? '#ffd24a' : '#ff6a26', px - .15, py - .26, px - .06, py - .32 - s.puff * .1, px + .05, py - .29, px + .15, py - .26);
-  if (s.puff) for (let i = 0; i < 4; i++) { const k = (t * 1.6 + i * .25) % 1; poly(g, '#ffb02a', ...ring(4, .035).map((v, n) => v + (n % 2 ? py - .3 - k * .6 : px + Math.sin(i * 5 + k * 4) * .14))); }
   place(g, hx + shake, hy, 1 + s.puff * .06, () => {
     const c = s.puff * .16 - s.blow * .05;
     poly(g, '#d98a62', -.42 - c, .1, -.38, -.36, -.2, -.52, .22, -.52, .42, -.3, .44 + c * .5, .2, .24, .5, -.2, .5); poly(g, '#ffc49c', -.42 - c, .1, -.38, -.36, -.2, -.52, .06, -.52, .02, .48, -.2, .5);
@@ -126,8 +126,14 @@ export const uncle = fromRoom((g, s, t) => {
     poly(g, '#0f7a5c', -.32, -.46, -.24, -.98, .22, -.98, .32, -.46); poly(g, '#25c08f', -.32, -.46, -.24, -.98, -.02, -.98, -.02, -.46); rect(g, '#ffd24a', -.33, -.54, .66, .09);
     const w = Math.sin(t * 2.3) * .05 - s.blow * .2; line(g, '#ffd24a', .035, 0, -.98, .3 - w, -.96, .38 - w, -.66); poly(g, '#ffb02a', .32 - w, -.68, .44 - w, -.68, .46 - w, -.48, .3 - w, -.48);
     place(g, -.06, -.2, 1.6, () => eyes(g, [0, 0], .55 + .45 * s.out));
-  }, -.12 * out);
-});
+    // the pipe is held in the teeth, so it goes where the head goes; it glows as he draws on it
+    const [px, py] = BOWL, mx = -.3, my = .24; g.lineJoin = 'round';
+    line(g, '#3a1a10', .1, mx, my, mix(mx, px, .5), my + .16, px + .06, py + .12); line(g, '#8a4a2a', .04, mx, my - .02, mix(mx, px, .5), my + .13, px + .06, py + .08);
+    poly(g, '#7a3a1e', px - .2, py - .26, px + .2, py - .26, px + .15, py + .16, px - .12, py + .18); poly(g, '#c8763f', px - .2, py - .26, px, py - .26, px - .02, py + .17, px - .12, py + .18);
+    poly(g, alive < .5 ? '#4a2a20' : s.puff > .3 ? '#ffd24a' : '#ff6a26', px - .15, py - .26, px - .06, py - .32 - s.puff * .1, px + .05, py - .29, px + .15, py - .26);
+    if (s.puff) for (let i = 0; i < 4; i++) { const k = (t * 1.6 + i * .25) % 1; poly(g, '#ffb02a', ...ring(4, .035).map((v, n) => v + (n % 2 ? py - .3 - k * .6 : px + Math.sin(i * 5 + k * 4) * .14))); }
+  }, -LEAN * out);
+}
 
 // ---- the general rattles his sabre and thrusts it out over the uncle's frame, level with
 // the head of whoever stands there. Who crouches is under it. wait: seconds between, hold: out
@@ -135,10 +141,24 @@ const RATTLE = .8, THRUST = .13, BACK = .5;
 export const sabreAt = (wait, hold) => (t) => {
   const s = t % (wait + RATTLE + THRUST + hold + BACK), r = s - wait, h = r - RATTLE, warn = r > 0 && h < 0 ? clamp(r / .2) : 0;
   const out = h < 0 ? .1 * smooth(r / .3) : h < THRUST ? mix(.1, 1, h / THRUST) : h < THRUST + hold ? 1 : 1 - smooth((h - THRUST - hold) / BACK), tip = REACH * out, [x, up] = HILT;
-  return { x, up, x0: x, up0: up, out, tip, warn, awake: r > 0 ? 1 : 1 - clamp(s / .4), thrust: h > 0 && h < THRUST, held: h > THRUST && h < THRUST + hold ? h - THRUST : -1, safe: out < .2, vx: h > 0 && h < THRUST ? REACH / THRUST : 0, vy: 0, parts: [{ x: x + tip / 2, up, w: Math.max(.3, tip), h: .16 }] };
+  return { x, up, x0: x, up0: up, out, tip, warn, awake: r > 0 ? 1 : 1 - clamp(s / .4), thrust: h > 0 && h < THRUST, held: h > THRUST && h < THRUST + hold ? h - THRUST : -1, safe: out < .2, vx: h > 0 && h < THRUST ? REACH / THRUST : 0, vy: 0, parts: [{ x: x + tip / 2 + .06, up: up - .01, w: tip + .12, h: .17 }, { x: x - .06, up: up - .19, w: .36, h: .53 }] };
 };
 export const general = fromRoom((g, s, t) => {
-  const m = midOf(GENERAL), [hx, hup] = HILT, y = -hup - .08, jx = s.warn * Math.sin(t * 66) * .03, jy = s.warn * Math.sin(t * 53) * .03, lunge = s.out * .3;
+  const [hx, hup] = HILT, y = -hup - .08, jx = s.warn * Math.sin(t * 66) * .03, jy = s.warn * Math.sin(t * 53) * .03;
+  generalBust(g, s, [hx + jx - .05, y, jy]);
+  if (s.thrust) for (const d of [-.2, 0, .2]) line(g, '#ffffff99', .05, hx + .2, y + d, hx + s.tip * .8, y + d);
+  place(g, hx + jx, y + jy, 1, () => {
+    const L = s.tip + .12, bend = s.held >= 0 ? Math.sin(s.held * 60) * .06 * Math.max(0, 1 - s.held / .4) : 0;
+    if (s.out > .01) { poly(g, '#6f9fd6', 0, .08, L * .6, .09, L, -.06 + bend, L * .6, -.04, 0, -.08); poly(g, '#e6f4ff', 0, -.01, L * .6, .0, L, -.06 + bend, L * .6, -.08, 0, -.08); }
+    // guard and glove
+    poly(g, '#c98a12', -.02, -.26, .1, -.24, .12, .24, -.02, .27); poly(g, '#ffd24a', -.02, -.26, .06, -.25, .06, .25, -.02, .27); poly(g, '#d3d7ea', -.26, -.15, 0, -.17, .02, .13, -.22, .17); poly(g, '#ffffff', -.26, -.15, 0, -.17, -.04, 0, -.24, .04);
+    if (s.warn) for (const [x, v] of [[.3, -.3], [.42, 0], [.3, .3]]) line(g, '#ffffffcc', .035, x, v, x + .14, v * 1.4);
+  });
+});
+
+/** hand: where he holds the sabre, [x, y, how much it shakes]; left out, his arm is at his side. */
+function generalBust(g, s, hand) {
+  const m = midOf(GENERAL), lunge = s.out * .3;
   within(g, GENERAL, 1, () => {
     place(g, m - .1 + lunge, -GENERAL.up - .1, 1, () => {
       poly(g, '#14408f', -.95, 0, -.86, -.62, -.6, -.82, .6, -.82, .86, -.62, .95, 0); poly(g, '#2a6be0', -.95, 0, -.86, -.62, -.6, -.82, 0, -.82, 0, 0);
@@ -156,32 +176,25 @@ export const general = fromRoom((g, s, t) => {
       poly(g, '#1b2036', -.66, -1.3, -.5, -1.62, 0, -1.86, .5, -1.62, .66, -1.3, .3, -1.44, -.3, -1.44); poly(g, '#3b4672', -.66, -1.3, -.5, -1.62, 0, -1.86, .04, -1.44, -.3, -1.44); line(g, '#ffd24a', .05, -.64, -1.32, -.3, -1.45, .3, -1.45, .64, -1.32); poly(g, '#e0263a', ...ring(7, .1).map((v, i) => v + (i % 2 ? -1.62 : 0)));
     });
     // the sleeve goes with the thrust
-    const sx = m + .42 + lunge, gx = hx + jx - .05; g.lineJoin = 'round'; line(g, '#14408f', .3, sx, -GENERAL.up - .74, mix(sx, gx, .4), y + .12, gx - .1, y + jy); line(g, '#2a6be0', .16, sx, -GENERAL.up - .77, mix(sx, gx, .4), y + .08, gx - .1, y + jy - .03); rect(g, '#e0263a', gx - .3, y - .15, .13, .3);
+    if (!hand) return;
+    const sx = m + .42 + lunge, [gx, y, jy] = hand; g.lineJoin = 'round'; line(g, '#14408f', .3, sx, -GENERAL.up - .74, mix(sx, gx, .4), y + .12, gx - .1, y + jy); line(g, '#2a6be0', .16, sx, -GENERAL.up - .77, mix(sx, gx, .4), y + .08, gx - .1, y + jy - .03); rect(g, '#e0263a', gx - .3, y - .15, .13, .3);
   });
-  if (s.thrust) for (const d of [-.2, 0, .2]) line(g, '#ffffff99', .05, hx + .2, y + d, hx + s.tip * .8, y + d);
-  place(g, hx + jx, y + jy, 1, () => {
-    const L = s.tip + .12, bend = s.held >= 0 ? Math.sin(s.held * 60) * .06 * Math.max(0, 1 - s.held / .4) : 0;
-    if (s.out > .01) { poly(g, '#6f9fd6', 0, .08, L * .6, .09, L, -.06 + bend, L * .6, -.04, 0, -.08); poly(g, '#e6f4ff', 0, -.01, L * .6, .0, L, -.06 + bend, L * .6, -.08, 0, -.08); }
-    // guard and glove
-    poly(g, '#c98a12', -.02, -.26, .1, -.24, .12, .24, -.02, .27); poly(g, '#ffd24a', -.02, -.26, .06, -.25, .06, .25, -.02, .27); poly(g, '#d3d7ea', -.26, -.15, 0, -.17, .02, .13, -.22, .17); poly(g, '#ffffff', -.26, -.15, 0, -.17, -.04, 0, -.24, .04);
-    if (s.warn) for (const [x, v] of [[.3, -.3], [.42, 0], [.3, .3]]) line(g, '#ffffffcc', .035, x, v, x + .14, v * 1.4);
-  });
-});
+}
 
 // ---- the boy shoots a chestnut that glances off the frames and cracks on the dresser.
 // wait: seconds before he takes aim, pace: tiles a second
 const AIM = .9, CRACK = .5;
 const LEGS = HITS.slice(1).map((to, i) => ({ from: HITS[i], to, long: Math.hypot(to[0] - HITS[i][0], to[1] - HITS[i][1]) })), WAY = LEGS.reduce((sum, l) => sum + l.long, 0);
 const shot = (t, wait, pace) => { const s = t % (wait + AIM + WAY / pace + CRACK); return { s, pull: smooth((s - wait) / (AIM * .7)) * (s < wait + AIM ? 1 : 0), gone: s - wait - AIM }; };
-export const chestnutAt = (wait, pace) => (t) => {
+const chestnutAt = (wait, pace) => (t) => {
   const { pull, gone } = shot(t, wait, pace), end = gone - WAY / pace;
-  if (gone < 0) return { x: FORK[0] - .12 - pull * .62, up: FORK[1] + .12 + pull * .1, r: .24, look: 'held', pull, safe: true, vx: 0, vy: 0 };
-  if (end >= 0) return { x: HITS.at(-1)[0], up: HITS.at(-1)[1], r: .24, look: 'crack', k: clamp(end / CRACK), safe: true, vx: 0, vy: 0 };
+  if (gone < 0) return { x: FORK[0] - .12 - pull * .62, up: FORK[1] + .12 + pull * .1, r: .27, look: 'held', pull, safe: true, vx: 0, vy: 0 };
+  if (end >= 0) return { x: HITS.at(-1)[0], up: HITS.at(-1)[1], r: .27, look: 'crack', k: clamp(end / CRACK), safe: true, vx: 0, vy: 0 };
   let far = gone * pace, i = 0; while (i < LEGS.length - 1 && far > LEGS[i].long) far -= LEGS[i++].long;
   const { from, to, long } = LEGS[i], f = far / long, vx = (to[0] - from[0]) / long * pace, vy = -(to[1] - from[1]) / long * pace;
-  return { x: mix(from[0], to[0], f), up: mix(from[1], to[1], f), r: .24, look: 'fly', hit: i && far < 1.3 ? 1 - far / 1.3 : 0, back: far, vx, vy };
+  return { x: mix(from[0], to[0], f), up: mix(from[1], to[1], f), r: .27, look: 'fly', hit: i && far < 1.3 ? 1 - far / 1.3 : 0, back: far, vx, vy };
 };
-export function chestnut(g, s, t) {
+function flyingChestnut(g, s, t) {
   if (s.look === 'crack') { for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + .3, d = s.k * (.6 + (i % 3) * .25); g.save(); g.globalAlpha *= 1 - s.k; place(g, Math.cos(a) * d, -Math.abs(Math.sin(a)) * d * 1.3 + s.k * s.k * .6, 1, () => poly(g, i % 2 ? '#a8481c' : '#ffe7b0', -.1, .06, 0, -.1, .1, .05), a * 3 + s.k * 6); g.restore(); } return; }
   const flies = s.look === 'fly', v = Math.hypot(s.vx, s.vy) || 1, nx = s.vx / v, ny = s.vy / v;
   if (flies) {
@@ -192,9 +205,12 @@ export function chestnut(g, s, t) {
   place(g, 0, 0, 1, () => { poly(g, '#7a2c0e', ...ring(9, .27)); poly(g, '#c9561f', ...ring(9, .21).map((q) => q - .03)); poly(g, '#ffa260', -.16, -.08, -.06, -.19, .04, -.18, -.08, -.04); poly(g, '#ffe7b0', -.12, .25, .12, .25, .17, .14, -.15, .15); }, flies ? t * 14 : 0);
   if (flies) eyes(g, [0, -.03], 1);
 }
-export const boyAt = (wait, pace) => (t) => { const { pull, gone } = shot(t, wait, pace); return { x: midOf(BOY), up: BOY.up, x0: midOf(BOY), up0: BOY.up, pull, twang: gone > 0 && gone < .5 ? 1 - gone / .5 : 0, glee: gone > 0 }; };
-export const boy = fromRoom((g, s, t) => {
-  const m = midOf(BOY), [fx, fup] = FORK, twang = s.twang * Math.sin(t * 70) * .08, bx = fx - .12 - s.pull * .62 + twang, by = -fup - .12 - s.pull * .1;
+// The hazard draws him at his mischief, with his arms and the slingshot.
+/** The boy who aims and shoots, and his chestnut. */
+export const mischiefAt = (wait, pace) => { const at = chestnutAt(wait, pace); return (t) => { const { pull, gone } = shot(t, wait, pace), q = at(t); return { ...q, x0: q.x, up0: q.up, pull, twang: gone > 0 && gone < .5 ? 1 - gone / .5 : 0, glee: gone > 0 }; }; };
+export function mischief(g, s, t) { place(g, -s.x0, s.up0, 1, () => { sailor(g, s, t); slingshot(g, s, t); }); flyingChestnut(g, s, t); }
+function sailor(g, s, t) {
+  const m = midOf(BOY);
   within(g, BOY, 1, () => place(g, m + .05 - s.pull * .06, -BOY.up - .1, 1, () => {
     // a sailor suit
     poly(g, '#1f5fc0', -.8, 0, -.66, -.52, -.4, -.68, .4, -.68, .66, -.52, .8, 0); poly(g, '#ffffff', -.8, 0, -.66, -.52, -.4, -.68, 0, -.68, 0, 0); poly(g, '#dbe6ff', 0, 0, 0, -.68, .4, -.68, .66, -.52, .8, 0);
@@ -209,7 +225,10 @@ export const boy = fromRoom((g, s, t) => {
     poly(g, '#e2571a', -.42, -1.14, -.5, -1.5, -.3, -1.42, -.26, -1.68, -.08, -1.46, .1, -1.72, .18, -1.46, .4, -1.62, .42, -1.12, .26, -1.36, -.2, -1.34); poly(g, '#ff8a3a', -.42, -1.14, -.5, -1.5, -.3, -1.42, -.26, -1.68, -.08, -1.46, -.2, -1.34);
     place(g, 0, -1.16, 1.5, () => eyes(g, [0, 0], .6 + .4 * Math.max(s.pull, s.twang)));
   }));
-  // both arms, the fork and its rubber band
+}
+/** Both arms, the fork and its rubber band. */
+function slingshot(g, s, t) {
+  const m = midOf(BOY), [fx, fup] = FORK, twang = s.twang * Math.sin(t * 70) * .08, bx = fx - .12 - s.pull * .62 + twang, by = -fup - .12 - s.pull * .1;
   g.lineJoin = 'round';
   line(g, '#a9bce8', .22, m + .55, -BOY.up - .6, mix(m + .55, fx, .5), -BOY.up - .42, fx, -fup + .32); line(g, '#ffffff', .12, m + .55, -BOY.up - .62, mix(m + .55, fx, .5), -BOY.up - .45, fx, -fup + .3);
   line(g, '#7a2417', .05, fx + .16, -fup - .22, bx, by);
@@ -217,4 +236,14 @@ export const boy = fromRoom((g, s, t) => {
   line(g, '#e0463a', .05, fx - .16, -fup - .22, bx, by);
   poly(g, '#ffd0ac', fx - .12, -fup + .2, fx + .11, -fup + .18, fx + .12, -fup + .4, fx - .1, -fup + .42);
   if (s.pull) { line(g, '#dbe6ff', .18, m + .2, -BOY.up - .5, bx - .1, by + .04); poly(g, '#ffd0ac', bx - .2, by - .1, bx + .02, by - .12, bx + .04, by + .1, bx - .18, by + .12); }
-});
+}
+
+// ---- a clean room that has calmed down. Its hazards fade, and they take the aunt, the general and
+// the boy with them. These sit in the frames instead, without fan, sabre or slingshot. Each is
+// furniture, 0,0 the left lower corner of its frame, and draws nothing before the room is calm.
+/** The mind: when the room calmed down. */
+export const calmed = (mind, him) => him.calm;
+const still = (p, draw) => (g, f, t, done, since) => { if (since !== undefined) greyed(0, () => { g.translate(-p.x, p.up); draw(g, t); }); };
+export const calmAunt = still(AUNT, (g, t) => auntBust(g, { side: 1, f: 0, warn: 0, raps: false, awake: 0 }, t));
+export const calmGeneral = still(GENERAL, (g) => generalBust(g, { out: 0, awake: 0 }));
+export const calmBoy = still(BOY, (g, t) => sailor(g, { pull: 0, twang: 0 }, t));

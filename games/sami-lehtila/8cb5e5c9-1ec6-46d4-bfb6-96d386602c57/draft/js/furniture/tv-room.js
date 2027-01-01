@@ -37,9 +37,10 @@ function noise(g, t) {
 }
 /** The television, 0,0 on the floor under the middle of the tube. Once the picture of
  *  the books is known it shows through, except while the next guest is coming. air: the
- *  programme. While the power is elsewhere the screen is dark and it sleeps. */
-export function television(g, t, got, air) {
-  const { s, show: turn, end } = air(t), off = s >= end, show = s > TUNED_IN && s < end - .3 ? turn : null, warn = s > TUNED_IN && s < OUT ? (s - TUNED_IN) / (OUT - TUNED_IN) : 0;
+ *  programme. While the power is elsewhere the screen is dark and it sleeps, and so it is
+ *  after `over`, when it is knocked out. */
+export function television(g, t, got, air, over) {
+  const now = air(t), { show: turn, end } = now, s = over <= t ? end + t - over : now.s, off = s >= end, show = s > TUNED_IN && s < end - .3 ? turn : null, warn = s > TUNED_IN && s < OUT ? (s - TUNED_IN) / (OUT - TUNED_IN) : 0;
   const burst = Math.max(0, 1 - Math.abs(s - 1.5) / .22), left = -TV.left, right = TV.right, top = -TV.top, c = '#c9602f';
   // splayed legs
   for (const [x, d] of [[left + .35, -1], [right - .35, 1]]) { poly(g, '#6b3216', x - .1, -.4, x + .12, -.4, x + d * .16 + .05, 0, x + d * .16 - .05, 0); }
@@ -86,7 +87,7 @@ export function cable(g) {
 
 // ---- the recliner in profile, facing right. Somebody landing on it throws the footrest
 // out and rocks the back
-export function recliner(g, { w }, t, done, mind) {
+export function recliner(g, { w, back }, t, done, mind) {
   const gone = mind?.at === undefined ? 9 : t - mind.at, out = kicked(gone), c = PLUSH, d = shade(c, -.3), l = shade(c, .22);
   rect(g, '#3a2418', .35, -.22, w - .7, .22); rect(g, '#6b4326', .35, -.22, w - .7, .06);
   // the footrest: steel arms and a cushion that hangs in front of the seat
@@ -99,6 +100,7 @@ export function recliner(g, { w }, t, done, mind) {
   g.translate(0, Math.max(0, 1 - gone / .25) * .06);
   // the back, leaning: padded rolls, a cushion for the head, an antimacassar over it
   place(g, .8, -.9, 1, () => {
+    g.scale(1, 1 - (back?.sunk ?? 0) / 1.72); // pressed down by him who stands on it
     poly(g, d, -.6, .4, -.78, -1.3, -.66, -1.62, -.4, -1.72, .3, -1.72, .5, -1.6, .6, .4);
     for (const [y, r, k] of [[-.12, .56, 0], [-.62, .54, 0], [-1.12, .56, 0], [-1.52, .5, .1]]) { poly(g, shade(c, k), -.4, y - .2, -.25, y - .27, r - .1, y - .27, r + .02, y - .15, r + .02, y + .14, r - .1, y + .24, -.4, y + .24); poly(g, l, -.4, y - .2, -.25, y - .27, r - .1, y - .27, r + .02, y - .15, r - .12, y - .17, -.3, y - .15); }
     poly(g, '#efe6d0', -.55, -1.75, .34, -1.75, .52, -1.62, .56, -1.22, .3, -1.12, .2, -1.2, .1, -1.1, 0, -1.2, -.1, -1.12, -.5, -1.2); poly(g, '#cfc3a6', -.55, -1.75, -.2, -1.75, -.24, -1.18, -.5, -1.2);
@@ -122,7 +124,7 @@ export function sofa(g, { w, h, air }, t, done, mind) {
   rect(g, d, .2, -.5, w - .4, .22);
   for (const x of [0, w - .55]) { poly(g, shade(c, x ? -.18 : .06), x, -.28, x, -1.45, x + .12, -1.6, x + .43, -1.6, x + .55, -1.45, x + .55, -.28); poly(g, l, x, -1.45, x + .12, -1.6, x + .43, -1.6, x + .55, -1.45, x + .43, -1.38, x + .12, -1.38); }
   // the popcorn maker: a hot plate with a lamp, the bowl on it rattles while it has power
-  const { pop } = air(t), k = pop > 0 && pop < 3 && !(mind?.until > t) ? Math.min(1, pop, (3 - pop) * 3) : 0;
+  const { pop } = air(t, mind), k = pop > 0 && pop < 3 ? Math.min(1, pop, (3 - pop) * 3) : 0;
   poly(g, '#8f2a22', m - .52, -1.08, m + .52, -1.08, m + .44, -1.42, m - .44, -1.42); poly(g, '#c9453a', m - .52, -1.08, m + .1, -1.08, m + .06, -1.42, m - .44, -1.42);
   rect(g, k ? '#ff9a2e' : '#4a1c18', m - .3, -1.46, .6, .08); poly(g, k ? '#ffe37a' : '#3a2a28', ...ring(8, .08).map((v, i) => v + (i % 2 ? -1.24 : m - .26)));
   place(g, m, -1.45, .9, () => {
@@ -161,10 +163,6 @@ const FILMS = {
   saucer(g) {
     rect(g, '#2b2f63', 0, 0, 1.8, 2.5); poly(g, '#7fe08a', .62, .85, 1.18, .85, 1.6, 2.05, .2, 2.05); poly(g, '#c9ccd8', .2, .8, .5, .62, 1.3, .62, 1.6, .8, 1.25, .95, .55, .95); poly(g, '#ff7a5a', .6, .62, .7, .38, 1.1, .38, 1.2, .62); for (const x of [.4, .75, 1.05, 1.4]) rect(g, '#ffd24a', x - .04, .76, .08, .08);
     for (const [x, h] of [[0, .5], [.3, .75], [.62, .4], [1.2, .62], [1.5, .42]]) rect(g, '#14142e', x, 2.5 - h, .3, h); poly(g, '#efe3c4', .78, 1.5, 1.05, 1.5, 1.05, 1.7, .78, 1.7); for (const x of [.8, .98]) rect(g, '#efe3c4', x, 1.68, .05, .15);
-  },
-  shark(g) {
-    rect(g, '#efc06a', 0, 0, 1.8, 2.5); poly(g, '#d8483e', ...ring(12, .5).map((v, i) => v + (i % 2 ? .75 : .9))); rect(g, '#2f7f95', 0, 1.1, 1.8, 1.4); poly(g, '#24303c', .75, 1.1, 1.05, .6, 1.2, 1.1);
-    poly(g, '#7f95a6', .3, 2.5, .5, 1.75, .9, 1.4, 1.3, 1.75, 1.5, 2.5); poly(g, '#5a1620', .55, 2.35, .65, 1.95, .9, 1.8, 1.15, 1.95, 1.25, 2.35); for (let i = 0; i < 5; i++) poly(g, '#ffffff', .6 + i * .125, 1.98 - (i % 4 ? .1 : 0), .7 + i * .125, 1.98 - (i % 4 ? .1 : 0), .65 + i * .125, 2.12);
   },
 };
 export function poster(g, { film }) { rect(g, '#2a1c18', -.09, -.09, 1.98, 2.68); g.save(); g.beginPath(); g.rect(0, 0, 1.8, 2.5); g.clip(); FILMS[film](g); g.restore(); poly(g, '#ffffff18', 0, 0, .8, 0, 0, 1.6); }

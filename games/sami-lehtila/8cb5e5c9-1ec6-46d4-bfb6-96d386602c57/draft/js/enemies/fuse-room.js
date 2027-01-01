@@ -1,7 +1,7 @@
 // fuse room: what moves there, when and where, and how it looks
 import { along, pendulum } from '../motion.js';
-import { eyes, greyed, line, place, poly, rect, rnd, shade } from '../props.js';
-import { BOARD, BOLT, BRASS, BULB, CHINA, DARK, DECKS, ELECTRODES, RED, SOCKETS, STEEL, TAU, clamp, disc, facet, mix, powered, smooth } from '../rooms/fuse-room-plan.js';
+import { ballRow, eyes, greyed, line, place, poly, rect, rnd, shade } from '../props.js';
+import { BOARD, BOLT, BRASS, CHINA, DARK, DECKS, RED, SOCKETS, STEEL, TAU, clamp, disc, facet, mix, measure, powered, smooth } from '../rooms/fuse-room-plan.js';
 
 const turned = (t, period) => ((t % period) + period) % period;
 /** A crackling line from a to b. `n` picks its shape, which changes 18 times a second. */
@@ -13,32 +13,33 @@ function crackle(g, [ax, ay], [bx, by], wide, n, layers) {
 const HOT = [['#3aa0ff66', .34], ['#58c8ff', .15], ['#ffffff', .06]], THIN = [['#58c8ff', .06], ['#ffffff', .025]];
 const sparks = (g, x, y, n, t, far, c = '#ffe37a') => { for (let i = 0; i < n; i++) { const f = (t * 2.7 + i / n) % 1, a = rnd(i + Math.floor(t * 2.7 + i / n) * 3) * TAU, r = f * far; rect(g, c, x + Math.cos(a) * r - .035, y + Math.sin(a) * r + f * f * .3 - .035, .07, .07); } };
 
-// ---- the arc: a swarm of charged particles that climbs the electrodes. It swells on one until the next
+// ---- the arc: a swarm of charged particles that goes round the electrodes without end, from
+// the last straight to the first. It swells on one until the next
 // one lights up, throws an arc across, runs along it, and swells again while the arc's tail
 // still lets go behind it. What it leaves cools down from blue, and a few sparks stay to fall
-// where the tail went. After the last one it fades, and a new one gathers on the first
-const LEGS = ELECTRODES.length - 1, PAUSE = 2, WAKE = .7, FADE = .5;
+// where the tail went
+const LEGS = 6;
 // when things happen in a step, 0..1: the next electrode lights, the arc leaps, the ball runs; TAIL is how far behind the tail comes
 const LIGHTS = [.1, .32], LEAP = [.32, .4], RUN = [.4, .88], TAIL = .26;
 const span = (v, [from, to]) => clamp((v - from) / (to - from));
-/** The point `d` electrodes along the way. */
-const wayAt = (d) => { const n = Math.min(LEGS - 1, Math.floor(d)), [a, b] = [ELECTRODES[n], ELECTRODES[n + 1]]; return [mix(a[0], b[0], d - n), mix(a[1], b[1], d - n)]; };
-const ballAt = (at) => { const n = Math.floor(at); return at <= 0 ? 0 : n >= LEGS ? LEGS : n + smooth(span(at - n, RUN)); };
+const pole = (poles, n) => poles[turned(n, LEGS)];
+/** The point `d` electrodes along the way, which goes on round and round. */
+const wayAt = (poles, d) => { const n = Math.floor(d), [a, b] = [pole(poles, n), pole(poles, n + 1)]; return [mix(a[0], b[0], d - n), mix(a[1], b[1], d - n)]; };
+const ballAt = (at) => Math.floor(at) + smooth(span(at - Math.floor(at), RUN));
 /** The bends of the way from d to e, both ends included. */
-const wayFrom = (d, e) => { const stops = [d]; for (let n = Math.floor(d) + 1; n < e; n++) stops.push(n); return [...stops, e].map(wayAt); };
-export const arcAt = (step) => (t) => {
-  const at = turned(t, (LEGS + PAUSE) * step) / step, n = Math.floor(at), on = n < LEGS, u = at - n;
-  const ball = ballAt(at), tail = Math.min(ball, ballAt(at - TAIL)), head = on ? Math.max(ball, n + span(u, LEAP)) : ball;
-  // size of the ball: 0 is nothing, 1 is ready to leap
-  const small = .62, waking = span(at, [LEGS + PAUSE - WAKE, LEGS + PAUSE]), swell = smooth(span(u, [0, LEAP[0]])) * (1 - .7 * smooth(span(u, RUN)));
-  const size = on ? small + (1 - small) * swell : waking ? small * smooth(waking) : small * (1 - smooth(span(at - LEGS, [TAIL, TAIL + FADE])));
-  const still = waking ? 0 : ball, bends = wayFrom(tail, head), [x, up] = wayAt(still), parts = [{ x, up, r: .3 }];
+const wayFrom = (poles, d, e) => { const stops = [d]; for (let n = Math.floor(d) + 1; n < e; n++) stops.push(n); return [...stops, e].map((s) => wayAt(poles, s)); };
+/** poles: the LEGS electrodes it goes round. */
+export const arcAt = (poles, step) => (t) => {
+  const at = turned(t / step, LEGS), n = Math.floor(at), u = at - n, ball = ballAt(at), tail = ballAt(at - TAIL), head = Math.max(ball, n + span(u, LEAP));
+  // size of the ball: 1 is ready to leap
+  const size = .62 + .38 * smooth(span(u, [0, LEAP[0]])) * (1 - .7 * smooth(span(u, RUN)));
+  const bends = wayFrom(poles, tail, head), [x, up] = wayAt(poles, ball), parts = [{ x, up, r: .42 * size }];
   if (head - tail > .01) for (let i = 1; i < bends.length; i++) {
-    const [a, b] = [bends[i - 1], bends[i]], count = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .4);
-    for (let j = 0; j <= count; j++) parts.push({ x: mix(a[0], b[0], j / count), up: mix(a[1], b[1], j / count), r: .3 });
+    const [a, b] = [bends[i - 1], bends[i]], count = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .3);
+    for (let j = 0; j <= count; j++) parts.push({ x: mix(a[0], b[0], j / count), up: mix(a[1], b[1], j / count), r: .22 });
   }
-  const [px, py] = wayAt(ballAt(at - .02)), runs = on && u > RUN[0] && u < RUN[1];
-  return { x: 0, up: 0, at, step, parts, ball: [x, up], bends, long: head - tail, size, next: on && ball < n + 1 ? { at: ELECTRODES[n + 1], lit: smooth(span(u, LIGHTS)) } : null, safe: size < .45 && head - tail < .01, vx: runs ? (x - px) / (.02 * step) : 0, vy: runs ? -(up - py) / (.02 * step) : 0 };
+  const [px, py] = wayAt(poles, ballAt(at - .02)), runs = u > RUN[0] && u < RUN[1];
+  return { x: 0, up: 0, poles, at, step, parts, ball: [x, up], bends, long: head - tail, size, next: ball < n + 1 ? { at: pole(poles, n + 1), lit: smooth(span(u, LIGHTS)) } : null, vx: runs ? (x - px) / (.02 * step) : 0, vy: runs ? -(up - py) / (.02 * step) : 0 };
 };
 /** A soft light, brightest in the middle. */
 function glow(g, x, y, r, color, a) {
@@ -69,9 +70,9 @@ function swarm(g, x, y, r, vx, vy, n, t) {
 const LEFT = 9;
 function leftovers(g, h) {
   for (let n = 0; n < LEGS; n++) for (let i = 0; i < LEFT; i++) {
-    const id = n * 31 + i * 1.7, q = (i + rnd(id)) / LEFT, age = (h.at - (n + RUN[0] + TAIL + (RUN[1] - RUN[0]) * q)) * h.step, life = .5 + rnd(id + .4) * .8;
-    if (age < 0 || age > life) continue;
-    const [x, up] = wayAt(n + Math.min(.999, smooth(q))), k = 1 - age / life, dx = (rnd(id + .2) - .5) * 1.5, dy = (rnd(id + .6) - .7) * 1.1, at = (s) => [x + dx * s, -up + dy * s + 1.7 * s * s], [ax, ay] = at(age), [bx, by] = at(Math.max(0, age - .035));
+    const id = n * 31 + i * 1.7, q = (i + rnd(id)) / LEFT, age = turned(h.at - (n + RUN[0] + TAIL + (RUN[1] - RUN[0]) * q), LEGS) * h.step, life = .5 + rnd(id + .4) * .8;
+    if (age > life) continue;
+    const [x, up] = wayAt(h.poles, n + Math.min(.999, smooth(q))), k = 1 - age / life, dx = (rnd(id + .2) - .5) * 1.5, dy = (rnd(id + .6) - .7) * 1.1, at = (s) => [x + dx * s, -up + dy * s + 1.7 * s * s], [ax, ay] = at(age), [bx, by] = at(Math.max(0, age - .035));
     glow(g, ax, ay, .2 * k + .05, COLD, .7 * k); g.globalAlpha = k * (.6 + .4 * rnd(id + Math.floor(age * 30))); line(g, k > .6 ? '#ffffff' : '#9fdcff', .05 * k + .02, ax, ay + .02, bx, by); g.globalAlpha = 1;
   }
 }
@@ -79,9 +80,9 @@ export function arc(g, h, t) {
   const n = Math.floor(t * 18) * 3.7;
   g.save(); g.lineCap = 'round'; g.globalCompositeOperation = 'lighter';
   // an electrode it has left cools down
-  for (let k = 0; k <= LEGS; k++) {
-    const from = k < LEGS ? k + RUN[0] : LEGS + TAIL, gone = k < LEGS ? k + RUN[0] + TAIL : from; if (h.at < from || h.at > gone + .85) continue;
-    const [x, up] = ELECTRODES[k], hot = 1 - smooth((h.at - gone) / .85); glow(g, x, -up, .4 + .35 * hot, COLD, .85 * hot); glow(g, x, -up, .3, MILD, .8 * hot * hot);
+  for (let k = 0; k < LEGS; k++) {
+    const since = turned(h.at - k - RUN[0], LEGS) - TAIL; if (since > .85) continue;
+    const [x, up] = pole(h.poles, k), hot = 1 - smooth(clamp(since / .85)); glow(g, x, -up, .4 + .35 * hot, COLD, .85 * hot); glow(g, x, -up, .3, MILD, .8 * hot * hot);
   }
   if (h.next?.lit) {
     const [x, up] = h.next.at, k = h.next.lit; glow(g, x, -up, .85 * k, COLD, .8); glow(g, x, -up, .34 * k, CORE, .8);
@@ -92,7 +93,7 @@ export function arc(g, h, t) {
     crackle(g, a, b, .17, n + i, [['#2f7de024', .42], ['#2f7de040', .22], ['#2f86e0', .09], ['#a8dcff', .035]]); crackle(g, a, b, .28, n + 50 + i, FINE); crackle(g, a, b, .22, n + 80 + i, FINE);
   }
   leftovers(g, h);
-  if (h.size > .03) swarm(g, h.ball[0], -h.ball[1], .46 * h.size, h.vx, h.vy, n, t);
+  swarm(g, h.ball[0], -h.ball[1], .46 * h.size, h.vx, h.vy, n, t);
   g.restore();
 }
 
@@ -121,8 +122,9 @@ export const cableAt = ({ x: foot, long = 1, up = 1.1, down = .7, power = alive 
     const lean = leanAt(run - i * LAG, up, down) * facing(t - i * LAG), sway = (1 - Math.abs(lean)) * Math.sin(t * 5 - i * .75) * .34, a = mix(LIMP[i - 1], (lean + sway * .6) * Math.PI / 2, k), [x, y] = pts[i - 1];
     pts.push([x + Math.sin(a) * link, Math.max((i === JOINTS ? .27 : .2) + (flat ? Math.abs(Math.sin(t * 16 + i * 1.7)) * .13 : 0), y + Math.cos(a) * link)]);
   }
-  const [x, y] = pts[JOINTS], [px, py] = pts[JOINTS - 1];
-  return { x: foot, foot, up: 0, pts, parts: pts.map(([u, v], i) => ({ x: u, up: v, r: i === JOINTS ? .32 : .2 })), side, flat, shake, charge, k, safe: !awake, a: Math.atan2(-(y - py), x - px), vx: awake && q > up && q < up + .17 ? side * 9 : 0, vy: 0 };
+  const [x, y] = pts[JOINTS], [px, py] = pts[JOINTS - 1], far = Math.hypot(x - px, y - py) || 1, ahead = (d) => [x + (x - px) / far * d, y + (y - py) / far * d];
+  const parts = [...pts.slice(1).flatMap((q, i) => ballRow(pts[i], q, .13)), ...[[.08, .3], [.44, .2]].map(([d, r]) => { const [u, v] = ahead(d); return { x: u, up: v, r }; })];
+  return { x: foot, foot, up: 0, pts, parts, side, flat, shake, charge, k, safe: !awake, a: Math.atan2(-(y - py), x - px), vx: awake && q > up && q < up + .17 ? side * 9 : 0, vy: 0 };
 };
 export function cable(g, h, t) {
   // the broken socket it hangs from
@@ -148,36 +150,48 @@ export function cable(g, h, t) {
 }
 
 // ---- the fuses: one after another rattles in its socket and shoots out of the board,
-// each its own way: one drops on the middle level of the left side, one comes off the left
-// wall and hops over that level to the red reel, one goes by the highest level to the blue reel.
+// each its own way: one drops on the meters, one comes off the left wall and hops over the
+// meters to the transformer, one goes by the highest level of the left side to the jars.
 // All end on the floor with a small hop before they break
-const home = (n) => { const { x, y } = SOCKETS.find((s) => s.fires === n); return [BOARD[0] + x, BOARD[1] - y]; };
-const [LOW, MIDDLE, HIGH] = DECKS.left, [BLUE] = DECKS.right;
-// the hops of each: [where it hits, the height of what it hits, how high it hops, seconds]
-const FLIGHTS = [
-  [[3.5, MIDDLE[1], .15, .8], [5.6, 0, 2.2, 1.05], [6, 0, .35, .36]],
-  [[.6, 8.3, .3, .4], [3, MIDDLE[1], .3, .6], [7.3, LOW[1], 1.2, .8], [8.8, 0, 1.2, .75], [9.2, 0, .35, .36]],
-  [[7.2, HIGH[1], .5, .7], [14, BLUE[1], 1.9, 1.1], [16.3, 0, 1.2, .7], [16.7, 0, .35, .36]],
-];
-export const FUSES = FLIGHTS.map((_, n) => n);
+const home = ([x0, up0], n) => { const { x, y } = SOCKETS.find((s) => s.fires === n); return [x0 + x, up0 - y]; };
+const inside = (x) => Math.max(.4, Math.min(19.6, x));
+// the hops of each: [where it hits, how high it hops on the way there, seconds]
+const hops = ({ on, board }) => {
+  const down = (name, aside) => [inside(on(name, aside)[0]), 0], a = down('meters', 4.3), b = down('transformer', 2.6), c = down('jars', 3.9), after = ([x]) => [inside(x + .4), 0];
+  return [
+    [[on('meters', 2.2), .15, .8], [a, 2.2, 1.05], [after(a), .35, .36]],
+    [[[.6, board[1] - 2.2], .3, .4], [on('meters', 1.7), .3, .6], [on('transformer', 1.5), 1.2, .8], [b, 1.2, .75], [after(b), .35, .36]],
+    [[on('coils', 1.1), .5, .7], [on('jars', 1.6), 1.9, 1.1], [c, 1.2, .7], [after(c), .35, .36]],
+  ];
+};
+export const FUSES = [0, 1, 2];
+const RATTLE = .9, FUSE = .3, SHARDS = .6, GROW = .6;
+const far = (from, flight) => flight.map(([to], i) => { const a = i ? flight[i - 1][0] : from; return Math.max(.3, Math.hypot(to[0] - a[0], to[1] - a[1])); });
+const plain = measure(DECKS, BOARD);
+/** The hops of fuse n in a room measured so. A longer way takes longer, but all of it at most `most` seconds. */
+function flightOf(n, room, most) {
+  const flight = hops(room)[n], was = far(home(BOARD, n), hops(plain)[n]), now = far(home(room.board, n), flight);
+  const longs = flight.map(([, , long], i) => long * Math.max(.6, Math.sqrt(now[i] / was[i]))), k = Math.min(1, most / longs.reduce((a, b) => a + b));
+  return flight.map(([to, high], i) => [to, high, longs[i] * k]);
+}
 // The way each tips over as it flies: its head, which comes out of the board first, leans to
 // that side of the picture; and how many times it goes round in a second
 const TIPS = [{ lean: [.26, .97], rounds: 1.15 }, { lean: [-.94, .34], rounds: 1.1 }, { lean: [.8, .6], rounds: 1.2 }];
-const RATTLE = .9, FUSE = .3, SHARDS = .6, GROW = .6;
-export const fuseAt = (n, gap) => (t) => {
-  const from = home(n), { lean, rounds } = TIPS[n], round = gap * FUSES.length, now = turned(t - n * gap - RATTLE, round), left = round - now;
-  // turn: how far its head has tipped away from him; the two circles that hurt lie along it
-  const put = (x, up, more) => { const q = { x, up, n, lean, turn: 0, vx: 0, vy: 0, safe: true, phase: 'rest', ...more }, k = Math.sin(q.turn) * .17; return { ...q, parts: [-1, 1].map((d) => ({ x: x + d * k * lean[0], up: up - d * k * lean[1], r: FUSE })) }; };
+/** room: what `measure` gives. */
+export const fuseAt = (room, n, gap) => { const from = home(room.board, n), { lean, rounds } = TIPS[n], round = gap * FUSES.length, flight = flightOf(n, room, round - RATTLE - SHARDS - .1); return (t) => {
+  const now = turned(t - n * gap - RATTLE, round), left = round - now;
+  // turn: how far its head has tipped away from him; the circles that hurt lie along it, from its head to its foot
+  const put = (x, up, more) => { const q = { x, up, n, lean, turn: 0, vx: 0, vy: 0, safe: true, phase: 'rest', ...more }, k = Math.sin(q.turn); return { ...q, parts: [[.2, .31], [0, .3], [-.27, .18]].map(([d, r]) => ({ x: x + d * k * lean[0], up: up - d * k * lean[1], r })) }; };
   if (left < RATTLE) return put(...from, { phase: 'rattle', shake: smooth((RATTLE - left) / .35), out: smooth((RATTLE - left) / RATTLE), grown: 1 });
   let a = from, s = now;
-  for (const [x, floor, high, long] of FLIGHTS[n]) {
+  for (const [[x, floor], high, long] of flight) {
     const b = [x, floor + FUSE], f = s / long;
     if (f < 1) return put(mix(a[0], b[0], f), mix(a[1], b[1], f) + 4 * high * f * (1 - f), { vx: (b[0] - a[0]) / long, vy: -(b[1] - a[1] + 4 * high * (1 - 2 * f)) / long, turn: now * rounds * TAU, safe: false, phase: 'fly' });
     s -= long; a = b;
   }
   if (s < SHARDS) return put(...a, { phase: 'broken', gone: s / SHARDS });
   return put(...from, { grown: smooth((GROW - (left - RATTLE)) / GROW), out: 0 });
-};
+}; };
 
 // The fuse is a solid turned on a lathe: rings from its head to its foot, each [how far
 // along, radius, colour of the band up to the next]. It is turned in space and its faces
@@ -224,13 +238,14 @@ export function fuse(g, h, t) {
 
 // ---- wakes up with the power: the naked bulb over the highest level lights up and swings
 const SWELL = 2;
-export const bulbAt = (reach, period) => (t) => {
-  const on = powered(t), k = on < 0 ? 0 : smooth(on / SWELL), at = pendulum(on < 0 ? 0 : on, { ...BULB, reach: reach * k, period });
-  return { ...at, r: .42, on: on >= 0, k, safe: k < .6, phase: k < .6 ? 'rest' : 'swing', vx: Math.cos(Math.max(0, on) / period * TAU) * reach * k * TAU / period * BULB.long };
+/** hung: { x, up, long }, where its cord is and how long. */
+export const bulbAt = (hung, reach, period) => (t) => {
+  const on = powered(t), k = on < 0 ? 0 : smooth(on / SWELL), at = pendulum(on < 0 ? 0 : on, { ...hung, reach: reach * k, period });
+  return { ...at, long: hung.long, parts: [{ x: at.x, up: at.up, r: .41 }, { x: at.x - Math.sin(at.a) * .46, up: at.up + Math.cos(at.a) * .46, r: .17 }], on: on >= 0, k, safe: k < .6, phase: k < .6 ? 'rest' : 'swing', vx: Math.cos(Math.max(0, on) / period * TAU) * reach * k * TAU / period * hung.long };
 };
 export function bulb(g, h, t) {
   g.rotate(-h.a);
-  line(g, DARK, .08, 0, -.4, 0, -BULB.long); line(g, '#5a6670', .03, -.02, -.4, -.02, -BULB.long);
+  line(g, DARK, .08, 0, -.4, 0, -h.long); line(g, '#5a6670', .03, -.02, -.4, -.02, -h.long);
   if (h.on) { const r = .72 + Math.sin(t * 31) * .03; disc(g, '#ffe37a38', 0, 0, r, 10); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + .3; line(g, '#ffd23a', .06, Math.cos(a) * .52, Math.sin(a) * .52, Math.cos(a) * (.68 + .08 * Math.sin(t * 12 + i * 2)), Math.sin(a) * (.68 + .08 * Math.sin(t * 12 + i * 2))); } }
   facet(g, h.on ? BRASS : STEEL, -.17, -.62, .34, .3, .04); for (const y of [-.54, -.45]) line(g, shade(BRASS, -.5), .03, -.17, y, .17, y + .03);
   poly(g, h.on ? '#ffc42e' : '#7f8d94', -.16, -.36, .16, -.36, .4, -.06, .36, .22, .16, .42, -.16, .42, -.36, .22, -.4, -.06); poly(g, h.on ? '#fff0a0' : '#a8b6bc', -.16, -.36, .04, -.36, .08, .42, -.16, .42, -.36, .22, -.4, -.06);

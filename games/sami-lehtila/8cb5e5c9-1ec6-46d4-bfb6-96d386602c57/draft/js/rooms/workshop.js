@@ -6,7 +6,7 @@ import { beam, bench, bored, drawing, lamp, lumber, paintShelf, rack, sawTable, 
 import { BEAM, BENCH, CURL, DRILL, PAINTS, PILE, RACK, TABLE, TOOLS } from './workshop-plan.js';
 
 export default {
-  name: 'Verstas', wall,
+  wall,
   build(room) {
     room.furniture(lamp, 2.2, 2.4, 0, [], { up: 10.5 });
     room.furniture(drawing, 7.6, 1.9, 1.9, [], { up: 3.9 });

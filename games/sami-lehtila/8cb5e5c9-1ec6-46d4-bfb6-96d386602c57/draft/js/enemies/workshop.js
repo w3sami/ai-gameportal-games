@@ -1,6 +1,6 @@
 // workshop: what moves there, when and where, and how it looks
 import { along } from '../motion.js';
-import { eyes, line, place, poly, rect, ring, rnd } from '../props.js';
+import { ballRow, eyes, line, place, poly, rect, ring, rnd } from '../props.js';
 import { BEAM, BENCH, DRILL, TABLE, moving, smooth } from '../rooms/workshop-plan.js';
 
 const DUST = ['#ffe0a0', '#f2bd6c', '#d99a4a'];
@@ -20,7 +20,9 @@ export const sawAt = (wait, run) => moving((t) => {
   const { r, down, out, rise } = SAW, leg = wait + rise * 2 + run, n = Math.floor(t / leg), s = t - n * leg, back = n % 2;
   const f = smooth((s - wait - rise) / run), k = smooth((s - wait) / rise) * (1 - smooth((s - wait - rise - run) / rise)), wake = smooth((s - wait + .8) / .6) * (s < wait ? 1 : 0);
   const { from, to, up } = TABLE, tall = down + (out - down) * k + wake * .1;
-  return { x: back ? to + (from - to) * f : from + (to - from) * f, up: up + tall, r, tall, wake, dir: back ? -1 : 1, runs: k > .95, safe: tall < 0, whirl: t * (back ? -1 : 1) * 13 };
+  const x = back ? to + (from - to) * f : from + (to - from) * f, seen = Math.max(.3, tall + r), wide = (y) => 2 * Math.sqrt(Math.max(.01, r * r - (y - tall) ** 2));
+  // only what stands out of the table, in slices; lasts: seconds until it sinks, for its sound
+  return { x, up: up + tall, parts: [[0, .4], [.4, .7], [.7, .88], [.88, 1]].map(([a, b]) => ({ x, up: up + seen * a, w: wide(seen * (a + b) / 2), h: seen * (b - a) })), tall, wake, dir: back ? -1 : 1, runs: k > .95, safe: tall < 0, lasts: wait + rise + run - s, sinks: s > wait + rise + run, whirl: t * (back ? -1 : 1) * 13 };
 });
 export function saw(g, h, t) {
   const { r } = SAW;
@@ -38,7 +40,7 @@ export function saw(g, h, t) {
 // ---- the hammer drives a row of nails. It hangs over one, shivering, high enough to
 // be run under, then drops, and hops to the next. When the row is done it sails back,
 // and the nails spring up again one after another.
-const HAMMER = { drop: .13, sit: .28, hop: .45, back: 1.5, w: .95, h: .52, long: 1.25 }, NAIL = .42;
+const HAMMER = { drop: .13, sit: .28, hop: .45, back: 1.5, w: .96, h: .6, long: 1.25 }, NAIL = .42;
 /** hang: seconds over each nail; high: how far over the beam its face hangs. */
 export const hammerAt = (hang, high) => moving((t) => {
   const { drop, sit, hop, back, w, h, long } = HAMMER, { nails, up } = BEAM, last = nails.length - 1;
@@ -46,9 +48,10 @@ export const hammerAt = (hang, high) => moving((t) => {
   const next = nails[i === last ? 0 : i + 1], f = Math.max(0, go) / (i === last ? back : hop), lift = smooth(f);
   const x = nails[i] + (next - nails[i]) * lift, over = go > 0 ? .08 + (high - .08) * smooth(f * 1.6) + (i === last ? Math.sin(f * Math.PI) * .35 : 0) : along(q, [[0, high], [hang, high], [hit, .08], [99, .08]]);
   const sunk = nails.map((_, n) => { if (n < i) return 1; if (n > i) return 0; return smooth((q - hang - drop * .75) / (drop * .25)); }).map((k, n) => (i === last && f > 0 ? k * (1 - smooth((f - .15 - n * .2) / .08)) : k));
+  const lean = go > 0 ? Math.sin(f * Math.PI) * (i === last ? -.4 : .35) : 0, at = (far) => [x + Math.sin(lean) * far, up + over + Math.cos(lean) * far];
   return {
-    x, up: up + over, over, parts: [{ x, up: up + over, w, h }, { x, up: up + over + h, w: .2, h: long }], nails: nails.map((at, n) => [at - x, sunk[n]]),
-    shake: go > 0 ? 0 : smooth((q - hang * .3) / (hang * .5)) * (q < hang ? 1 : 0), hit: q > hit ? Math.max(0, 1 - (q - hit) / .25) : 0, lean: go > 0 ? Math.sin(f * Math.PI) * (i === last ? -.4 : .35) : 0, falls: q > hang && q < hit,
+    x, up: up + over, over, parts: [{ x: at(h / 2)[0], up: up + over, w, h }, ...ballRow(at(h + .1), at(h + long - .15), .12)], nails: nails.map((at, n) => [at - x, sunk[n]]),
+    shake: go > 0 ? 0 : smooth((q - hang * .3) / (hang * .5)) * (q < hang ? 1 : 0), hit: q > hit ? Math.max(0, 1 - (q - hit) / .25) : 0, lean, falls: q > hang && q < hit,
   };
 });
 export function hammer(g, h, t) {
@@ -70,13 +73,14 @@ export function hammer(g, h, t) {
 }
 
 // ---- the plane shoots along the bench spitting curls, rests, and is dragged back slower
-const PLANE = { w: 1.45, h: .62 };
+const PLANE = { w: 1.48, h: .52 };
 /** wait: seconds at rest at each end; push: seconds of the fast way. */
 export const planeAt = (wait, push) => moving((t) => {
   const drag = push * 1.7, s = t % (wait * 2 + push + drag), { from, to, up } = BENCH;
   const x = s < wait ? from : s < wait + push ? from + (to - from) * smooth((s - wait) / push) : s < wait * 2 + push ? to : to + (from - to) * smooth((s - wait * 2 - push) / drag);
   const cuts = s > wait && s < wait + push, rests = s < wait || (s > wait + push && s < wait * 2 + push), left = s < wait ? wait - s : wait * 2 + push - s;
-  return { x, up, parts: [{ x, up, w: PLANE.w, h: .5 }, { x: x - .1, up: up + .5, w: .8, h: .35 }], cuts, since: s - wait, shake: rests ? smooth((.7 - left) / .5) : 0, safe: rests, tilt: rests || cuts ? 0 : -.05 };
+  // the body, and on it the tote, the iron and the knob
+  return { x, up, parts: [{ x, up, ...PLANE }, ...[[-.51, .36, .42], [-.2, .28, .47], [.44, .34, .31]].map(([d, w, h]) => ({ x: x + d, up: up + .5, w, h }))], cuts, since: s - wait, shake: rests ? smooth((.7 - left) / .5) : 0, safe: rests, tilt: rests || cuts ? 0 : -.05 };
 });
 /** A curl of wood about 0,0, turned by a. */
 function curl(g, size, a) {
@@ -91,7 +95,7 @@ export function plane(g, h, t) {
     curl(g, .16 + .05 * rnd(i), -age * 11); place(g, -.1 - age * (1.4 + rnd(i + 4)), -.75 - 5.2 * age + 6.4 * age * age, 1, () => curl(g, .15 + .07 * rnd(i), -age * 9 - i));
   }
   g.translate(Math.sin(t * 69) * .04 * h.shake, -Math.abs(Math.sin(t * 41)) * .03 * h.shake); g.rotate(h.tilt);
-  const { w } = PLANE, a = -w / 2, b = w / 2;
+  const w = 1.45, a = -w / 2, b = w / 2;
   // the tote behind, the knob in front, the iron between them
   poly(g, '#7a3f1a', a + .1, -.45, a + .02, -.86, a + .2, -.94, a + .34, -.78, a + .4, -.45); poly(g, '#b8652c', a + .1, -.45, a + .02, -.86, a + .2, -.94, a + .22, -.45);
   poly(g, '#7a3f1a', b - .42, -.45, b - .46, -.72, b - .34, -.82, b - .18, -.8, b - .1, -.68, b - .18, -.45); poly(g, '#b8652c', b - .42, -.45, b - .46, -.72, b - .34, -.82, b - .28, -.45);
@@ -113,14 +117,14 @@ export const visited = (was, him, t) => (him.x > 0 && him.x < 20 ? was ?? { sinc
 /** n: 0 the left one, 1 the right one. sleep: seconds until the left one opens its eyes;
  *  peak: speed at the end of the dive, in times that at its start; climb: seconds up. */
 export const drillAt = (n, sleep, peak, climb) => {
-  const { xs, high, low, bit, body } = DRILL, long = high - low, dive = long / SPEED / ((1 + peak) / 2), round = dive + LINGER + climb + HOVER;
+  const { xs, high, low, bit } = DRILL, long = high - low, dive = long / SPEED / ((1 + peak) / 2), round = dive + LINGER + climb + HOVER;
   const nap = n ? Math.max(.3, sleep - AHEAD * round) : sleep;
   return (t, mind) => {
     const awake = mind ? t - mind.since - nap : -1, s = awake - TURN, q = s < 0 ? -1 : s % round, wake = smooth(awake / .3);
     const f = q < 0 ? 0 : q < dive ? (q / dive + (peak - 1) / 2 * (q / dive) ** 2) / ((1 + peak) / 2) : q < dive + LINGER ? 1 : Math.max(0, 1 - (q - dive - LINGER) / climb);
     const up = high - long * f + Math.sin(t * 2 + n * 2) * .1 * (1 - wake), dives = q >= 0 && q < dive;
     const vy = dives ? SPEED * (1 + (peak - 1) * q / dive) : f > 0 && f < 1 ? -long / climb : 0;
-    return { x: xs[n], up, parts: [{ x: xs[n], up, w: .36, h: bit }, { x: xs[n], up: up + bit, w: .86, h: body }], spun: Math.max(0, awake) * 16, wake, shake: s < 0 ? wake : 0, dives, bores: up < low + .5 && s > 0, safe: s < 0, vy };
+    return { x: xs[n], up, parts: [[0, .4, bit], [bit - .02, .46, .24], [bit + .2, .92, 1.18], [bit + .62, 1.34, .38]].map(([low, w, h]) => ({ x: xs[n], up: up + low, w, h })), spun: Math.max(0, awake) * 16, wake, shake: s < 0 ? wake : 0, dives, bores: up < low + .5 && s > 0, safe: s < 0, vy };
   };
 };
 export function drill(g, h, t) {

@@ -18,7 +18,8 @@ export const smooth = (f) => { const k = Math.max(0, Math.min(1, f)); return k *
 
 // ---- the four-poster: left end, width, top of the mattress and of the canopy. The
 // mattress throws him `bounce` tiles up, which is just over the canopy
-export const BED = { x: 2, w: 5, up: 1.7, roof: 6.3, bounce: 5.5 };
+// once he has fallen `drop` tiles: a jump from the floor leaves him standing on it
+export const BED = { x: 2, w: 5, up: 1.7, roof: 6.3, bounce: 5.5, drop: 2 };
 // ---- the bedside table with the glass, and the chest of drawers with the goldfish
 export const STAND = { x: 7.4, w: 1.3, up: 1.9 };
 export const GLASS = { x: STAND.x + .65, high: 1 };

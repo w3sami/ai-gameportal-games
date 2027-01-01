@@ -1,11 +1,11 @@
 // the upstairs toilet: one pot, and it sits on a throne. Its lid claps, and the flush runs
 // down the steps into the drain. The paper has rolled along the wall and hangs as a rope
-import { can, canAt, cloud, cloudAt, lid, lidAt, paper, paperAt, remote, ringAt, seatRing, suction, suctionAt, wave, waveAt } from '../enemies/upstairs-toilet.js';
+import { can, canAt, cloud, cloudAt, lid, lidAt, paper, paperAt, ringAt, seatRing, suction, suctionAt, wave, waveAt } from '../enemies/upstairs-toilet.js';
 import { basin, canopy, cistern, dais, drain, garland, glass, highShelf, lowShelf, mirror, rack, rollShelf, rope, throne, wall } from '../furniture/upstairs-toilet.js';
 import { ATTIC, BASIN, CANOPY, DRAIN, HAMMOCK, HIGH, MID, RACK, RIM, ROPE, SEAT, SHELF, STEPS, TANK, beat } from './upstairs-toilet-plan.js';
 
 export default {
-  name: 'Yläkerran WC', wall, items: { remote },
+  wall, items: {},
   build(room) {
     beat.rest = room.knob('läpsyvä pöntönkansi', 'lepo ennen avautumista (s)', [1.6, .8, 5]);
     const rest = room.knob('ilmanraikastimen pilvi', 'suihkausten väli (s)', [1, .3, 4]);

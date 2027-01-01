@@ -33,16 +33,17 @@ function storm(g, w, h, t) {
   place(g, .75, y + .02, 1, () => { poly(g, '#6a4128', -.36, -.2, .34, -.24, .2, .06, -.2, .06); rect(g, '#d8cbb0', -.02, -.75, .04, .55); poly(g, '#e8dcc4', .03, -.74, .03, -.28, .3, -.32); poly(g, '#b8433c', -.03, -.66, -.03, -.3, -.24, -.3); }, Math.sin(t * 1.5) * .22);
   sea(g, w, y, 0, '#4a7f8c', .1, .8, t * .35); sea(g, w, y + .34, 0, '#356a7a', .11, .95, -t * .4); sea(g, w, y + .7, 0, '#265262', .1, 1.1, t * .5);
 }
-// the bow of a three-master, whose anchor hangs out of the picture
+// the bow half of a three-master, seen close by. The anchor hangs against her side
 function ship(g, w, h, t) {
-  rect(g, '#7fa9b8', 0, -h, w, h); rect(g, '#a8c6c8', 0, -.75, w, .75); for (const [x, u] of [[.2, 1.2], [1.9, 1.28]]) poly(g, '#dbe6e2', x, -u, x + .15, -u - .1, x + .5, -u - .08, x + .7, -u);
-  const hx = ANCHOR.x - SHIP.x - BAR, hy = -(ANCHOR.hole - SHIP.up - BAR), bob = Math.sin(t * 1.2) * .015;
-  g.save(); g.translate(0, bob);
-  for (const [x, k] of [[.95, .85], [1.5, 1], [2.05, .8]]) { rect(g, '#5a3a20', x - .025, -1.36, .05, .9); for (const [u, s] of [[.78, .24], [1.06, .19]]) poly(g, '#f0e6d0', x - s * k, -u - .2, x + s * k, -u - .2, x + s * k * 1.15, -u + .04, x, -u - .02, x - s * k * 1.15, -u + .04); }
-  poly(g, '#5a3a20', .02, -1.3, .5, -1.02, .5, -.94);
-  poly(g, '#70452a', .28, hy + .02, .62, -.62, 2.3, -.62, 2.42, -.86, 2.55, -.86, 2.36, -.08, .75, -.08); poly(g, '#8f5c38', .28, hy + .02, .62, -.62, 1.5, -.62, 1.4, -.45, .7, -.45); rect(g, '#d9b45a', .66, -.42, 1.75, .05);
-  for (const x of [1, 1.35, 1.7, 2.05]) rect(g, '#2a1a14', x, -.32, .13, .1);
-  g.restore(); disc(g, '#2a1a14', hx, hy, .1, 8);
+  rect(g, '#7fa9b8', 0, -h, w, h); rect(g, '#a8c6c8', 0, -.8, w, .8);
+  const hx = ANCHOR.x - SHIP.x - BAR, hy = -(ANCHOR.hole - SHIP.up - BAR);
+  for (const [x, k] of [[.85, .8], [1.5, 1], [2.15, .85]]) { rect(g, '#5a3a20', x - .035, -h, .07, .7); poly(g, '#d8cdb8', x - .3 * k, -h, x + .3 * k, -h, x + .34 * k, -.98, x, -1.06, x - .34 * k, -.98); poly(g, '#f0e6d0', x - .3 * k, -h, x, -h, x, -1.06, x - .34 * k, -.98); }
+  line(g, '#5a3a20', .06, 0, -1.12, .4, -.84);
+  // hull: light bow, dark side, a gilt band and the gun ports
+  poly(g, '#70452a', .1, -.94, .5, -.84, 1.95, -.84, 2.05, -1, w, -1.04, w, 0, .5, 0, .28, -.45); poly(g, '#8f5c38', .1, -.94, .5, -.84, 1.3, -.84, 1.1, -.5, .27, -.47); poly(g, '#583420', .28, -.3, w, -.3, w, 0, .5, 0, .36, -.2);
+  poly(g, '#d9b45a', .1, -.94, .5, -.84, 1.95, -.84, 2.05, -1, w, -1.04, w, -.97, 2.08, -.94, 1.98, -.77, .48, -.77, .13, -.87);
+  for (const x of [1.25, 1.65, 2.05]) { rect(g, '#d9b45a', x - .03, -.61, .24, .22); rect(g, '#2a1a14', x, -.58, .18, .16); }
+  poly(g, '#d9b45a', ...ring(9, .13).map((v, i) => v + (i % 2 ? hy : hx))); disc(g, '#1b100c', hx, hy, .085, 8);
   sea(g, w, -.14, 0, '#3b7a9e', .05, .5, t * .15);
 }
 // a gentleman of eight arms

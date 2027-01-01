@@ -63,6 +63,16 @@ export function flame(g, X, Y, S, h, t) {
 }
 
 // ---- what wakes up or moves: size of the box that hurts, the look and its eyes
+/** Balls side by side from one point to another, r their radius: the `parts` of what is long and thin and leans or turns, such as a stick. Points are [x, up] in the room's tiles. */
+export function ballRow([x1, up1], [x2, up2], r) {
+  const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, up2 - up1) / (r * 1.2)));
+  return Array.from({ length: n + 1 }, (_, i) => ({ x: x1 + (x2 - x1) * i / n, up: up1 + (up2 - up1) * i / n, r }));
+}
+/** The `parts` of a thing w by h that turns about its middle, x, up being the middle of its bottom before it turns: a row of balls as thick as its shorter side. */
+export function turned(x, up, w, h, turn) {
+  const r = Math.min(w, h) / 2, half = Math.max(w, h) / 2 - r, a = w > h ? turn : turn - Math.PI / 2, dx = Math.cos(a) * half, dup = -Math.sin(a) * half, mid = up + h / 2;
+  return ballRow([x - dx, mid - dup], [x + dx, mid + dup], r);
+}
 /** What moves: a name in MOVERS or, from a room's own file, the thing itself. */
 export const moverOf = (kind) => (typeof kind === 'string' ? MOVERS[kind] : kind);
 export const MOVERS = {
@@ -76,8 +86,8 @@ export const MOVERS = {
   toast: { radius: .36, draw: toast, eyes: [0, 0] },
   // blades turn about 0,0; `cuts` are the points of the steel that hurt,
   // each as far round it as `keen` says, .1 if it does not
-  knife: { w: 1.5, h: 1.5, draw: knife, cuts: [[-.05, 0], [.2, 0], [.45, 0], [.7, -.03]] },
-  cleaver: { w: 1.4, h: 1.4, draw: cleaver, keen: .14, cuts: [[-.03, -.1], [-.02, .1], [0, .3], [.2, -.12], [.2, .3], [.45, -.13], [.45, .1], [.45, .32], [.7, -.14], [.73, .1], [.7, .32]] },
+  knife: { w: 1.5, h: 1.5, draw: knife, keen: .12, cuts: [-.67, -.48, -.29, -.1, .09, .28, .47, .69].map((x) => [x, 0]) },
+  cleaver: { w: 1.4, h: 1.4, draw: cleaver, keen: .14, cuts: [[-.6, 0], [-.4, 0], [-.2, 0], [-.03, -.1], [-.02, .1], [0, .3], [.2, -.12], [.2, .3], [.45, -.13], [.45, .1], [.45, .32], [.7, -.14], [.73, .1], [.7, .32]] },
 };
 /** A thing at the state danger.js gives it: asleep, waking or flying. Its
  *  colour comes with waking up. */

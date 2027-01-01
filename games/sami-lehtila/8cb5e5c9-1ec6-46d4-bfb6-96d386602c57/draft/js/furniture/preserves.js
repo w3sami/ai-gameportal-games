@@ -1,6 +1,6 @@
 // preserves store: the furniture drawn for it
 import { line, place, poly, rect, rnd, shade } from '../props.js';
-import { BATH, CLOTH, COPPER, DARK, IRON, JAR, OAK, MOUTHS, RED, STEEL, blob } from '../rooms/preserves-plan.js';
+import { BATH, CLOTH, COPPER, DARK, IRON, JAR, OAK, RED, STEEL, blob } from '../rooms/preserves-plan.js';
 
 // ---- the wall: blue-green stone, arched recesses with one great jar in each, planks along the foot
 export function wall(g, w, h) {
@@ -36,16 +36,6 @@ export function lamp(g) {
   // a preserving jar for a shade
   blob(g, '#fff3c0', 0, .12, .2, 8); poly(g, '#cfe6ee80', -.34, .5, -.38, -.1, -.26, -.26, .26, -.26, .38, -.1, .34, .5); rect(g, '#d9b45a', -.29, -.42, .58, .18); rect(g, '#f4d98a', -.29, -.42, .3, .18);
 }
-/** The two open jars between whose mouths the rubber ring shoots, lying in the air and facing
- *  each other; 0,0 is the mouth of the left one. */
-export function openJars(g) {
-  for (const [x, flip] of [[0, 1], [MOUTHS.b - MOUTHS.a, -1]]) place(g, x, 0, 1, () => {
-    poly(g, '#9fc4c8', .06, -.36, -.14, -.36, -.3, -.52, -.96, -.52, -1.06, -.42, -1.06, .42, -.96, .52, -.3, .52, -.14, .36, .06, .36);
-    poly(g, '#54808a', .06, -.29, -.17, -.29, -.33, -.44, -.92, -.44, -.98, -.38, -.98, .38, -.92, .44, -.33, .44, -.17, .29, .06, .29);
-    poly(g, '#7fa6ac', -.36, -.36, -.88, -.36, -.88, -.24, -.36, -.24); rect(g, '#24383e', .02, -.3, .07, .6);
-    for (const n of [-.13, -.03]) rect(g, '#d6eaec', n, -.41, .05, .82);
-  }, 0, flip);
-}
 /** A bare board in the air: nothing stands on it but the trash. */
 export function board(g, { w }) { cloth(g, .1, w); rect(g, DARK, 0, .05, w, .2); }
 /** The range, and the copper bath on it. The jars in it are drawn as hazards. */
@@ -61,8 +51,8 @@ export function bath(g, { w, h }, t) {
   for (const d of [-1, 1]) { const x = d < 0 ? 0 : w; line(g, shade(COPPER, -.4), .1, x, -rim + .12, x + d * .22, -rim + .12, x + d * .22, -1.02, x + d * -.05, -1.02); }
 }
 /** The giant jar. A board to press the cucumbers down covers its left half. */
-export function giantJar(g, { w, h }, t) {
-  const y = -JAR.water;
+export function giantJar(g, { w }, t) {
+  const y = -JAR.water, h = JAR.h;
   poly(g, '#b8dcd8', .14, 0, 0, -.3, 0, -h + .75, .22, -h + .3, w - .22, -h + .3, w, -h + .75, w, -.3, w - .14, 0);
   poly(g, '#5f9a5c', .2, -.1, .1, -.34, .1, -h + .78, .16, y, w - .16, y, w - .1, -h + .78, w - .1, -.34, w - .2, -.1); poly(g, '#86bd72', .1, -.34, .1, -h + .78, .16, y, w * .62, y, w * .5, -.1, .2, -.1);
   rect(g, '#cdeaa6', .16, y, w - .32, .09);

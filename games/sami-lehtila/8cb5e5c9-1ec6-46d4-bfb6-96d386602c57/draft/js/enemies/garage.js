@@ -1,19 +1,29 @@
 // garage: what moves there, when and where, and how it looks
 import { along } from '../motion.js';
-import { eyes, line, place, poly, rect, ring, shade } from '../props.js';
-import { HINGE, PAINT, RUBBER, STACK, STEEL, VICE, WIRE, moving, smooth } from '../rooms/garage-plan.js';
+import { ballRow, eyes, line, place, poly, rect, ring, shade } from '../props.js';
+import { CAR, HINGE, PAINT, RUBBER, STACK, STEEL, VICE, WIRE, moving, smooth } from '../rooms/garage-plan.js';
 
 // ---- the bonnet is the car's upper jaw. It gapes, trembles and snaps shut, and only
-// the snap hurts. Shut, it lies still and can be stood on; it shivers before it opens.
-// What lies in the mouth is held while it is shut.
-const GAPE = .95, SNAP = .13, OPEN = .45;
-/** gape, shut: how many seconds it stays open and shut. */
-export const jawAt = (gape, shut) => (t) => {
+// the snap hurts. Shut, it lies still and can be stood on; it shivers, then flies open at once and rocks there.
+// As it flies open it throws who stands on it up and to the left. Who comes down on it while it is
+// open slides along it to its hinge.
+// What lies in the mouth is held while it is shut, and from who is on the lid or over it, also
+// for a moment after he has left: it is had from below.
+const GAPE = .95, SNAP = .13, OPEN = .09;
+/** Knows who is on the lid or over it, and for `wait` seconds after that who was. */
+export const lidded = (wait) => (was, him, t) => {
+  if (him.up > CAR.lid - .05 && him.x > CAR.x + 4.4 && him.x < CAR.x + 7.7) return was?.over ? was : { over: true };
+  if (was?.over) return { left: t };
+  return was && t - was.left < wait ? was : undefined;
+};
+/** gape, shut: how many seconds it stays open and shut; high, angle: how many tiles up it throws, and how steeply, in degrees. */
+export const jawAt = (gape, shut, high, angle) => (t, mind) => {
   const s = t % (gape + SNAP + shut + OPEN), down = gape + SNAP, up = down + shut;
-  const a = s < gape ? GAPE : s < down ? GAPE * (1 - ((s - gape) / SNAP) ** 2) : s < up ? 0 : GAPE * smooth((s - up) / OPEN);
-  const shake = s < gape ? smooth((s - gape + .75) / .6) : s > down && s < up ? .5 * smooth((s - up + .5) / .4) : 0, bite = s >= gape && s < down + .03;
-  const parts = [.75, 1.2, 1.65, 2.1].map((d) => ({ x: HINGE.x + Math.cos(a) * d, up: HINGE.up + Math.sin(a) * d - .05, r: .25 }));
-  return { x: HINGE.x, up: HINGE.up, parts, a, shake, hit: s > down ? Math.max(0, 1 - (s - down) / .3) : 0, safe: !bite, holds: s >= gape && a < .3, vy: bite ? 6 : 0 };
+  const a = s < gape ? GAPE * (1 + .2 * Math.exp(-5 * s) * Math.sin(22 * s)) : s < down ? GAPE * (1 - ((s - gape) / SNAP) ** 2) : s < up ? 0 : GAPE * (s - up) / OPEN;
+  const shake = s < gape ? smooth((s - gape + .75) / .6) : s > down && s < up ? smooth((s - up + .6) / .5) : 0, bite = s >= gape && s < down + .03;
+  // the lid with its teeth, and the hump with its eyes; d along the lid, over it `high`
+  const at = (d, high) => [HINGE.x + Math.cos(a) * d - Math.sin(a) * high, HINGE.up + Math.sin(a) * d + Math.cos(a) * high], hump = at(.82, .38), parts = [...ballRow(at(.25, -.02), at(HINGE.long - .2, -.02), .21), { x: hump[0], up: hump[1], r: .37 }];
+  return { x: HINGE.x, up: HINGE.up, parts, a, shake, hit: s > down ? Math.max(0, 1 - (s - down) / .3) : 0, safe: !bite, holds: !!mind || (s >= gape && a < .3), flings: s >= up ? { high, angle, way: -1 } : undefined, slides: s < gape || s >= up ? [[HINGE.x, HINGE.up], at(HINGE.long - .1, .15)] : undefined, vy: bite ? 6 : 0 };
 };
 const teeth = (g, x0, x1, y0, y1, n, long) => {
   for (let i = 0; i < n; i++) {
@@ -42,7 +52,7 @@ export function jaw(g, h, t) {
 const ARM = .86;
 export const spannerAt = (period, spin) => moving((t) => {
   const k = .5 - .5 * Math.cos(t / period * Math.PI * 2), [ax, ah] = WIRE.from, [bx, bh] = WIRE.to, x = ax + (bx - ax) * k, up = ah + (bh - ah) * k, a = t * spin;
-  return { x, up, a, parts: [-.72, -.36, 0, .36, .72].map((d) => ({ x: x + Math.cos(a) * d, up: up - Math.sin(a) * d, r: Math.abs(d) > .5 ? .22 : .14 })) };
+  return { x, up, a, parts: [[-.7, .25], [-.42, .13], [0, .34], [.4, .14], [.67, .31]].map(([d, r]) => ({ x: x + Math.cos(a) * d, up: up - Math.sin(a) * d, r })) };
 });
 export function spanner(g, h, t) {
   g.save(); g.rotate(h.a);
@@ -59,8 +69,11 @@ export function spanner(g, h, t) {
 
 // ---- the tyres take turns: off the stack, across the floor in low hops, back again
 const TYRE = { r: .58, wait: 1.5, turn: .3 }, TRACK = [[3, STACK.up], [5.3, 0], [7.6, 0], [9.9, 0], [12.2, 0], [14.5, 0], [16.6, 0]], HOPS = TRACK.length - 1;
+/** The tyre at q with what hurts of it, which is lower and wider as it lands. */
+const squashed = (q) => ({ ...q, parts: [-1, 1].map((d) => ({ x: q.x + d * .21 * q.flat, up: q.up - TYRE.r * .2 * q.flat, r: .6 * (1 - .2 * q.flat) })) });
 /** n: 0 or 1, half a round apart. arc: how high a hop is; air: seconds in one. */
-export const tyreAt = (n, arc, air) => moving((t) => {
+export const tyreAt = (n, arc, air) => moving((t) => squashed(tyreWay(n, arc, air, t)));
+function tyreWay(n, arc, air, t) {
   const { r, wait, turn } = TYRE, loop = wait + turn + HOPS * 2 * air, s = (t + n * loop / 2) % loop;
   const still = (i, more) => ({ x: TRACK[i][0], up: TRACK[i][1] + r, r, flat: 0, wake: 1, shake: 0, roll: 0, ...more });
   if (s < wait) return still(0, { safe: true, wake: 1 - smooth((s - .1) / .2) + smooth((s - .6) / .2), shake: smooth((s - .7) / .4), flat: Math.max(0, 1 - s / .2) });
@@ -69,7 +82,7 @@ export const tyreAt = (n, arc, air) => moving((t) => {
   const i = Math.min(HOPS - 1, Math.floor(q)), f = q - i, a = TRACK[out ? i : HOPS - i], b = TRACK[out ? i + 1 : HOPS - i - 1];
   const x = a[0] + (b[0] - a[0]) * f, near = Math.min(f, 1 - f);
   return { x, up: a[1] + (b[1] - a[1]) * f + r + 4 * (a[1] === b[1] ? arc : arc + .35) * f * (1 - f), r, flat: Math.max(0, 1 - near / .13), wake: 1, shake: 0, roll: (x - 3) / r };
-});
+}
 export function tyre(g, h, t) {
   const { r } = TYRE, k = h.flat;
   g.translate(Math.sin(t * 67) * .045 * h.shake, r); g.scale(1 + k * .16, 1 - k * .2); g.translate(0, -r);
@@ -88,8 +101,9 @@ const HAMMER = { long: 1.62, slam: .15, lie: 1.2, lift: .8 };
 export const hammerAt = (wait) => (t) => {
   const { long, slam, lie, lift } = HAMMER, s = t % (wait + slam + lie + lift), down = wait + slam, flat = Math.PI / 2;
   const a = along(s, [[0, 0], [wait * .35, 0], [wait * .6, -.24], [wait, -.28], [wait + slam * .5, .5], [down, flat], [down + .09, flat - .1], [down + .18, flat], [down + lie, flat], [down + lie + lift * .4, 1.1], [down + lie + lift, 0], [99, 0]]);
-  const at = (d, r) => ({ x: VICE.x - Math.sin(a) * d, up: VICE.up + Math.cos(a) * d, r }), blow = s > wait && s < down + .1;
-  return { x: VICE.x, up: VICE.up, a, parts: [at(.5, .13), at(.95, .13), at(long, .42)], blow, hit: s > down ? Math.max(0, 1 - (s - down) / .3) : 0, tired: s > down + .15 && s < down + lie ? 1 : 0, shake: s < wait ? smooth((s / wait - .5) * 3) : 0, safe: !blow, vx: blow ? -9 : 0, vy: blow ? 5 : 0 };
+  // d: along the handle, side: across it, to the claw's side
+  const at = (d, side = 0) => [VICE.x - Math.sin(a) * d + Math.cos(a) * side, VICE.up + Math.cos(a) * d + Math.sin(a) * side], head = [[-.22, .27], [.08, .27], [.45, .16]].map(([side, r]) => { const [x, up] = at(long, side); return { x, up, r }; }), blow = s > wait && s < down + .1;
+  return { x: VICE.x, up: VICE.up, a, parts: [...ballRow(at(0), at(long - .3), .1), ...head], blow, hit: s > down ? Math.max(0, 1 - (s - down) / .3) : 0, tired: s > down + .15 && s < down + lie ? 1 : 0, shake: s < wait ? smooth((s / wait - .5) * 3) : 0, safe: !blow, vx: blow ? -9 : 0, vy: blow ? 5 : 0 };
 };
 export function hammer(g, h, t) {
   const { long } = HAMMER;

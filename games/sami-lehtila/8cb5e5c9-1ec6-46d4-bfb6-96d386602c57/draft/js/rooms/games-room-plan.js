@@ -15,12 +15,15 @@ export const SUITS = {
 export const TABLE = { x: 2.4, w: 5, up: 1.9, cushion: .25 };
 export const R = .29;
 
-// ---- the ball that leaves the table: from the pocket over the hearth rug to the foot of
-// the pinball machine and back, [x, height of its middle]
-export const HOPS = [[7.42, 1.72], [8.7, R], [10.3, R], [11.9, R], [13.15, .9], [11.9, R], [10.3, R], [8.7, R], [7.42, 1.72]];
+// ---- the ball that leaves the table: from deep in its corner pocket, two wide hops past the
+// fire to the foot of the pinball machine and back the same way, [x, height of its middle]
+export const POCKET = { x: 7.28, half: .32, lip: 1.78, foot: 1.48 };
+export const HOPS = [[POCKET.x, 1.55], [8.1, R], [10.5, R], [12.9, R], [10.5, R], [8.1, R], [POCKET.x, 1.55]];
 
-// ---- the dartboard over the fireplace; darts: where the three stick in it
-export const HEARTH = 10;
+// ---- the chess knight: the levels it leaps along, and from the last one straight to the first, [x, height]
+export const LEAPS = [[2.35, 7.3], [5.5, 4.6], [8.95, 2.8], [9.55, 7]];
+
+// ---- the dartboard over the fireplace; darts: where three stick in it
 export const BOARD = { up: 5.55, r: .98, darts: [[-.12, .1], [.38, -.32], [-.42, -.42]] };
 export const CABINET = { x: 8.7, w: 2.6, up: 4.35, top: 7 };
 

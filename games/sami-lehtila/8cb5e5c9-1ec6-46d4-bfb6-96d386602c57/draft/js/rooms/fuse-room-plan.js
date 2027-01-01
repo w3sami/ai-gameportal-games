@@ -30,19 +30,33 @@ export const currentIn = (wait) => (t) => {
 // ---- the lift's shaft, which stays clear from floor to ceiling
 export const SHAFT = [8.5, 11.5];
 
-// ---- what one can stand on, all of it in the air: [left end, height, width]. Each is one
-// jump from the next: a zigzag up either side, and over the shaft between the third ones
+// ---- where things are before anyone has moved them. Each is an anchor of the room, and all
+// the rest is measured from the anchors by `measure`.
+// What one can stand on, all of it in the air: [left end, height, width]. Each is one jump from
+// the next: a zigzag up either side, and over the shaft between the third ones
 export const DECKS = {
-  left: [[5.8, 2.3, 2.1], [1.3, 4.6, 2.9], [6.1, 6.9, 2]],
-  right: [[12.4, 2.4, 2.1], [16.3, 4.7, 2.2], [12.4, 7, 2.4], [16.4, 9.2, 2.3]],
+  transformer: [5.8, 2.3, 2.1], meters: [1.3, 4.6, 2.9], coils: [6.1, 6.9, 2],
+  jars: [12.4, 2.4, 2.1], locker: [16.3, 4.7, 2.2], reels: [12.4, 7, 2.4], bars: [16.4, 9.2, 2.3],
 };
-// ---- flat on the wall behind them: [left end, upper edge, width]
-export const BOARD = [2.8, 10.5, 3.2];
-export const METERS = [12.3, 5.95, 2.6];
-
-// ---- the electrodes the arc climbs by, from the lowest to the highest
-export const ELECTRODES = [[12, 3.5], [15.4, 3.5], [15.4, 5.8], [19, 5.8], [15.4, 8.1], [12, 8.1]];
+/** What the anchors are called in the wishes view. */
+export const NAMES = { transformer: 'muuntaja', meters: 'mittarit', coils: 'kaapelikelat vasemmalla', jars: 'akkulasit', locker: 'sähkökaappi', reels: 'kaapelikelat oikealla', bars: 'kuparikiskot' };
+/** On the wall behind them: [left end, upper edge]; and how wide it is. */
+export const BOARD = [2.8, 10.5], BOARD_W = 3.2;
+/** The foot of the loose cable. */
+export const CABLE = [15.3, 0];
+const HEAD = 1.74, CEILING = 11.3; // how high the arc goes over a level
+/** Everything that follows from where the levels and the board are. */
+export function measure(decks, board) {
+  const { jars: j, locker: k, reels: r, bars: b } = decks;
+  return {
+    board, decks,
+    /** The point `aside` tiles from the left end of a level, on it. */
+    on: (name, aside) => [decks[name][0] + aside, decks[name][1]],
+    // the electrodes in the order the arc goes round them, from the lowest level of the right side up
+    poles: [[j[0] - .4, j[1] + HEAD], [j[0] + j[2] + .9, j[1] + HEAD], [k[0] - .9, k[1] + HEAD], [Math.min(19.6, k[0] + k[2] + .5), k[1] + HEAD], [r[0] + r[2] + .6, r[1] + HEAD], [r[0] - .4, r[1] + HEAD]],
+    bulb: { x: b[0] + 1.1, up: CEILING, long: Math.max(.8, CEILING - b[1] - .65) },
+  };
+}
 /** The sockets of the board, from its left end and its top; `fires` is the number of the fuse that jumps out. */
 export const SOCKETS = [.55, 1.25, 1.95, 2.65].flatMap((x, i) => [.62, 1.55].map((y, j) => ({ x, y, fires: { 1: 0, 0: 1, 5: 2 }[i * 2 + j] })));
-export const CABLE_X = 15.3;
-export const BULB = { x: 17.5, up: 11.3, long: 1.45, reach: 1, period: 3.2 };
+export const SWING = { reach: 1, period: 3.2 }; // of the bulb: radians to either side, seconds there and back

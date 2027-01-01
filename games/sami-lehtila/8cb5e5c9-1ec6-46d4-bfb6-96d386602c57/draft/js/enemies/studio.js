@@ -1,9 +1,9 @@
 // studio: what moves there, when and where, and how it looks
-import { eyes, line, place, poly, rect, shade } from '../props.js';
+import { ballRow, eyes, line, place, poly, rect, shade } from '../props.js';
 import { EASEL, FLIGHT, LIFT, LONG, SHOTS, TAU, TIN, TUBES, beat, blob, clamp, firedAt, launch, mix, smooth, splash } from '../rooms/studio-plan.js';
 
 // ---- the squirts of paint: a long spurt flies in an arc on to the canvas
-const LAGS = [0, .055, .11, .165, .22], SIZES = [.34, .3, .26, .21, .15], TAIL = LAGS.at(-1), SPLAT = .4;
+const LAGS = [0, .055, .11, .165, .22], SIZES = [.42, .36, .3, .24, .17], TAIL = LAGS.at(-1), SPLAT = .4;
 const along = ({ from, to }, arc, f) => ({ x: mix(from[0], to[0], f), up: mix(from[1], to[1], f) + 4 * arc * f * (1 - f) });
 /** n: which tube; gap: seconds between shots; arc: how high it rises over the straight line. */
 export const squirtAt = (n, gap, arc) => {
@@ -69,12 +69,12 @@ export function tube(g, h, t) {
 
 // ---- the brushes: the tin stirs them, throws one up, and they come down spinning
 export const JUGGLE = 3.4;
-const AIR = 1.5, DIP = 1.05, HANDS = [-.62, -.2, .22, .6];
+const AIR = 1.5, DIP = 1.05, HANDS = [[-.77, .11], [-.6, .11], [-.43, .11], [-.26, .11], [-.09, .11], [.08, .14], [.27, .16], [.56, .27], [.84, .19]]; // along the handle to the bristles: how far from the middle, how thick
 export const brushAt = (n, high) => (t) => {
   const s = (t + n * JUGGLE / 2) % JUGGLE, near = clamp((s - JUGGLE + .7) / .7), flying = s < AIR;
   if (!flying) { const stir = Math.sin(t * (6 + n)) * .16 + Math.sin(t * 34) * .14 * near; return { x: TIN.x + (n ? .2 : -.2), up: DIP + near * .12, n, turn: stir, near, safe: true, parts: [{ x: TIN.x, up: DIP, r: .2 }] }; }
   const f = s / AIR, turn = f * TAU * 2, x = TIN.x + Math.sin(f * TAU) * .18, up = DIP + 4 * high * f * (1 - f);
-  return { x, up, n, turn, near: 1, flying, vy: -4 * high * (1 - 2 * f) / AIR, vx: 0, parts: HANDS.map((d) => ({ x: x + Math.sin(turn) * d, up: up + Math.cos(turn) * d, r: d > .5 ? .24 : .17 })) };
+  return { x, up, n, turn, near: 1, flying, vy: -4 * high * (1 - 2 * f) / AIR, vx: 0, parts: HANDS.map(([d, r]) => ({ x: x + Math.sin(turn) * d, up: up + Math.cos(turn) * d, r })) };
 };
 const HANDLES = [['#e0304a', '#ffd21f'], ['#3f6fe0', '#7ddc3a']];
 /** 0,0 is its middle, the bristles point up. */
@@ -105,14 +105,27 @@ const END = [EASEL.x + .55, EASEL.x + EASEL.w - .55], REST = 1.2, R = .4;
 export const rollerAt = (cross) => (t) => {
   const half = REST + cross, s = t % (half * 2), back = s >= half, u = s % half, d = back ? -1 : 1, from = back ? END[1] : END[0], to = back ? END[0] : END[1];
   const f = clamp((u - REST) / cross), k = smooth(f), x = mix(from, to, k);
-  return { x, mid: x, up: EASEL.top + R, r: R, d, from, turn: (x - END[0]) / R, near: f ? 1 : clamp((u - REST + .7) / .7), safe: !f, dry: f ? 0 : u, vx: f ? (to - from) * 6 * f * (1 - f) / cross : 0, vy: 0, last: back ? END[0] : END[1] };
+  return { x, mid: x, up: EASEL.top + R, parts: [{ x, up: EASEL.top + R, r: R * 1.05 }, ...ballRow([x - d * .34, EASEL.top + R + .65], [x - d * .72, EASEL.top + R + 1.08], .12)], d, from, turn: (x - END[0]) / R, near: f ? 1 : clamp((u - REST + .7) / .7), safe: !f, dry: f ? 0 : u, vx: f ? (to - from) * 6 * f * (1 - f) / cross : 0, vy: 0, last: back ? END[0] : END[1], cross, rolled: f ? u - REST : u + cross };
 };
+// where paint gathers on the edge: x, how long it runs and how wide it is
+const DRIPS = [[7.72, .5, .08], [8.05, .24, .06], [8.9, .8, .1], [9.62, .34, .07], [9.85, .58, .08], [10.9, .28, .07], [11.45, .9, .1], [11.75, .4, .06], [12.4, .55, .08]];
+/** A run of paint: wide where it leaves the edge, thin below, with a heavy drop at its end. */
+function drip(g, c, x, y, long, w) {
+  const drop = w * 1.15, side = (k, d) => [x - w * 2.2 * k + d, y, x - w * .75 * k + d, y + Math.min(.1, long * .4), x - w * .5 * k + d, y + long, x + w * .5 * k + d, y + long, x + w * .75 * k + d, y + Math.min(.1, long * .4), x + w * 2.2 * k + d, y];
+  poly(g, shade(c, -.28), ...side(1, .02)); blob(g, shade(c, -.28), x + .02, y + long + .015, drop + .015, 8, .3, 1.25);
+  poly(g, c, ...side(.85, -.01)); blob(g, c, x - .01, y + long, drop * .88, 8, .3, 1.25); blob(g, shade(c, .55), x - drop * .35, y + long - drop * .2, drop * .25, 6);
+}
 export function roller(g, h, t) {
   const c = '#ffd21f', go = !h.safe;
   // the wet stripe behind it, which dries while it rests
   const a = (go ? h.from : h.last) - h.mid, keep = go ? 1 : clamp(1 - h.dry / .9);
   g.save(); g.globalAlpha *= keep; rect(g, shade(c, -.2), Math.min(0, a), R - .07, Math.abs(a), .1); rect(g, c, Math.min(0, a), R - .07, Math.abs(a), .05);
-  for (let i = 1; i * 1.1 < Math.abs(a); i++) rect(g, c, Math.sign(a) * i * 1.1 - .05, R, .1, .16 + (i % 3) * .1);
+  // paint runs over the edge where the roller has been: a drip starts as it passes, and stays put
+  const start = go ? h.from : h.last, end = start === END[0] ? END[1] : END[0];
+  for (const [x, long, w] of DRIPS) {
+    const k = (x - start) / (end - start), passed = (.5 - Math.sin(Math.asin(1 - 2 * k) / 3)) * h.cross, age = h.rolled - passed - .12;
+    if (age > 0) drip(g, c, x - h.mid, R - .04, long * (1 - Math.exp(-age * 1.7)), w * Math.min(1, age * 5));
+  }
   g.restore();
   g.translate(go ? 0 : Math.sin(t * 60) * .05 * h.near, 0);
   // the wire bends up from the hub to the handle, which leans back
@@ -148,7 +161,8 @@ export const statueAt = (speed, wait) => (t, m) => {
   const mode = m?.mode ?? 'still', x = m ? statueX(m, t, speed) : HOME, side = m?.spot.side ?? 1, s = m ? t - m.since : 9;
   return {
     x, up: 0, phase: mode, side, s, n: m?.pose.n ?? 0, near: mode === 'wake' ? clamp(s / wait) : mode === 'go' ? 1 : 0, safe: mode !== 'go', vx: mode === 'go' ? side * speed : 0, vy: 0,
-    parts: [{ x, up: 0, w: .95, h: 1.5 }, { x: x + side * .1, up: 1.8, r: .42 }, { x: x + side * .8, up: 1.35, r: .24 }],
+    // as it chases: the plinth, the legs, the body that leans his way, the head and the arms it reaches out
+    parts: [{ x, up: 0, w: 1.06, h: .48 }, { x: x + side * .05, up: .46, w: .7, h: .5 }, { x: x + side * .18, up: .94, w: .88, h: .84 }, { x: x + side * .37, up: 2.1, r: .39 }, ...ballRow([x + side * .65, 1.47], [x + side * 1.38, 1.29], .13)],
   };
 };
 // lean, tilt of the head, and for either arm the angles of its upper and lower half:

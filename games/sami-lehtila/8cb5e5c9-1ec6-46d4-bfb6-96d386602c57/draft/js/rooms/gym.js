@@ -5,7 +5,6 @@ import { rect } from '../props.js';
 import { TRAMPOLINE } from './gym-plan.js';
 
 export default {
-  name: 'Kuntosali',
   // little dumbbells on the paper, padding along the foot of the wall
   wall: { paper: ['#7d5a52', '#87635a', '#a87f72'], panel: ['#c9a25a', '#3f5f78', '#35526a', '#54789a', '#27323c'], first: 3.8,
     motif: (g, c) => { rect(g, c, -.09, -.025, .18, .05); for (const d of [-1, 1]) { rect(g, c, d * .12 - .03, -.12, .06, .24); rect(g, c, d * .19 - .02, -.08, .04, .16); } } },
@@ -26,8 +25,7 @@ export default {
     room.furniture(gloveBox, 18.25, 1.5, 1.4, [], { up: 7.02 });
     room.furniture(shelf, 16.3, 2.6, 0, [9.4], { up: 9.4, holds: 'prizes' });
     room.trash([[2.5, 7.4, 'can'], [10.8, 2.4, 'apple'], [8.6, 6.6, 'banana'], [17.85, 5.1, 'balloon'], [15.2, 7, 'pizza'], [18.3, 9.4, 'drumstick'], [15.42, 1.1, 'sock']]);
-    room.hazard('vihainen nyrkkeilysäkki', bagAt(0), bag);
-    for (const d of [-.72, .72]) room.hazard('vihainen nyrkkeilysäkki', bagAt(d), () => {}); // its two ends
+    room.hazard('vihainen nyrkkeilysäkki', bagAt, bag);
     room.hazard('pomppiva jumppapallo', ballAt, ball);
     room.hazard('itsekseen pumppaava levytanko', barAt, barbell);
     room.hazard('vihainen nyrkkeilyhanska', gloveAt, glove);

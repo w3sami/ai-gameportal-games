@@ -1,5 +1,5 @@
 // cellar-corridor: what moves there, when and where, and how it looks
-import { eyes, line, place, poly, rect, ring, shade } from '../props.js';
+import { ballRow, eyes, line, place, poly, rect, ring, shade } from '../props.js';
 import { JET, LEVELS, WEB, passes, smooth } from '../rooms/cellar-corridor-plan.js';
 
 const TAU = Math.PI * 2, clamp = (k) => Math.max(0, Math.min(1, k));
@@ -7,14 +7,17 @@ const ringAt = (x, y, n, r, from) => ring(n, r, from).map((v, i) => v + (i % 2 ?
 
 // ---- the valves. Each shakes and swells when the lump in the pipe comes near and blows
 // as it goes by: the low ones over the head of whoever is crouched, the others upwards.
-const WARN = .75;
+// The low ones turn round after each blow, so that every other round goes to the left.
+const WARN = .75, TURN = [.3, .85]; // TURN: seconds after a blow when it begins and ends to turn
 /** cycle: seconds from lump to lump; blow: how many seconds the steam lasts. */
 export const steamAt = ({ x, s, rises }, cycle, blow) => (t) => {
   const since = ((t - passes(s, cycle)) % cycle + cycle) % cycle, left = cycle - since, on = since < blow;
+  const side = rises || Math.floor((t - passes(s, cycle)) / cycle) % 2 === 0 ? 1 : -1, turned = rises ? 0 : smooth((since - blow - TURN[0]) / (TURN[1] - TURN[0])), face = side * Math.cos(turned * Math.PI);
   const power = on ? Math.min(clamp(since / .14), clamp((blow - since) / .22)) : 0;
-  const base = { x, up: rises ? 5.2 : 1.35, rises, since, power, warn: left < WARN ? 1 - left / WARN : 0, phase: on ? 'blow' : left < WARN ? 'warn' : 'rest', safe: power < .5, vx: on && !rises ? 7 : 0, vy: on && rises ? -9 : 0 };
-  const part = rises ? { x, up: 5.45, w: .8, h: Math.max(.2, (JET.tall - .25) * power) } : { x: x + .3 + JET.long * Math.max(.1, power) / 2, up: JET.up, w: JET.long * Math.max(.1, power), h: JET.h };
-  return { ...base, parts: [part] };
+  const base = { x, up: rises ? 5.2 : JET.up, rises, face, since, power, warn: left < WARN ? 1 - left / WARN : 0, phase: on ? 'blow' : left < WARN ? 'warn' : 'rest', safe: power < .5, vx: on && !rises ? side * 7 : 0, vy: on && rises ? -9 : 0 };
+  // from the nozzle on, narrow at first and then wider: from and to are shares of its length
+  const far = Math.max(.1, power) * (rises ? JET.tall - .4 : JET.long - .1), piece = (from, to, wide) => (rises ? { x, up: 5.62 + far * from, w: wide, h: far * (to - from) } : { x: x + side * (.42 + far * (from + to) / 2), up: JET.up - wide / 2, w: far * (to - from), h: wide });
+  return { ...base, parts: [piece(0, .34, .36), piece(.32, 1, JET.h)] };
 };
 const puff = (g, x, y, r, a, turn) => {
   g.globalAlpha = clamp(a); poly(g, '#b9d3e4', ...ringAt(x, y, 8, r, turn)); poly(g, '#ffffff', ...ringAt(x - r * .12, y - r * .16, 8, r * .76, turn));
@@ -29,8 +32,8 @@ function plume(g, long, wide, power, t) {
 export function valve(g, h, t) {
   const { rises, warn, power } = h, shake = (warn + power * .6) * Math.sin(t * 64) * .035, swell = 1 + warn * .14 + power * .06;
   g.save();
-  if (rises) { g.save(); g.translate(0, -.42); g.rotate(-Math.PI / 2); plume(g, (JET.tall - .5) * power, .42, power, t); g.restore(); } else { g.save(); g.translate(.42, 0); plume(g, (JET.long - .25) * power, .4, power, t); g.restore(); }
-  if (warn > .3) for (let i = 0; i < 3; i++) { const f = (t * 3 + i / 3) % 1; g.save(); if (rises) puff(g, Math.sin(i * 4) * .1, -.45 - f * .3, .07 + f * .07, .8 - f * .7, i); else puff(g, .45 + f * .3, Math.sin(i * 4) * .1, .07 + f * .07, .8 - f * .7, i); g.restore(); }
+  if (rises) { g.save(); g.translate(0, -.42); g.rotate(-Math.PI / 2); plume(g, (JET.tall - .5) * power, .42, power, t); g.restore(); } else { g.save(); g.scale(h.face < 0 ? -1 : 1, 1); g.translate(.42, 0); plume(g, (JET.long - .25) * power, .4, power, t); g.restore(); }
+  if (warn > .3) for (let i = 0; i < 3; i++) { const f = (t * 3 + i / 3) % 1; g.save(); if (rises) puff(g, Math.sin(i * 4) * .1, -.45 - f * .3, .07 + f * .07, .8 - f * .7, i); else puff(g, (h.face < 0 ? -1 : 1) * (.45 + f * .3), Math.sin(i * 4) * .1, .07 + f * .07, .8 - f * .7, i); g.restore(); }
   g.translate(shake, 0);
   const brass = '#e9a92f', dark = shade(brass, -.42), lit = shade(brass, .5);
   if (rises) {
@@ -38,15 +41,16 @@ export function valve(g, h, t) {
     poly(g, dark, -.24, .06, -.17, -.3, .17, -.3, .24, .06); poly(g, brass, -.24, .06, -.17, -.3, .02, -.3, .02, .06); rect(g, dark, -.24, -.42, .48, .14); rect(g, lit, -.24, -.42, .3, .06);
     g.translate(0, .42);
   } else {
-    // hangs from the pipe by its neck, blows to the right
+    // hangs from the pipe by its neck, blows to the side its nozzle points to
     rect(g, dark, -.13, -.6, .26, .4); rect(g, brass, -.13, -.6, .14, .4); rect(g, dark, -.22, -.52, .44, .12); rect(g, lit, -.22, -.52, .28, .05);
-    poly(g, dark, .2, -.17, .42, -.13, .42, .13, .2, .17); rect(g, dark, .38, -.2, .12, .4); rect(g, lit, .38, -.2, .12, .12);
+    const k = h.face, nose = [.2, -.17, .42, -.13, .42, .13, .2, .17].map((v, i) => (i % 2 ? v : v * k));
+    poly(g, dark, ...nose); rect(g, dark, .44 * k - .06, -.2, .12, .4); rect(g, lit, .44 * k - .06, -.2, .12, .12);
   }
   g.scale(swell, swell);
   poly(g, dark, ...ring(8, .36, TAU / 16)); poly(g, brass, ...ring(8, .31, TAU / 16)); poly(g, lit, -.28, -.1, -.13, -.28, .12, -.28, -.2, .06);
   // the red wheel turns open under the face
   place(g, 0, rises ? .5 : .43, 1, () => { rect(g, '#59646e', -.04, -.2, .08, .2); const w = .34 * Math.abs(Math.cos(h.power ? t * 9 : 0)) + .08; rect(g, '#8f1626', -w, -.06, w * 2, .15); rect(g, '#ff4b4b', -w, -.06, w * 2, .07); });
-  place(g, 0, -.02, 1.45, () => eyes(g, [0, 0], .45 + .55 * Math.max(warn, power)));
+  place(g, rises ? 0 : h.face * .05, -.02, 1.45, () => eyes(g, [0, 0], .45 + .55 * Math.max(warn, power)));
   g.restore();
 }
 
@@ -67,8 +71,10 @@ export const lurker = (snap) => (mind, him, t) => {
   const near = him.up > -.5 && him.up < 3 && him.x > WEB.from - 1.2 && him.x < WEB.to + 1.2 && Math.abs(him.x - x) < notice;
   return near && !(t - mind?.rest < rest) ? { x, seen: t, last: t } : mind;
 };
+/** What of a spider at x, up hurts: its body and its jaws, not the legs. */
+export const spiderParts = (x, up, size = 1) => [{ x, up: up + .05 * size, r: .46 * size }, { x, up: up - .24 * size, r: .2 * size }];
 export function spiderAt(t, mind) {
-  const { wake, drop, climb } = SPIDER, x = mind?.x ?? WEB.home, r = .42, put = (up, more) => ({ x, up, r, warn: 0, open: 0, safe: true, ...more });
+  const { wake, drop, climb } = SPIDER, x = mind?.x ?? WEB.home, put = (up, more) => ({ x, up, parts: spiderParts(x, up), warn: 0, open: 0, safe: true, ...more });
   if (mind?.seen !== undefined) { const s = t - mind.seen; return put(WEB.up, { phase: 'wake', open: clamp(s / .15), warn: clamp(s / wake), runs: s < wake - SPIDER.hold }); }
   if (mind?.hit === undefined) return put(WEB.up, { phase: 'asleep' });
   const s = t - mind.hit, down = s - drop, deep = WEB.up - WEB.low;
@@ -106,7 +112,7 @@ export const dropAt = ([x, from, onto], offset, round, grow, aside) => (t) => {
   const f = (s - hit) / hop;
   if (f >= hops) return { x, up: onto + small, r, safe: true, size: 0, burst: f - hops, aside, phase: 'gone' };
   const n = f % 1, out = aside * f / hops, up = onto + small + 4 * (f < 1 ? .55 : .35) * n * (1 - n);
-  return { x, up: onto, halves: true, out, lift: up - onto, since: s - hit, parts: [-1, 1].map((d) => ({ x: x + d * out, up, r: small + .06 })), phase: 'split' };
+  return { x, up: onto, halves: true, out, lift: up - onto, since: s - hit, parts: [-1, 1].map((d) => ({ x: x + d * out, up, r: small + .05 })), phase: 'split' };
 };
 const bead = (g, r, long) => {
   poly(g, '#0d4fa8', 0, -r - long, r * .62, -r * .55, r, .02, r * .7, r * .72, 0, r, -r * .7, r * .72, -r, .02, -r * .62, -r * .55);
@@ -133,7 +139,13 @@ const WALK = [6.75, 12.35], STAND = 1.1;
 export const pliersAt = (pace) => (t) => {
   const [a, b] = WALK, go = (b - a) / pace, s = t % (2 * (go + STAND)), back = s >= go + STAND, q = back ? s - go - STAND : s, walks = q < go, f = Math.min(1, q / go), dir = back ? -1 : 1;
   const x = back ? b + (a - b) * f : a + (b - a) * f, since = q - go, up = LEVELS[1][1], step = walks ? Math.sin((x - a) * TAU / 1.1) : 0;
-  return { x, up, dir: walks || since < STAND * .5 ? dir : -dir, step, walks, gape: walks ? .16 + .1 * Math.sin(t * 7) : .42 * Math.abs(Math.sin(since / STAND * TAU)), phase: walks ? 'walk' : 'snap', vx: walks ? dir * pace : 0, parts: [{ x, up: up + .42, r: .34 }, { x, up: up + 1.02, r: .42 }] };
+  const way = walks || since < STAND * .5 ? dir : -dir, gape = walks ? .16 + .1 * Math.sin(t * 7) : .42 * Math.abs(Math.sin(since / STAND * TAU)), hip = up + .8 + Math.abs(step) * .07;
+  // the face, the jaws turned about it and the bent handles
+  const parts = [{ x, up: hip + .06, r: .33 }, ...[-1, 1].flatMap((d) => {
+    const jaw = (u, v) => [x + way * d * (u * Math.cos(gape) + v * Math.sin(gape)), hip + .12 + v * Math.cos(gape) - u * Math.sin(gape)], knee = [x + way * d * .3, up + .45];
+    return [...ballRow(jaw(.17, .2), jaw(.18, .6), .17), ...ballRow([x + way * d * .06, hip], knee, .12), ...ballRow(knee, [x + way * d * (.24 + .16 * step * d), up + .12], .12)];
+  })];
+  return { x, up, dir: way, step, walks, gape, phase: walks ? 'walk' : 'snap', vx: walks ? dir * pace : 0, parts };
 };
 export function pliers(g, h, t) {
   const lift = Math.abs(h.step) * .07;

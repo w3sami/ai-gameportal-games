@@ -1,9 +1,11 @@
 // pantry: the furniture drawn for it
 import { CORK } from '../enemies/pantry.js';
-import { line, place, poly, rect, rnd, shade } from '../props.js';
+import { greyed, line, place, poly, rect, rnd, shade } from '../props.js';
 import { disc, floor, max, sin } from '../rooms/pantry-plan.js';
 
 export const nothing = () => {};
+/** The look with more of its colour left than furniture has as a rule: food has to look like food. Its name stays. */
+export const rich = (look) => Object.defineProperty((g, ...rest) => greyed(.3, () => look(g, ...rest)), 'name', { value: look.name });
 
 // ---- still things
 const WOOD = '#a97c3f';
@@ -83,8 +85,8 @@ export function meatrail(g, { w }) {
   rect(g, '#6e4a26', 0, 0, w, .22); rect(g, '#d3a35c', -.05, 0, w + .1, .09);
 }
 export function cheese(g) {
-  disc(g, '#b5882e', .1, -.7, .72, 12); disc(g, '#e8c25a', 0, -.7, .72, 12); disc(g, '#f3d784', -.03, -.73, .58, 12);
-  for (const [x, y, r] of [[-.25, -1, .13], [.2, -1.08, .09], [-.32, -.5, .1], [.05, -.36, .12], [.02, -.78, .08]]) { disc(g, '#b5882e', x, y, r, 8); disc(g, '#8f6a22', x + .02, y + .02, r * .7, 8); }
+  disc(g, '#c07a00', .1, -.7, .72, 12); disc(g, '#ffb400', 0, -.7, .72, 12); disc(g, '#ffcc2a', -.03, -.73, .58, 12);
+  for (const [x, y, r] of [[-.25, -1, .13], [.2, -1.08, .09], [-.32, -.5, .1], [.05, -.36, .12], [.02, -.78, .08]]) { disc(g, '#c07a00', x, y, r, 8); disc(g, '#8a5200', x + .02, y + .02, r * .7, 8); }
   poly(g, '#6e4a26', -.62, 0, -.42, -.2, .42, -.2, .62, 0);
 }
 export function shelf(g, { w }) {
@@ -102,18 +104,3 @@ export function winerack(g, { w, h }) {
 // dried herbs from a nail, heads down
 export const herbs = (g, { tint }) => { line(g, '#b9a678', .04, 0, 0, 0, .3); for (const [a, k] of [[-.32, 0], [.3, 0], [-.14, .1], [.12, .1]]) place(g, 0, .28, 1, () => { poly(g, shade(tint, a < 0 ? .15 : -.15), -.05, 0, .05, 0, .17, .75 + k, 0, 1.1 + k, -.17, .75 + k); }, a); rect(g, '#b8483a', -.12, .3, .24, .1); };
 CORK.air = (CORK.from - CORK.to) / CORK.speed;
-
-/** The cellar key: big, old and golden, on a red ribbon. */
-export function cellarKey(g, t) {
-  const hop = max(0, sin(t * 2.2)) ** 4;
-  g.translate(-.1, -.24 - hop * .12); g.rotate(.42 + sin(t * 2.2) * .05);
-  const shape = (c, o) => {
-    for (const [x, y] of [[-.17, -1.12], [.17, -1.12], [0, -1.36]]) disc(g, c, x, y, .19 + o, 10);
-    rect(g, c, -.075 - o, -1, .15 + o * 2, 1 + o); rect(g, c, -.15 - o, -.92 - o, .3 + o * 2, .1 + o * 2);
-    rect(g, c, .05, -.38 - o, .3 + o, .14 + o * 2); rect(g, c, .05, -.15 - o, .36 + o, .15 + o * 2); rect(g, c, .27 - o, -.3 - o, .08 + o * 2, .1 + o);
-  };
-  shape('#4a2a08', .055); shape('#ffc52e', 0);
-  rect(g, '#fff0a0', -.075, -.8, .05, .78); rect(g, '#d98a12', .03, -.8, .045, .8); rect(g, '#fff0a0', -.15, -.92, .3, .035);
-  for (const [x, y] of [[-.17, -1.12], [.17, -1.12], [0, -1.36]]) { disc(g, '#fff0a0', x - .02, y - .03, .13, 10); disc(g, '#4a2a08', x, y, .085, 8); }
-  poly(g, '#ff3f4a', -.24, -1.14, -.1, -1.06, -.34, -.62, -.42, -.74, -.52, -.7); poly(g, '#b8182c', -.24, -1.14, -.14, -1.08, -.3, -.5, -.38, -.58, -.44, -.52);
-}

@@ -1,5 +1,5 @@
 // sauna: what moves there, when and where, and how it looks
-import { eyes, line, place, poly, rect, ring, rnd } from '../props.js';
+import { eyes, line, place, poly, rect, ring, rnd, ballRow } from '../props.js';
 import { HUB, PAIL, ROUND, beat, blob, clamp, mix, temper } from '../rooms/sauna-plan.js';
 
 const TAU = Math.PI * 2;
@@ -158,7 +158,7 @@ const flight = (n, s) => {
 };
 // A stone rattles among the others, is spat out and cools where it lands.
 export const stoneAt = (n, [ax, ah], [bx, bh], arc) => (t) => {
-  const s = beat(t) - SPIT[n], r = .36, still = { r, vx: 0, vy: 0, turn: 0, hot: 1, safe: true };
+  const s = beat(t) - SPIT[n], r = .36, still = { r: .39, vx: 0, vy: 0, turn: 0, hot: 1, safe: true };
   if (s < -.9 || s > FLIGHT + COOL) return { ...still, x: ax, up: ah, phase: 'off' };
   if (s < 0) { const near = 1 + s / .9; return { ...still, x: ax + Math.sin(t * 57) * .06 * near, up: ah - .2 + .28 * near + Math.abs(Math.sin(t * 31)) * .08, phase: 'peek', near }; }
   if (s > FLIGHT) return { ...still, x: bx, up: bh + r, turn: TAU * Math.sign(bx - ax), phase: 'cool', hot: 1 - (s - FLIGHT) / COOL };
@@ -172,7 +172,7 @@ const slip = (t) => {
   const { a, b, rest, slide } = SOAP, half = rest + slide, s = t % (half * 2), back = s >= half, u = s % half, from = back ? b : a, to = back ? a : b, d = Math.sign(to - from), q = { r: .36, face: d, up: .33, vx: 0, vy: 0 };
   if (u < rest) return { ...q, x: from, near: clamp((u - rest + .6) / .6), safe: true };
   const f = (u - rest) / slide;
-  return { ...q, x: mix(from, to, 1 - (1 - f) ** 1.7), vx: (to - from) * 1.7 * (1 - f) ** .7 / slide, near: 0 };
+  const x = mix(from, to, 1 - (1 - f) ** 1.7); return { ...q, x, parts: [{ x, up: 0, w: 1.04, h: .7 }], vx: (to - from) * 1.7 * (1 - f) ** .7 / slide, near: 0 };
 };
 // The whisk swings from side to side like a pendulum, `swing` seconds a way. With a
 // `pause` it waits cocked at each end and rustles before it strikes.
@@ -182,7 +182,8 @@ export const whiskAt = (slack, pause, swing) => (t) => {
   const half = pause + swing, s = (t + .6) % (half * 2), side = s < half ? -1 : 1, u = s % half, f = clamp((u - pause) / swing), turn = side * COCK * (1 - 2 * ease(f)), speed = f > 0 && f < 1 ? -side * COCK * Math.PI * Math.sin(f * Math.PI) / swing : 0;
   const rustle = Math.min(.7, pause), near = f || !pause ? 0 : clamp((u - pause + rustle) / rustle);
   const x = HUB[0] + Math.sin(turn) * LONG;
-  return { x, up: HUB[1] - Math.cos(turn) * LONG, r: .62, turn, speed, side, slack, near, since: u, life: Math.min(1.5, half), hub: HUB[0], x0: x, vx: Math.cos(turn) * LONG * speed, vy: Math.sin(turn) * -LONG * speed };
+  const up = HUB[1] - Math.cos(turn) * LONG, a = rope({ turn, speed, since: u, slack }).tilt - turn, on = (v) => [x + v * Math.sin(a), up + v * Math.cos(a)];
+  return { x, up, parts: [{ x: on(-.08)[0], up: on(-.08)[1], r: .64 }, ...ballRow(on(.6), on(1.06), .12)], turn, speed, side, slack, near, since: u, life: Math.min(1.5, half), hub: HUB[0], x0: x, vx: Math.cos(turn) * LONG * speed, vy: Math.sin(turn) * -LONG * speed };
 };
 export const ladleAt = (t) => {
   const b = beat(t), k = b < POUR ? ease(b / POUR) : b < POURED ? 1 : 1 - ease((b - POURED) / .8), tip = b < POURED ? ease((b - POUR + .15) / .3) : 1 - ease((b - POURED) / .3);

@@ -1,10 +1,10 @@
 // toilet: what moves there, when and where, and how it looks
-import { eyes, line, place, poly, rect, ring, shade } from '../props.js';
+import { ballRow, eyes, line, place, poly, rect, ring, shade } from '../props.js';
 import { HOOK, REEL, RIM, TANK, TAU, WOOD, lid } from '../rooms/toilet-plan.js';
 
 const clamp = (v) => Math.max(0, Math.min(1, v));
 const RED = '#e23b36';
-const HIGH = 4.5;
+const HIGH = 4.5, FOAM = .2; // FOAM: how high over the rim the jet begins to hurt, over the head of one who crouches before the pot
 const openLid = (g) => { poly(g, shade(WOOD, -.3), -.5, 0, -.54, -.62, -.36, -.98, .36, -.98, .54, -.62, .5, 0); poly(g, WOOD, -.42, 0, -.45, -.6, -.3, -.89, .3, -.89, .45, -.6, .42, 0); poly(g, shade(WOOD, .2), -.42, 0, -.45, -.6, -.3, -.89, -.02, -.89, -.2, 0); };
 function duck(g) {
   poly(g, '#e79a12', -.5, -.36, -.66, -.62, -.4, -.5, .1, -.42, .46, -.34, .4, -.06, .2, .06, -.3, .06, -.46, -.1);
@@ -17,6 +17,11 @@ function duck(g) {
   eyes(g, [.2, -.72], 1);
 }
 export const jetHeight = (t, k) => HIGH * k + (k === 1 ? Math.sin(t * 19) * .08 : 0);
+/** What hurts of the jet: the water, its crown, and the duck with its hat on top. high: from the rim to the back of the duck. */
+export function jetParts(x, up, high) {
+  const tall = Math.max(.1, high - .85);
+  return [{ x, up: up + FOAM, w: .88, h: Math.max(.1, tall - FOAM) }, { x, up: up + tall - .35, w: 1.3, h: .5 }, { x: x - .06, up: up + tall, w: 1.05, h: .52 }, { x: x + .17, up: up + tall + .73, r: .3 }, { x: x + .1, up: up + tall + 1.1, w: .22, h: .28 }];
+}
 export function drawDuck(g, d, t) {
   if (d.phase === 'swim') {
     if (d.up < RIM + .2 || (d.up > TANK - 1.2 && d.up < TANK + .1)) return;
@@ -35,7 +40,7 @@ export function drawDuck(g, d, t) {
     for (let i = 0; i < 5; i++) { const a = (t * 2.4 + i * .21) % 1, side = i % 2 ? 1 : -1; poly(g, '#7fd4ff', side * (.45 + a * .4), -.1 - Math.sin(a * 3.1) * .6 * d.k, side * (.45 + a * .4) + .06, .02 - Math.sin(a * 3.1) * .6 * d.k, side * (.45 + a * .4) - .06, .02 - Math.sin(a * 3.1) * .6 * d.k); }
     return;
   }
-  const tall = d.h - .85, w = (n) => Math.sin(t * 27 + n * 2.3) * .06, steps = 6;
+  const tall = d.high - .85, w = (n) => Math.sin(t * 27 + n * 2.3) * .06, steps = 6;
   g.save(); g.translate(0, .1); openLid(g); g.restore();
   // the jet: three widths of water with a wavy edge, wider where it falls apart at the top
   for (const [c, r, up] of [['#1f7fd0', .43, 1], ['#46b4f5', .32, .99], ['#bfeaff', .13, .95]]) {
@@ -56,18 +61,19 @@ export function drawDuck(g, d, t) {
 }
 
 // ---- the plunger: hops along the floor, sticks to it and pulls itself loose.
-// The tip of its handle does not hurt.
 const STOPS = [14.9, 16.15, 17.4, 16.15];
 const STICK = .5;
 const HOP = .6;
 export function plungerAt(t) {
   const n = Math.floor(t / (STICK + HOP)), at = t - n * (STICK + HOP), a = STOPS[n % 4], b = STOPS[(n + 1) % 4], f = clamp((at - STICK) / HOP);
   const v = f > 0 ? 1 / HOP : 0;
-  return { x: a + (b - a) * f, up: 4 * 1.45 * f * (1 - f), w: .85, h: f > 0 ? 1.2 : .75 + .45 * at / STICK, vx: (b - a) * v, vy: -4 * 1.45 * (1 - 2 * f) * v, f, stuck: at / STICK, lean: Math.sign(b - a) };
+  const x = a + (b - a) * f, up = 4 * 1.45 * f * (1 - f), stuck = at / STICK, still = f === 0, land = still ? Math.max(0, 1 - stuck * 2.5) : 0, pull = still ? clamp(stuck * 2 - 1) : 0;
+  const tall = still ? 1 - .4 * land * Math.cos(stuck * 20) + .28 * pull : 1.12, wide = 1 / Math.sqrt(tall), sway = still ? Math.sin(stuck * 24) * .3 * land : Math.sign(b - a) * .2 * Math.cos(f * Math.PI);
+  const stick = (d) => [x + Math.sin(sway * .4) * .6 * tall + Math.sin(sway * 1.4) * d * tall, up + (Math.cos(sway * .4) * .6 + Math.cos(sway * 1.4) * d) * tall];
+  return { x, up, parts: [{ x, up, w: .92 * wide, h: .4 * tall }, { x, up: up + .38 * tall, w: .55 * wide, h: .28 * tall }, ...ballRow(stick(.1), stick(.88), .09)], vx: (b - a) * v, vy: -4 * 1.45 * (1 - 2 * f) * v, f, stuck, land, pull, tall, wide, sway };
 }
 export function drawPlunger(g, p, t) {
-  const stuck = p.f === 0, land = stuck ? Math.max(0, 1 - p.stuck * 2.5) : 0, pull = stuck ? clamp(p.stuck * 2 - 1) : 0;
-  const tall = stuck ? 1 - .4 * land * Math.cos(p.stuck * 20) + .28 * pull : 1.12, wide = 1 / Math.sqrt(tall), sway = stuck ? Math.sin(p.stuck * 24) * .3 * land + Math.sin(t * 60) * .04 * pull : p.lean * .2 * Math.cos(p.f * Math.PI);
+  const stuck = p.f === 0, { tall, wide } = p, sway = p.sway + Math.sin(t * 60) * .04 * p.pull;
   if (stuck && p.stuck < .3) for (const s of [-1, 1]) line(g, '#ffffffb0', .05, s * .55, -.08, s * (.68 + p.stuck), -.16);
   g.save(); g.rotate(sway * .4); g.scale(wide, tall);
   g.save(); g.translate(0, -.6); g.rotate(sway); rect(g, '#b5702a', -.075, -.86, .15, .92); rect(g, '#f0b45c', -.075, -.86, .06, .92); poly(g, '#ffd21f', -.1, -.8, -.1, -.92, 0, -.98, .1, -.92, .1, -.8); g.restore();
@@ -80,7 +86,8 @@ const SWING = .92;
 const BEAT = 3.4;
 export function brushAt(t) {
   const w = TAU / BEAT, a = Math.sin(t * w) * SWING, va = Math.cos(t * w) * SWING * w;
-  return { x: HOOK[0] + Math.sin(a) * CORD, up: HOOK[1] - Math.cos(a) * CORD, r: .48, a, vx: Math.cos(a) * va * CORD, vy: -Math.sin(a) * va * CORD, go: va };
+  const at = (far) => [HOOK[0] + Math.sin(a) * far, HOOK[1] - Math.cos(a) * far], [x, up] = at(CORD);
+  return { x, up, parts: [{ x, up, r: .51 }, ...ballRow(at(CORD - .55), at(CORD - 1.72), .1)], a, vx: Math.cos(a) * va * CORD, vy: -Math.sin(a) * va * CORD, go: va };
 }
 export function drawBrush(g, b, t) {
   g.save(); g.rotate(-b.a);
@@ -97,7 +104,7 @@ const WIND = 1.7;
 const ROUND = SHAKE + DROP + WIND;
 export function rollAt(t) {
   const at = (t + 1.2) % ROUND, long = REEL.top - REEL.low;
-  const put = (f, v, more) => ({ x: REEL.x, up: REEL.top - long * f, r: .47, vy: v * long, f, ...more });
+  const put = (f, v, more) => ({ x: REEL.x, up: REEL.top - long * f, r: .52 * (1 - .14 * f), vy: v * long, f, ...more });
   if (at < SHAKE) return put(0, 0, { shake: at / SHAKE });
   const d = (at - SHAKE) / DROP;
   if (d < 1) return put(d * d, 2 * d / DROP, { shake: 0 });

@@ -1,11 +1,11 @@
 // gym: what moves there, when and where, and how it looks
 import { pendulum } from '../motion.js';
-import { eyes, line, place, poly, rect, ring, shade } from '../props.js';
+import { ballRow, eyes, line, place, poly, rect, ring, shade } from '../props.js';
 import { BAR, STEEL, moving, smooth } from '../rooms/gym-plan.js';
 
 // ---- the punch bag swings from the ceiling
 const BAG = { x: 5.9, up: 11.3, long: 4.9, reach: .39, period: 2.8 };
-export const bagAt = (d) => moving((t) => ({ ...pendulum(t, { ...BAG, long: BAG.long + d }), r: .55 }));
+export const bagAt = moving((t) => { const at = pendulum(t, BAG), end = (d) => [at.x + Math.sin(at.a) * d, at.up - Math.cos(at.a) * d]; return { ...at, parts: ballRow(end(-.76), end(.71), .56) }; });
 export function bag(g, h, t) {
   const { long } = BAG;
   const speed = Math.cos(t / BAG.period * Math.PI * 2);
@@ -28,12 +28,15 @@ export function bag(g, h, t) {
 
 // ---- the exercise ball hops over the vaulting box and back
 const BALL = { r: .62, hop: .9, arc: 1.55, stops: [[8.1, 0], [9.6, 2.4], [11.5, 0], [9.6, 2.4]] };
+/** How flat it is at f of a hop, 1 on the floor and 0 in the air. */
+const flatAt = (f) => Math.max(0, 1 - Math.min(f, 1 - f) / .1);
 export const ballAt = moving((t) => {
   const n = t / BALL.hop, i = Math.floor(n) % 4, f = n - Math.floor(n), [ax, ah] = BALL.stops[i], [bx, bh] = BALL.stops[(i + 1) % 4];
-  return { x: ax + (bx - ax) * f, up: ah + (bh - ah) * f + BALL.r + 4 * BALL.arc * f * (1 - f), r: BALL.r, f, to: Math.sign(bx - ax) };
+  const x = ax + (bx - ax) * f, up = ah + (bh - ah) * f + BALL.r + 4 * BALL.arc * f * (1 - f), flat = flatAt(f);
+  return { x, up, f, to: Math.sign(bx - ax), parts: [-1, 1].map((d) => ({ x: x + d * .28 * flat, up: up - BALL.r * .24 * flat, r: .65 * (1 - .24 * flat) })) };
 });
 export function ball(g, h, t) {
-  const { r } = BALL, near = Math.min(h.f, 1 - h.f), flat = Math.max(0, 1 - near / .1), long = near > .1 && near < .35 ? .06 : 0;
+  const { r } = BALL, near = Math.min(h.f, 1 - h.f), flat = flatAt(h.f), long = near > .1 && near < .35 ? .06 : 0;
   g.translate(0, r); g.scale(1 + flat * .2 - long, 1 - flat * .24 + long); g.translate(0, -r);
   if (flat > .2) for (const d of [-1, 1]) line(g, '#ffffff90', .05, d * .5, r - .02, d * (.72 + flat * .2), r - .12);
   const at = (a, k) => [Math.cos(a) * r * k, Math.sin(a) * r * k], roll = h.x * 1.6;
@@ -44,8 +47,13 @@ export function ball(g, h, t) {
   place(g, h.to * .12, -.02, 1.8, () => eyes(g, [0, 0], 1), 0, h.to);
   line(g, '#35106e', .06, h.to * .12 - .14, .3, h.to * .12, .24, h.to * .12 + .14, .3);
 }
+// the discs on either end of the bar: how far out, radius, width, colour
+const DISCS = [[1.06, .75, .24, '#19b36b'], [1.31, .62, .2, '#ffc928'], [1.5, .42, .15, '#ff5a3c']];
 export const barAt = moving((t) => {
-  const s = t % BAR.period, { x, low, high } = BAR, put = (k, more) => ({ x, up: low + (high - low) * k, w: 3.5, h: 1.5, bend: 0, shake: 0, hit: 0, ...more });
+  const s = t % BAR.period, { x, low, high } = BAR, put = (k, more) => {
+    const up = low + (high - low) * k, bend = more.bend ?? 0, part = (dx, w, h) => ({ x: x + dx, up: up + .75 - bend * (dx / 1.4) ** 2 - h / 2, w, h });
+    return { x, up, bend: 0, shake: 0, hit: 0, ...more, parts: [part(0, 3.4, .17), part(0, .88, .52), ...DISCS.flatMap(([dx, r, w]) => [part(-dx, w, r * 2), part(dx, w, r * 2)])] };
+  };
   if (s < .9) return put(Math.abs(Math.sin(s * 9)) * .05 * Math.max(0, 1 - s / .6), { hit: Math.max(0, 1 - s / .35), bend: Math.cos(s * 24) * .12 * Math.max(0, 1 - s / .6) });
   if (s < 2) { const f = (s - .9) / 1.1; return put(smooth(f) + Math.sin(f * Math.PI * 3) * .05 * (1 - f), { bend: .16 * Math.sin(f * Math.PI), shake: .3 }); }
   if (s < 4.2) return put(1, { shake: smooth((s - 2.9) / .9) });
@@ -58,7 +66,7 @@ export function barbell(g, { bend = 0, shake = 0, hit = 0 }, t) {
   g.rotate(Math.sin(t * 31) * .025 * shake);
   const y = (x) => -.75 + bend * (x / 1.4) ** 2, bar = [-1.72, -1.1, -.5, 0, .5, 1.1, 1.72].flatMap((x) => [x, y(x)]);
   line(g, '#5f6b76', .15, ...bar); g.save(); g.translate(0, -.035); line(g, '#e4eef5', .06, ...bar); g.restore();
-  for (const d of [-1, 1]) for (const [x, r, w, c] of [[1.06, .75, .24, '#19b36b'], [1.31, .62, .2, '#ffc928'], [1.5, .42, .15, '#ff5a3c']]) {
+  for (const d of [-1, 1]) for (const [x, r, w, c] of DISCS) {
     const m = y(x), l = d * x - w / 2, b = r * .16;
     poly(g, shade(c, -.32), l, m - r + b, l + .05, m - r, l + w - .05, m - r, l + w, m - r + b, l + w, m + r - b, l + w - .05, m + r, l + .05, m + r, l, m + r - b);
     poly(g, c, l, m - r + b, l + .05, m - r, l + w * .6, m - r, l + w * .6, m + r * .25, l, m + r * .55); poly(g, shade(c, .45), l, m - r + b, l + .05, m - r, l + w * .3, m - r, l + w * .3, m, l, m + r * .1);
@@ -74,7 +82,8 @@ export const gloveAt = moving((t) => {
   const s = (t + 1.4) % GLOVE.period, { x, up, reach } = GLOVE;
   const out = s < 1.7 ? 0 : s < 2.5 ? -.05 * smooth((s - 1.7) / .7) : s < 2.68 ? smooth((s - 2.5) / .18) : s < 3 ? 1 - Math.sin((s - 2.68) * 40) * .02 : 1 - smooth((s - 3) / .85);
   const wake = smooth((s - 1.7) / .3) * (s < 3.7 ? 1 : 1 - smooth((s - 3.7) / .3));
-  return { x: x - out * reach, up, r: .52, out, wake, tense: s > 1.7 && s < 2.5 ? smooth((s - 1.7) / .7) : 0, blow: s > 2.5 && s < 2.85, safe: out < .08 };
+  const fist = x - out * reach;
+  return { x: fist, up, parts: [{ x: fist - .18, up: up - .04, r: .52 }, { x: fist - .1, up: up + .46, r: .25 }, { x: fist + .5, up: up - .41, w: .4, h: .8 }], out, wake, tense: s > 1.7 && s < 2.5 ? smooth((s - 1.7) / .7) : 0, blow: s > 2.5 && s < 2.85, safe: out < .08 };
 });
 export function glove(g, h, t) {
   const back = h.out * GLOVE.reach + .72, n = 6, d = (back - .45) / n, tall = Math.min(.36, .42 - d * .16);

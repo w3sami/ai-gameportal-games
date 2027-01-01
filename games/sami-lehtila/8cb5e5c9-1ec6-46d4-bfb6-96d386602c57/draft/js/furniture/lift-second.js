@@ -1,5 +1,5 @@
 // lift-second: the furniture drawn for it
-import { line, place, poly, rect, rnd, shade } from '../props.js';
+import { callButtons, line, place, poly, rect, rnd, shade } from '../props.js';
 import { BIG, BRASS, DARK, FAR, HUB, IRON, RED, RIGHT, SMALL, TAU, WEIGHTS, cog, disc, facet } from '../rooms/lift-second-plan.js';
 
 const GREEN = '#3f7466', STEEL = '#8d9aa6';
@@ -20,10 +20,8 @@ export function wall(g, w, h) {
 export function girder(g, { w, h, button }, t, done) {
   facet(g, GREEN, 0, -h, w, h, .05); for (let y = -h + .5; y < -.4; y += .7) bolt(g, w / 2, y, .055);
   for (const y of [-.4, -h]) facet(g, shade(GREEN, -.2), -.06, y, w + .12, .4, .05);
-  if (!button) return;
-  // out of order: it hangs by its wire
-  rect(g, DARK, .04, -1.95, w - .08, .6); line(g, RED, .035, w / 2, -1.7, w / 2 + .1, -1.45, w / 2 - .02, -1.25);
-  place(g, w / 2 - .02, -1.28, 1, () => { facet(g, BRASS, -.14, 0, .28, .5, .04); poly(g, done?.has('power') && Math.sin(t * 9) > .75 ? '#ffe9a8' : '#5a3a20', -.08, .32, .08, .32, 0, .44); }, .2 + Math.sin(t * 1.3) * .05);
+  // they work as on the other floors; only the button for this floor inside the car blows (lift.js)
+  if (button) callButtons(g, w, t, done);
 }
 
 // ---- the rope over the shaft from one pulley to the other, on a beam of its own

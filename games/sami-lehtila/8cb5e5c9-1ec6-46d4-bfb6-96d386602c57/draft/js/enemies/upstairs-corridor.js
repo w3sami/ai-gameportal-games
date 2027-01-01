@@ -1,6 +1,6 @@
 // upstairs-corridor: what came out of the broom cupboard, how it moves and how it looks
 import { along, pendulum } from '../motion.js';
-import { eyes, line, place, poly, rect, ring, shade } from '../props.js';
+import { ballRow, eyes, line, place, poly, rect, ring, shade } from '../props.js';
 import { GALLERY, HOLD, LAMP, PELMET, REEL, SHOOT, TAU, WINDOWS, clamp, draught, mix, moving, smooth, vacuumAt } from '../rooms/upstairs-corridor-plan.js';
 
 const blob = (n, r, x, y, from = 0) => ring(n, r, from).map((v, i) => v + (i % 2 ? y : x));
@@ -24,10 +24,12 @@ export const vacuumMoves = (pace, breath, long) => moving((t, mind) => {
   const rear = smooth(v.breath * 2.5) * (after < SHOOT + HOLD ? 1 : 1 - smooth((after - SHOOT - HOLD) / REEL)), out = after < 0 ? 0 : after < SHOOT ? after / SHOOT : 1 - smooth((after - SHOOT - HOLD) / (REEL * .7));
   const d = mix(1.15 - .2 * v.breath * (after < 0 ? 1 : 0), reach, out), nx = mix(rest[0], ux * d, rear), nup = Math.max(ROOT + mix(rest[1], uup * d, rear), .36), mid = [nx * .45, ROOT + .55 + (nup - ROOT) * .4 - out * .35];
   const tube = bend([0, ROOT], mid, [nx, nup]);
+  const way = dir * (turned < 0 ? -1 : 1), aim = rear > .02 ? Math.atan2(-(uup * rear + (1 - rear) * -.3), ux * rear + (1 - rear) * dir) : dir > 0 ? .25 : Math.PI - .25;
   return {
-    x, up: 0, dir: dir * (turned < 0 ? -1 : 1), roll: x * 3.2, nx, nup, tube, breath: after < 0 ? v.breath : 0, suck: v.suck, shoots: after > 0 && after < SHOOT + HOLD, awake: v.drives ? .7 : 1,
-    aim: rear > .02 ? Math.atan2(-(uup * rear + (1 - rear) * -.3), ux * rear + (1 - rear) * dir) : dir > 0 ? .25 : Math.PI - .25,
-    parts: [{ x, up: 0, w: 1.6, h: 1.05 }, ...[4, 6, 8, 10].map((i) => ({ x: x + tube[i][0], up: tube[i][1], r: .2 })), { x: x + nx, up: nup, r: .4 }],
+    x, up: 0, dir: way, roll: x * 3.2, nx, nup, tube, breath: after < 0 ? v.breath : 0, suck: v.suck, shoots: after > 0 && after < SHOOT + HOLD, awake: v.drives ? .7 : 1,
+    aim,
+    // the tub, its bag, the hose and the nozzle
+    parts: [{ x, up: 0, w: 1.7, h: .78 }, { x: x - way * .25, up: .98, r: .54 }, ...tube.slice(2, 12).map(([u, v]) => ({ x: x + u, up: v, r: .14 })), { x: x + nx + Math.cos(aim) * .16, up: nup - Math.sin(aim) * .16, r: .4 }],
   };
 });
 export function vacuum(g, s, t) {
@@ -63,17 +65,23 @@ export function vacuum(g, s, t) {
 
 // ---- the mop walks on two buckets. Its feet are G apart when both are down, and it takes
 // STEPS steps each way, always lifting the hind one over the other. Who stands between its
-// feet or runs under the lifted one is not touched
-const FIRST = 11.4, G = 1.75, STEPS = 2, HIP = 3.15, LIFT = 2.15;
-export const mopAt = (stand, swing) => (t) => {
+// feet or runs under the lifted one is not touched. It has no handle: one cannot tell whether
+// a thin stick kills (Sami)
+const FIRST = 11.2, G = 1.9, STEPS = 2, HIP = 3.6, LIFT = 2.15;
+// the splash of a bucket set down: a narrow spray straight up from its rim, as from the fountain's fish (Sami). Seconds it
+// lasts, how high the rim is, how fast the drops leave it at most and how fast they fall
+const SPRAY = .78, RIM = .8, SPOUT = 7.4, FALL = 22;
+/** wide: how far to either side the spray spreads. */
+export const mopAt = (stand, swing, wide = .6) => (t) => {
   const each = stand + swing, n = Math.floor(t / each), s = t - n * each, k = n % (STEPS * 2), right = k < STEPS, low = right ? k : STEPS * 2 - k, dir = right ? 1 : -1;
   const f = clamp((s - stand) / swing), warn = clamp((s - stand + .35) / .35) * (f ? 0 : 1), go = smooth(f), foot = (i) => FIRST + i * G;
   const still = foot(low + (right ? 1 : 0)), start = foot(low + (right ? 0 : 1)), lifted = { x: start + dir * 2 * G * go, up: LIFT * Math.sin(Math.PI * f) ** .7 + warn * .06 }, planted = { x: still, up: 0 };
   const hips = (start + still) / 2 + dir * G * go, hup = HIP + Math.sin(Math.PI * f) * .2 - warn * .12;
-  const leg = (q) => [.3, .55, .8].map((v) => ({ x: mix(q.x, hips, v), up: mix(q.up + .5, hup, v) - .25, w: .36, h: .5 }));
+  const leg = (q) => { const knee = [(q.x + hips) / 2 + (q === lifted ? dir * Math.sin(f * Math.PI) * .35 : 0), (q.up + .5 + hup) / 2]; return [...ballRow([hips, hup - .1], knee, .15), ...ballRow(knee, [q.x, q.up + .85], .15)]; };
+  const lean = Math.sin(f * Math.PI) * dir * .1, over = (d) => [hips + Math.sin(lean) * d, hup + .1 + Math.cos(lean) * d];
   return {
-    x: hips, up: 0, x0: hips, hup, dir, f, warn, landed: s < .45 && t > each ? s / .45 : 1, lastFoot: right || k === STEPS ? foot(low + 1) : foot(low), feet: [planted, lifted], vx: f && f < 1 ? dir * G / swing * 1.5 : 0, vy: 0,
-    parts: [planted, lifted].flatMap((q) => [{ x: q.x, up: q.up, w: .9, h: .75 }, ...leg(q)]).concat({ x: hips, up: hup + .7, r: .8 }),
+    x: hips, up: 0, x0: hips, hup, dir, f, warn, landed: s < SPRAY && t > each ? s / SPRAY : 1, wide, lastFoot: k && k <= STEPS ? foot(low + 1) : foot(low), feet: [planted, lifted], vx: f && f < 1 ? dir * G / swing * 1.5 : 0, vy: 0,
+    parts: [planted, lifted].flatMap((q) => [{ x: q.x, up: q.up, w: .9, h: .8 }, ...leg(q)]).concat({ x: hips, up: hup - .05, w: 1.85, h: .8 }, { x: over(1)[0], up: hup + .73, w: 1.15, h: .7 }),
   };
 };
 const YARN = ['#e9dcc0', '#fff6e2', '#cdbb98', '#f6ead0'];
@@ -92,10 +100,12 @@ export function mop(g, s, t) {
     }, tilt);
   });
   // the splash of the bucket that has just come down
-  if (s.landed < 1) for (let i = 0; i < 10; i++) { const d = (i - 4.5) * .2, k = s.landed; g.save(); g.globalAlpha *= 1 - k; poly(g, i % 2 ? '#6fd0ff' : '#dff4ff', ...blob(5, .09, s.lastFoot - s.x0 + d * (1 + k * 1.6), -.1 - Math.sin(k * Math.PI) * (.9 - Math.abs(d) * .5))); g.restore(); }
+  if (s.landed < 1) for (let i = 0; i < 18; i++) {
+    const a = s.landed * SPRAY - (i % 4) * .035, out = (i * 7 % 18 - 8.5) / 8.5, v = SPOUT * (1 - Math.abs(out) * .35 - (i * 5 % 9) * .06), up = RIM + v * a - FALL * a * a / 2; if (a < 0 || up < .04) continue;
+    const r = .045 + (i % 3) * .015, long = 1 + Math.min(.9, Math.abs(v - FALL * a) * .12); poly(g, ['#6fd0ff', '#dff4ff', '#4aa8d6'][i % 3], ...ring(6, r, .3).map((q, n) => (n % 2 ? q * long - up : q + s.lastFoot - s.x0 + out * s.wide * (.3 + .7 * a / SPRAY))));
+  }
   place(g, 0, hy - .1, 1, () => {
-    // the handle, the clamp and a shaggy head
-    rect(g, '#8a4a22', -.07, -2.7, .14, 2); rect(g, '#d08a4a', -.07, -2.7, .06, 2); rect(g, '#ea3b4c', -.09, -2.78, .18, .3);
+    // the clamp and a shaggy head
     const n = 11; for (const back of [1, 0]) for (let i = 0; i < n; i++) {
       const a = (i / (n - 1) - .5) * 2, w = Math.sin(t * 6 + i * 1.3) * .05 - sway * .22, x = a * .8, c = back ? '#b7a47c' : YARN[i % 4], y = back ? .3 : .12 - (1 - Math.abs(a)) * .1;
       if (!back && Math.abs(a) < .5) { poly(g, c, a * .3 - .09, -1.22, a * .3 + .09, -1.22, x + .13 + w * .3, -.72, x - .13 + w * .3, -.7); continue; }
@@ -110,7 +120,10 @@ export function mop(g, s, t) {
 
 // ---- the feather duster hangs from the lamp by its loop. At the bottom of its swing it is
 // just over the head of one who crouches on the linen cupboard
-export const dusterAt = (period, reach) => moving((t) => { const p = pendulum(t, { ...LAMP, reach, period }); return { ...p, x0: p.x, r: .55 }; });
+export const dusterAt = (period, reach) => moving((t) => { const p = pendulum(t, { ...LAMP, reach, period }); const at = (side, far) => ({ x: p.x + Math.cos(p.a) * side + Math.sin(p.a) * far, up: p.up + Math.sin(p.a) * side - Math.cos(p.a) * far }), rod = (far) => { const q = at(0, far); return [q.x, q.up]; };
+  // the feathers, fanned out to both sides, and the handle
+  return { ...p, x0: p.x, parts: [{ ...at(0, -.05), r: .55 }, { ...at(-.42, -.18), r: .42 }, { ...at(.42, -.18), r: .42 }, ...ballRow(rod(-.65), rod(-1.92), .1)] };
+});
 const PLUMES = ['#ff4fa0', '#ffb02a', '#7d4be0', '#1fb8a8'];
 export function duster(g, s, t, air) {
   const lag = Math.cos(s.a * 2) * Math.max(-1, Math.min(1, s.vx / 6)), pull = draught(t, s.x0, air);
@@ -130,12 +143,15 @@ export function duster(g, s, t, air) {
 
 // ---- the poodle is a ball of dust that has been under a bed for too long. It trots along the
 // curtain rail, crouches, leaps over to the banister, looks down and comes back
-const BED = WINDOWS[1].x + WINDOWS[1].w - .45, EDGE = WINDOWS[1].x + .4, OVER = GALLERY.x + GALLERY.w - .4, FAR = GALLERY.x + 2, R = .42;
+const BED = WINDOWS[1].x + WINDOWS[1].w - .45, EDGE = WINDOWS[1].x + .4, OVER = 13.2, FAR = 12.4, R = .42;
 const ROUTE = [[0, BED], [.6, BED], [1.9, EDGE], [2.3, EDGE], [2.9, OVER], [3.3, FAR], [4, FAR], [4.4, OVER], [4.8, OVER], [5.4, EDGE], [6.7, BED]], ROUND = 6.7;
+// legs, body, head with its topknot, and snout: [ahead of its middle, over it, how thick]
+const DOG = [[-.2, -.24, .18], [.18, -.24, .18], [-.2, .02, .3], [.13, .04, .29], [.35, .6, .21], [.42, .34, .2], [.68, .28, .1]];
 export const poodleAt = (high) => moving((t) => {
   const s = t % ROUND, x = along(Math.min(s, ROUND - .001), ROUTE), leap = s > 2.3 && s < 2.9 ? (s - 2.3) / .6 : s > 4.8 && s < 5.4 ? (s - 4.8) / .6 : -1, back = s > 4, k = back ? 1 - leap : leap;
   const ground = leap >= 0 ? mix(PELMET, GALLERY.rail, k) : s > 2.5 && s < 5 ? GALLERY.rail : PELMET, down = (s > 1.9 && s < 2.3) || (s > 4.4 && s < 4.8) ? 1 : 0, sits = s < .6 || (s > 3.3 && s < 4);
-  return { x, x0: x, up: ground + R + (leap >= 0 ? 4 * high * leap * (1 - leap) : 0), r: R, dir: back || s < .3 ? 1 : -1, leap, down, sits };
+  const up = ground + R + (leap >= 0 ? 4 * high * leap * (1 - leap) : 0), dir = back || s < .3 ? 1 : -1, a = leap >= 0 ? (leap - .5) * .7 : down * .12;
+  return { x, x0: x, up, parts: DOG.map(([u, v, r]) => ({ x: x + dir * u * Math.cos(a) + v * Math.sin(a), up: up + v * Math.cos(a) - dir * u * Math.sin(a), r })), dir, leap, down, sits };
 });
 export function poodle(g, s, t, air) {
   const pull = draught(t, s.x0, air) * s.dir, run = !s.sits && !s.down && s.leap < 0, step = (k) => (run ? Math.sin(t * 24 + k) * .13 : s.leap >= 0 ? (k ? -.2 : .2) : 0), dip = s.down * .1 + (run ? Math.abs(Math.sin(t * 12)) * -.05 : 0);

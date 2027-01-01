@@ -1,6 +1,7 @@
 // The lobby: the knight's iron suit and halberd, and the moose.
 // Thick plate struck: a dull knock and low overtones out of tune with each other, the
 // high ones gone first. Pitches stay put, since a sliding one sounds like a ray gun.
+import { as, creak, drip, either, hiss, knock } from './palette.js';
 const clank = (s, from, gain, wait = 0) => {
   s.noise({ from: from * 2.2, time: .05, narrow: 1.2, gain: gain * .7, wait });
   for (const [k, time, loud] of [[1, .34, 1], [1.58, .24, .6], [2.31, .15, .38], [3.42, .08, .2]]) s.tone({ from: from * k, time, type: k === 1 ? 'triangle' : 'sine', gain: gain * loud, wait });
@@ -19,4 +20,7 @@ export default {
     warn: (s) => { for (const wait of [0, .3]) s.noise({ from: 420, to: 180, time: .22, narrow: 1.5, gain: .4, wait }); },
     fly: (s) => { for (let i = 0; i < 6; i++) s.noise({ from: 500, to: 1100, time: .16, narrow: 2, gain: .3 - i * .035, wait: i * .2 }); },
   },
+
+  'vihainen käki': { cue: either(as('warn')), warn: (s) => { knock(s, 700, .12); creak(s, 420, .04, .05, .15); }, live: (s) => { s.tone({ from: 740, time: .16, gain: .24, rise: .02 }); s.tone({ from: 587, time: .28, gain: .24, wait: .22, rise: .02 }); }, rest: (s) => knock(s, 480, .16) },
+  'kuuma steariini': { live: (s) => drip(s, 520, .1), rest: (s) => hiss(s, 4200, .07, 0, .3) },
 };

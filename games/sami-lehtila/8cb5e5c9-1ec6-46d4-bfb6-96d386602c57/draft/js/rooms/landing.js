@@ -7,7 +7,6 @@ import { poly, rect } from '../props.js';
 import { BOX, FLIGHTS, FOOT, GAP, LANTERN, RAIL, TICKER } from './landing-plan.js';
 
 export default {
-  name: 'Välitasanne',
   // notes on the paper
   wall: { paper: ['#4f4a72', '#57527c', '#77719e'], panel: ['#a97a4a', '#5f3f34', '#51342b', '#74503f', '#352220'], first: 3.8,
     motif: (g, c) => { poly(g, c, -.17, .2, -.1, .11, .03, .1, .07, .19, 0, .28, -.13, .29); rect(g, c, .03, -.3, .04, .5); poly(g, c, .05, -.3, .22, -.12, .18, .04, .15, -.08, .05, -.14); } },
@@ -15,7 +14,11 @@ export default {
     room.furniture(glass, 1.05, 2.5, 4.6, [], { up: 6 });
     room.furniture(stairs, 0, FOOT, 6.3, []);
     room.furniture(rails, 0, FOOT, 6.3, []);
-    for (const [a, b, up] of FLIGHTS) room.ledge(a, up + RAIL, b - a);
+    // the handrails are jumped through from below, but only the lowest one is dropped through: the way
+    // from the stairs to the left door goes round by the floor, under the rug's wave
+    FLIGHTS.forEach(([a, b, up], i) => room.ledge(a, up + RAIL, b - a, { hold: i < 2 }));
+    const hidden = room.knob('vino kaide', 'läpinäkyvä', true);
+    FLIGHTS.slice(1).forEach(([to, , low], i) => { const [, from, up] = FLIGHTS[i]; room.slope('vino kaide', [from, up + RAIL], [to, low + RAIL], { thick: .3, seen: !hidden, through: true, hold: true, slides: true }); });
     // the dog that listens to its master's voice
     room.furniture('portrait', 8.6, 0, 0, [], { up: 4.1, who: 'dog' });
     room.furniture(bust, 6.1, 3.35, 0, [8.75], { up: 8.75 });

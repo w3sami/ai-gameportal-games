@@ -5,7 +5,7 @@ import { cabinet, dropCloth, easel, northLight, plank, scaffold, sketches, stack
 import { EASEL, TEAL, TUBES } from './studio-plan.js';
 
 export default {
-  name: 'Ateljee', wall,
+  wall,
   build(room) {
     const gap = room.knob('maaliruiske', 'ruiskeiden väli', [1.5, .8, 3]), arc = room.knob('maaliruiske', 'kaaren korkeus', [2, .6, 3]);
     room.furniture(northLight, 13.95, 3.3, 5.9, [], { up: 4.3 });

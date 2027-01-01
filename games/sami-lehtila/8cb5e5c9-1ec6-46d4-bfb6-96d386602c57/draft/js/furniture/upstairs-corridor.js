@@ -1,5 +1,6 @@
 // upstairs-corridor: windows, the linen cupboard, the banisters and the empty broom cupboard
-import { line, place, poly, rect, ring, rnd, shade } from '../props.js';
+import { greyed, line, place, poly, rect, ring, rnd, shade } from '../props.js';
+import { ropeAt } from '../rope.js';
 import { TAU, draught } from '../rooms/upstairs-corridor-plan.js';
 
 const CREAM = '#e6dcc4', WOOD = '#9a5a34', BRASS = '#e0b04a', CLOTH = '#c8485a';
@@ -84,4 +85,23 @@ export function longRug(g, { w }) {
   poly(g, '#234a52', .1, 0, w - .1, 0, w, .24, 0, .24); poly(g, '#3f7f86', .28, .04, w - .28, .04, w - .22, .2, .22, .2);
   for (let x = .5; x < w - .5; x += .62) { poly(g, x % 1.24 < .62 ? '#e0b04a' : '#e6dcc4', x, .12, x + .1, .07, x + .3, .07, x + .4, .12, x + .3, .17, x + .1, .17); }
   for (const [x, d] of [[.04, -1], [w - .04, 1]]) for (let y = .03; y < .24; y += .07) line(g, '#e8d3a0', .03, x, y, x + d * .16, y + .01);
+}
+/** A thick curtain cord to climb, twisted of red and gold, with a tassel at its end. 0,0 where it
+ *  hangs from. It keeps its full colour, for he has to see at once what to take hold of. */
+export function curtainCord(g, f, t) {
+  const { x, y, long } = f.rope, at = (d) => { const q = ropeAt(f.rope, t, d); return [q.x - x, q.y - y, q.a]; };
+  greyed(0, () => {
+    g.lineJoin = g.lineCap = 'round';
+    const n = Math.ceil(long * 3), cord = Array.from({ length: n + 1 }, (_, i) => at(long * i / n).slice(0, 2)).flat();
+    line(g, '#5e1426', .27, ...cord); line(g, '#d42f4c', .2, ...cord);
+    for (let d = .12; d < long - .1; d += .24) { const [px, py, a] = at(d); place(g, px, py, 1, () => { poly(g, '#ffc83d', -.11, -.1, -.11, -.01, .11, .11, .11, .02); poly(g, '#fff0a8', -.11, -.1, -.11, -.06, 0, 0, 0, -.04); }, -a); }
+    // the knot and the tassel
+    const [px, py, a] = at(long);
+    place(g, px, py, 1, () => {
+      for (let i = 0; i < 7; i++) { const u = (i - 3) / 3, w = Math.sin(t * 2.2 + i) * .02; poly(g, i % 2 ? '#d42f4c' : '#ffc83d', u * .13 - .05, .2, u * .13 + .05, .2, u * .27 + .06 + w, .78, u * .27 - .06 + w, .78); }
+      poly(g, '#c98a12', ...ring(8, .2)); poly(g, '#ffc83d', ...ring(8, .15).map((v) => v - .03)); rect(g, '#5e1426', -.17, .16, .34, .1); rect(g, '#d42f4c', -.17, .16, .2, .1);
+    }, -a);
+  });
+  // the brass rose on the ceiling
+  poly(g, shade(BRASS, -.3), -.42, -.12, .42, -.12, .2, .14, -.2, .14); poly(g, BRASS, -.42, -.12, .1, -.12, .04, .14, -.2, .14);
 }

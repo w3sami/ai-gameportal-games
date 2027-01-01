@@ -6,7 +6,7 @@ import { BASKET, BOLTS, DUMMIES, HIGH, MIRROR, RIBBONS, SEWING, SPOOLS, TABLE } 
 import { line, rect } from '../props.js';
 
 export default {
-  name: 'Vaatehuone', items: { boots },
+  items: { boots },
   // a needle and its thread on the paper
   wall: { paper: ['#6a5568', '#725c70', '#957d90'], panel: ['#c9ab7c', '#5f4a4c', '#513e41', '#74595a', '#33262a'], first: 3.8,
     motif: (g, c) => { line(g, c, .05, -.14, .24, .14, -.24); line(g, c, .03, .14, -.24, .02, -.32, -.12, -.2, -.2, -.02); rect(g, c, -.03, .72, .06, .06); } },
@@ -32,7 +32,7 @@ export default {
       room.hazard(DUMMY, dummyAt(d, shiver, wind, down), dummy, { mind: `nukke ${i + 1}` });
     });
     const TAPE = 'heiluva mittanauha';
-    room.hazard(TAPE, tapeAt(room.knob(TAPE, 'heilahdus (s)', [3.6, 2, 7]), room.knob(TAPE, 'heilahduksen laajuus', [.45, .2, .7])), tape);
+    room.hazard(TAPE, tapeAt(room.knob(TAPE, 'heilahdus (s)', [3.6, 2, 7]), room.knob(TAPE, 'heilahduksen laajuus', [.38, .2, .7])), tape);
     room.hazard('leikkaavat sakset', scissorsAt(room.knob('leikkaavat sakset', 'kierros (s)', [10, 6, 20])), scissors);
   },
 };

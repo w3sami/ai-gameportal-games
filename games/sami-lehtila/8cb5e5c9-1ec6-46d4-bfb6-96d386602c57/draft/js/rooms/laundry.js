@@ -5,7 +5,7 @@ import { bank, clothesLine, hamper, lamp, mangle, soaps, table, towels, wall } f
 import { BANK, DOORS, LINES, MANGLE, SOAPS, TABLE, TOWELS } from './laundry-plan.js';
 
 export default {
-  name: 'Pesuhuone', wall,
+  wall,
   build(room) {
     room.furniture(lamp, 10.1, 0, 0, [], { up: 10 });
     LINES.ends.forEach(([a, b], n) => room.furniture(clothesLine, a, b - a, 0, [LINES.up], { up: LINES.up, n }));

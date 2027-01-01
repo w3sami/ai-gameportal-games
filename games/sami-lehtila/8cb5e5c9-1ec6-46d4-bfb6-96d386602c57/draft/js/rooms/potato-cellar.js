@@ -5,7 +5,7 @@ import { barrow, bin, fork, lantern, loft, ramp, sacks, shelf, soil, wall } from
 import { BARROW, BINS, LEFT, LOFT, RAMP, RIGHT, SACKS, treadUp } from './potato-cellar-plan.js';
 
 export default {
-  name: 'Perunakellari', wall,
+  wall,
   build(room) {
     const round = room.knob('vyöryvä jättiperuna', 'kierros (s)', [6.6, 6, 14]);
     const tell = room.knob('kurkottava itu', 'varoitus (s)', [.5, .2, 1.2]), limp = room.knob('kurkottava itu', 'lepo iskun jälkeen (s)', [1.5, .4, 4]);

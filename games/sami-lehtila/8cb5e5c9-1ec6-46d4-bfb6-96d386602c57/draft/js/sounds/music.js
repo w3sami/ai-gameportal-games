@@ -1,6 +1,9 @@
 // The music of the game: tunes that go round without a seam, by name. `length` is
 // one round in seconds, and `play` writes it with s.tone and s.noise (README.md
 // here). playMusic in ../audio.js plays them.
+import LOFT from './loft-music.js';
+import HOME from './home-music.js';
+
 const EIGHTH = .27, BARS = 8;
 const hertz = (note) => 440 * 2 ** ((note - 69) / 12); // notes are midi numbers, 69 is a'
 
@@ -31,4 +34,4 @@ function lift(s) {
   });
   for (const [e, note, long] of MELODY) for (const [k, gain, ring] of [[1, .075, 1], [4, .012, .3]]) s.tone({ from: hertz(note) * k, time: (long * EIGHTH + .7) * ring, gain, wait: at(e) });
 }
-export default { lift: { length: BARS * 8 * EIGHTH, play: lift } };
+export default { ...LOFT, ...HOME, lift: { length: BARS * 8 * EIGHTH, play: lift } };

@@ -15,7 +15,7 @@ export const swell = (i, t) => { const q = ((t / (BEAT * 4) - i / 10) % 1 + 1) %
 
 // ---- the metronome hung on the wall: its middle, bottom and top, and its arm, which hangs
 // down so far that the weight passes over the head of one who ducks
-export const METRONOME = { x: 10.7, low: 6.9, top: 9.4, w: 2.6, pivot: 8.2, long: 6.65, reach: .37, period: BEAT * 4 };
+export const METRONOME = { x: 10.7, low: 6.9, top: 9.4, w: 2.6, pivot: 8.2, long: 6.24, reach: .37, period: BEAT * 4 };
 
 export const BOX = { x: .15, w: 2.6, up: 6 };
 export const HORNS = { x: 5.3, w: 2.7, up: 7.3 };

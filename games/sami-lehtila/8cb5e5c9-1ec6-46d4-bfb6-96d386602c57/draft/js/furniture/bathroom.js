@@ -1,11 +1,14 @@
 // bathroom: the furniture drawn for it
-import { line, poly, rect, ring, rnd, shade } from '../props.js';
-import { BRASS, CHINA, DECK, blob, flood } from '../rooms/bathroom-plan.js';
+import { comb } from '../chores.js';
+import { createHero, drawHero } from '../hero.js';
+import { gaze, greyed, line, place, poly, rect, ring, rnd, shade } from '../props.js';
+import { BRASS, CHINA, TALL, blob, ease, flood, mix, surface } from '../rooms/bathroom-plan.js';
 
 const WOOD = '#9a6238';
 const COPPER = '#c4703c';
 // ---- the wall: tiles as high as the doors, scales of a fish above them
 export function wall(g, w, h) {
+  g.beginPath(); g.rect(0, -h, w, h); g.clip(); // the scales start and end in the middle of one
   rect(g, '#2f7f8c', 0, -h, w, h);
   for (let r = 0; r < 12; r++) for (let i = -1; i < w; i++) { const x = i + (r % 2) * .5 + .5, y = -3.2 - r * .72; if (y < -h + .2) continue; poly(g, r % 2 ? '#37899a' : '#2b7684', x - .5, y - .5, x + .5, y - .5, x + .42, y - .12, x, y + .16, x - .42, y - .12); line(g, '#5aa9b2', .035, x - .5, y - .5, x - .42, y - .12, x, y + .16, x + .42, y - .12, x + .5, y - .5); }
   rect(g, '#7fa3b0', 0, -3.1, w, 3.1);
@@ -16,7 +19,8 @@ const brackets = (g, w) => { for (const x of [.28, w - .28]) { rect(g, shade(BRA
 const plank = (g, w) => { rect(g, '#aebfc6', 0, 0, w, .2); rect(g, '#f4f8f8', -.05, 0, w + .1, .09); };
 
 // ---- what stands on the floor
-export function tub(g, { w, h }) {
+export function tub(g, { w, h }, t) {
+  const { warn } = flood(t); g.translate(Math.sin(t * 57) * .03 * warn, 0);
   for (const x of [.55, w - .55]) { const d = x < 1 ? -1 : 1; poly(g, shade(BRASS, -.2), x - .22, -.62, x + .22, -.62, x + d * .2, -.2, x + d * .34, 0, x - .1 * d, 0, x - .14 * d, -.25); poly(g, shade(BRASS, .35), x - .22, -.62, x, -.62, x + d * .05, -.2, x - .14 * d, -.25); }
   poly(g, shade(CHINA, -.3), .02, -h + .1, w - .02, -h + .1, w - .22, -1.1, w - .62, -.52, .62, -.52, .22, -1.1); poly(g, CHINA, .02, -h + .1, w * .7, -h + .1, w * .62, -1.1, w * .56, -.52, .62, -.52, .22, -1.1); poly(g, '#ffffff', .2, -h + .24, .5, -h + .24, .62, -1.1, .78, -.75, .5, -.8, .36, -1.1);
   // a wave painted round it
@@ -43,35 +47,98 @@ export function commode(g, { w, h }) {
   rect(g, '#aebfc6', -.06, -h, w + .12, .18); rect(g, '#ffffff', -.06, -h, w + .12, .08);
 }
 
-// ---- what floats: rocks while there is water under it, stands still on the dry floor
-const afloat = (g, w, t, n) => { const k = flood(t).level; g.translate(w / 2 + Math.sin(t * 1.5 + n) * .05 * k, Math.sin(t * 2.6 + n * 2) * .03 * k); g.rotate(Math.sin(t * 2.1 + n) * .045 * k); g.translate(-w / 2, 0); };
-export function basket(g, { w }, t) {
-  const h = DECK; afloat(g, w, t, 0);
+// ---- what the flood lifts and rocks as it passes; on the dry floor it stands still
+const afloat = (g, { x, w }, t, n) => { const k = Math.max(0, surface(x % 20 + w / 2, t, flood(t)) - .25); g.translate(w / 2, -k * .6); g.rotate(Math.sin(t * 5 + n) * .16 * Math.min(1, k)); g.translate(-w / 2, 0); };
+export function basket(g, f, t) {
+  const h = TALL, { w } = f; afloat(g, f, t, 0);
   poly(g, '#a8783d', 0, -h + .2, w, -h + .2, w - .14, 0, .14, 0); poly(g, '#d9ad66', 0, -h + .2, w * .5, -h + .2, w * .5, 0, .14, 0);
   for (let r = 0; r < 5; r++) for (let i = 0; i < 6; i++) { const x = .14 + i * (w - .28) / 6; rect(g, (i + r) % 2 ? '#8a5c2a' : '#efcb88', x, -h + .28 + r * .24, (w - .28) / 6 - .03, .1); }
   poly(g, '#e6728a', w - .5, -h + .16, w - .14, -h + .16, w - .1, -h + .62, w - .26, -h + .52, w - .42, -h + .7);
-  rect(g, '#8a5c2a', -.05, -h, w + .1, .22); rect(g, '#f2d49a', -.05, -h, w + .1, .08);
-}
-export function boat(g, { w }, t) {
-  const h = DECK; afloat(g, w, t, 2);
+  rect(g, '#8a5c2a', -.05, -h, w + .1, .22); }
+export function boat(g, f, t) {
+  const h = TALL, { w } = f; afloat(g, f, t, 2);
   // the wheelhouse and the funnel stand on the far side of the deck
   poly(g, '#d8483e', w * .58, -h, w * .6, -h - .75, w * .8, -h - .75, w * .82, -h); rect(g, '#fff3d6', w * .585, -h - .55, w * .228, .16);
   poly(g, '#b8321f', -.12, -h, w + .12, -h, w - .1, -.34, w - .3, 0, .3, 0, .1, -.34); poly(g, '#e8563a', -.12, -h, w * .55, -h, w * .5, 0, .3, 0, .1, -.34); poly(g, '#26407a', .09, -.42, w - .09, -.42, w - .3, 0, .3, 0); poly(g, '#3f66b4', .09, -.42, w * .52, -.42, w * .5, 0, .3, 0);
   rect(g, '#fff3d6', -.02, -.52, w + .04, .1); for (const x of [.35, w / 2, w - .35]) { blob(g, BRASS, x, -h + .5, .16); blob(g, '#9fdcf0', x, -h + .5, .1); }
-  rect(g, '#a8783d', -.16, -h, w + .32, .2); rect(g, '#f2d49a', -.16, -h, w + .32, .08);
-}
-export function keg(g, { w }, t) {
-  const h = DECK; afloat(g, w, t, 4);
+  rect(g, '#a8783d', -.16, -h, w + .32, .2); }
+export function keg(g, f, t) {
+  const h = TALL, { w } = f; afloat(g, f, t, 4);
   poly(g, shade(WOOD, -.2), .08, -h, w - .08, -h, w + .04, -h * .5, w - .08, 0, .08, 0, -.04, -h * .5); poly(g, shade(WOOD, .2), .08, -h, w * .5, -h, w * .5, 0, .08, 0, -.04, -h * .5);
   for (const x of [.28, .52, .76]) line(g, shade(WOOD, -.4), .03, w * x, -h, w * (x + (x - .5) * .16), -h * .5, w * x, 0);
   for (const y of [-h + .24, -.36]) { rect(g, '#59707c', 0, y, w, .13); rect(g, '#9db4be', 0, y, w * .45, .13); }
-  rect(g, shade(WOOD, -.1), .02, -h, w - .04, .14); rect(g, shade(WOOD, .5), .02, -h, w - .04, .06);
+  rect(g, shade(WOOD, -.1), .02, -h, w - .04, .14);
 }
 
 // ---- what hangs on the wall
-export function mirror(g) {
-  const oval = (r, k) => ring(12, r).map((v, i) => (i % 2 ? v * k : v));
-  poly(g, shade(BRASS, -.2), ...oval(1.32, 1.3)); poly(g, shade(BRASS, .3), ...oval(1.24, 1.3)); poly(g, '#5f98a8', ...oval(1.06, 1.32)); poly(g, '#a5d2da', -.92, .6, .1, -1.36, .5, -1.22, -.62, 1.08); poly(g, '#d4eef0', .1, 1.3, .9, -.4, 1, -.1, .4, 1.22);
+// Seconds from one peek to the next, and how long one lasts; the mirror's place, and the tiles that are close to it.
+const PEEK_EVERY = 24;
+const PEEK = 3.4;
+export const MIRROR_X = 4.4;
+const NEAR = 3.4;
+const round = (t) => Math.floor(t / PEEK_EVERY);
+/** When Viljo was last close to the mirror, for the one who peeps out of it: the mind of the
+ *  room's `mirror`. All in one object, so that nothing but the mirror goes by it. */
+export const watched = (was, him, t) => {
+  if (him.behind) return undefined;
+  const q = was?.seen;
+  if (q && t <= q.t) return was;
+  // `came` is when he last came close; a second visit during the same round keeps the first
+  const near = Math.abs(him.x - MIRROR_X) < NEAR, came = near && !q?.near && !(q && round(q.came) === round(t)) ? t : q?.came ?? -PEEK_EVERY, left = near ? t : q?.left ?? -PEEK_EVERY;
+  return { seen: { near, came, left, t } };
+};
+const oval = (r, k = 1.32) => ring(12, r).map((v, i) => (i % 2 ? v * k : v));
+const twin = createHero();
+// Where the twin stays when Viljo falls dead: at the lower edge of the glass, all of him in sight.
+const RIM = 1, SIZE = .98; // and how big he is
+let fell = null; // when Viljo fell
+/** His twin does what he does. The room in the glass lies deeper, so that the twin stands
+ *  higher than he does and rises less when he climbs or jumps. */
+function reflection(g, f, t, him) {
+  fell = him.limp ? fell ?? t : null;
+  const x = (him.x - f.x % 20) * .92, y = 1.98 - him.up * .32;
+  if (him.behind || Math.abs(x) > 2 || him.up > 7 || him.up < -1) return;
+  const at = fell === null ? y : mix(y, Math.min(y, RIM), ease((t - fell) / .4)), hand = drawHero(g, x, at, SIZE, him, t, twin);
+  if (!him.comb) return;
+  const stroke = Math.max(0, Math.min(1, (twin.foreF - 2.95) / 1.4)); // from the brow to the neck, as his forearm goes (chores.js, hair)
+  place(g, x + hand[0] * SIZE, at + hand[1] * SIZE, SIZE, () => { g.scale(him.face * .8, .8); comb(g); }, him.face * mix(.5, -1.1, stroke));
+}
+// Somebody curious in there leans in from the left or rises at the bottom, looks at Viljo,
+// blinks and is gone in a wink. He is shy: with Viljo close he stays away or slips off.
+const LEANS = [[-1, .35, .32], [.1, 1.62, 0]]; // where he shows, and his tilt
+function nosy(g, t, him) {
+  const n = round(t), s = t - n * PEEK_EVERY - (PEEK_EVERY - PEEK), [x, y, tilt] = LEANS[n % LEANS.length];
+  const scared = him && him.left >= t - s ? him.came > t - s ? t - him.came : 9 : 0; // seconds since Viljo came
+  if (s < 0 || scared > .16) return;
+  const out = 1 - Math.min(ease(s / .7), ease((PEEK - s) / .16), ease(1 - scared / .16)), low = y > 1;
+  place(g, x * (low ? 1 : .72 + out), y - (low ? .55 - out * 1.5 : 0) + Math.sin(t * 2.1) * .02, 1, () => {
+    // neck and shoulders in a striped jersey
+    poly(g, '#e8a27e', -.17, .35, .17, .35, .2, .75, -.2, .75); poly(g, '#c97f5e', -.17, .42, .17, .42, .1, .58, -.12, .58);
+    poly(g, '#3d6f9e', -.24, .62, .24, .62, .62, .82, .78, 1.9, -.78, 1.9, -.62, .82); for (const v of [.86, 1.12, 1.38]) rect(g, '#e6e0cf', -.64, v, 1.28, .11);
+    // a bowler hat, big ears, a big nose and a moustache
+    for (const d of [-1, 1]) { blob(g, '#d98f6c', d * .43, .03, .13); blob(g, '#f4b48f', d * .42, .02, .08); }
+    poly(g, '#e8a27e', -.4, -.2, .4, -.2, .43, .12, .28, .42, 0, .52, -.28, .42, -.43, .12); poly(g, '#ffd0ae', -.4, -.2, .12, -.2, .08, .2, -.02, .51, -.28, .42, -.43, .12);
+    const shut = Math.abs(s - 1.5) < .07 || Math.abs(s - 1.8) < .07 || Math.abs(s - 2.8) < .07;
+    for (const d of [-1, 1]) {
+      const ex = d * .17, ey = -.02;
+      if (shut) { line(g, '#8a4f3a', .035, ex - .11, ey, ex, ey + .04, ex + .11, ey); continue; }
+      blob(g, '#ffffff', ex, ey, .135, 10); const [lx, ly] = gaze(g, ex, ey); blob(g, '#3d6f9e', ex + lx * .055, ey + ly * .055, .07, 8); blob(g, '#1d1a26', ex + lx * .065, ey + ly * .065, .038, 6); rect(g, '#ffffff', ex + lx * .065 - .035, ey + ly * .065 - .04, .025, .025);
+      const up = .04 * Math.max(0, Math.sin(t * 3)); line(g, '#6b3f26', .05, ex - .11, -.2 - up, ex, -.25 - up, ex + .11, -.2 - up);
+    }
+    blob(g, '#e88468', 0, .15, .12, 9); blob(g, '#ffb196', -.03, .12, .055, 7);
+    poly(g, '#6b3f26', 0, .24, .13, .25, .29, .2, .22, .33, .05, .33, 0, .29, -.05, .33, -.22, .33, -.29, .2, -.13, .25); line(g, '#a8503f', .035, -.08, .39, 0, .42, .09, .38);
+    poly(g, '#33405e', -.36, -.24, -.33, -.58, -.16, -.7, .16, -.7, .33, -.58, .36, -.24); poly(g, '#4c5d86', -.36, -.24, -.33, -.58, -.16, -.7, .02, -.7, -.04, -.24); rect(g, '#d8604e', -.36, -.36, .72, .1); poly(g, '#33405e', -.55, -.27, .55, -.27, .48, -.18, -.48, -.18);
+  }, tilt);
+}
+/** The mirror works: it shows Viljo as he goes by, and somebody else now and then. */
+export function mirror(g, f, t, done, mind, him) {
+  poly(g, shade(BRASS, -.2), ...oval(1.32, 1.3)); poly(g, shade(BRASS, .3), ...oval(1.24, 1.3)); poly(g, '#5f98a8', ...oval(1.06));
+  g.save(); g.beginPath(); const rim = oval(1.06); for (let i = 0; i < rim.length; i += 2) g.lineTo(rim[i], rim[i + 1]); g.closePath(); g.clip();
+  if (him) reflection(g, f, t, him);
+  if (!(him?.limp && Math.abs(him.x - MIRROR_X) < NEAR)) greyed(.2, () => nosy(g, t, mind?.seen));
+  // the shine of the glass lies over them
+  poly(g, '#a5d2da30', -.92, .6, .1, -1.36, .5, -1.22, -.62, 1.08); poly(g, '#d4eef048', .1, 1.3, .9, -.4, 1, -.1, .4, 1.22); poly(g, '#5f98a83c', -1.1, -1.5, 1.1, -1.5, 1.1, 1.5, -1.1, 1.5);
+  g.restore();
   for (const d of [-1, 1]) poly(g, shade(BRASS, .1), 0, -1.6, d * .3, -1.9, d * .55, -1.66, d * .3, -1.52); blob(g, '#d86a7c', 0, -1.72, .15);
 }
 /** A shelf with bottles of scent on it: things is [x, colour, height] of each. */
@@ -104,4 +171,3 @@ export function porthole(g) {
   poly(g, '#0f2138', -.55, .22, -.1, .22, -.2, .34, -.47, .34); poly(g, '#e9eef0', -.34, .18, -.34, -.24, -.08, .18); poly(g, '#5d80a6', -.72, -.42, -.42, -.72, -.3, -.72, -.76, -.24);
   for (let i = 0; i < 6; i++) blob(g, shade(BRASS, -.4), Math.cos(i * 1.047 + .5) * .93, Math.sin(i * 1.047 + .5) * .93, .06, 6);
 }
-export function hook(g) { poly(g, shade(BRASS, -.2), -.3, -.3, .3, -.3, .18, -.1, -.18, -.1); rect(g, shade(BRASS, .3), -.06, -.14, .12, .22); }

@@ -1,5 +1,5 @@
 // east bathroom: what moves there, when and where, and how it looks
-import { eyes, line, place, poly, rect, ring, rnd, shade } from '../props.js';
+import { ballRow, eyes, line, place, poly, rect, ring, rnd, shade } from '../props.js';
 import { COUNTER, DANCE, DRYER, MIXER, SHOWER, TUB, WARM, blob, clamp, ease, flow, glide, mix, water } from '../rooms/east-bathroom-plan.js';
 
 const STEEL = '#a9bccb';
@@ -51,9 +51,9 @@ const spits = (s) => [[LEFT, -1], [RIGHT, 1]].flatMap(([[from, to], d]) => { con
 export const hoseAt = (t) => {
   const s = water(t).hose, near = clamp(1 + s / WARM), awake = s > -WARM && s < DANCE;
   const lift = glide(s, [[0, 0], [.45, 1], [3.6, 1], [DANCE, 0]]), lean = glide(s, [[0, 0], [.25, 0], [.85, -1], [1.65, -1], [2.4, 1], [3.2, 1], [3.75, 0]]);
-  const hx = MIXER[0] + REACH * lean, hu = mix(awake && s < 0 ? 1.5 + .85 * ease(near * 2) : 1.7, NECK - .75 * lean * lean, lift), jets = spits(s), parts = [{ x: hx, up: hu, r: .44 }];
-  for (const k of [.5, .7, .87]) { const [x, up] = spine(k, hx, hu, lean, t); if (up > TUB.h) parts.push({ x, up, r: .15 }); }
-  for (const { d, young, old } of jets) for (let q = young; q <= old; q += .1) { const [x, up] = spit(d, q); if (up > .1) parts.push({ x, up, r: .2 }); }
+  const hx = MIXER[0] + REACH * lean, hu = mix(awake && s < 0 ? 1.5 + .85 * ease(near * 2) : 1.7, NECK - .75 * lean * lean, lift), jets = spits(s), hood = (side) => ({ x: hx + side * .38 * Math.cos(lean * .3), up: hu - side * .38 * Math.sin(lean * .3), r: .27 }), parts = [{ x: hx, up: hu, r: .49 }, hood(-1), hood(1)];
+  for (let k = .1; k < .95; k += .06) { const [x, up] = spine(k, hx, hu, lean, t); if (up > TUB.h + .1) parts.push({ x, up, r: .16 }); }
+  for (const { d, young, old } of jets) for (let q = young; q <= old; q += .05) { const [x, up] = spit(d, q); if (up > .1) parts.push({ x, up, r: .16 * (1 + q) }); }
   return { x: MIXER[0], up: 0, s, near, awake, lift, lean, hx, hu, jets, parts, safe: lift < .25 && !jets.length };
 };
 const spine = (k, hx, hu, lean, t) => [mix(MIXER[0], hx, k ** 1.6) + Math.sin(k * 7 - t * 7) * .34 * Math.sin(k * Math.PI), mix(1.2, hu, k) + Math.sin(k * Math.PI) * 1.1 * lean * lean];
@@ -92,7 +92,7 @@ export const dryerAt = (blow, rest) => (t) => {
   const half = rest + HUM + blow, s = t % (half * 2), d = s < half ? -1 : 1, u = s % half, on = u > rest + HUM, since = u - rest - HUM;
   const near = clamp((u - rest) / HUM), kick = on ? Math.min(1, since * 6) : u < .5 ? 1 - ease(u * 2) : 0, was = on ? d : -d;
   const x = DRYER.x - (on ? d : was) * .4 * kick, len = on ? JET * Math.min(1, since / .18) * Math.min(1, (blow - since) / .12 + .15) : 0;
-  const parts = [{ x, up: DRYER.up, w: 1.2, h: .9 }]; if (len) parts.push({ x: x + d * (.6 + len / 2), up: DRYER.up, w: len, h: .75 });
+  const parts = [{ x: x + d * .08, up: DRYER.up + .1, w: 1.2, h: .74 }, { x: x - d * .11, up: DRYER.up + .8, w: .28, h: .66 }]; if (len) parts.push({ x: x + d * (.65 + len / 2), up: DRYER.up + .16, w: len, h: .6 });
   return { x: DRYER.x, up: DRYER.up, dx: x - DRYER.x, d, on, near, len, turn: mix(-d, d, ease(u / .45)), safe: !on, parts };
 };
 export function dryer(g, h, t) {
@@ -122,7 +122,9 @@ const BITES = 5;
 const TURN = .7;
 export const tongsAt = (step) => (t) => {
   const half = BITES * step + TURN, s = t % (half * 2), back = s >= half, u = s % half, [a, b] = back ? [...TRACK].reverse() : TRACK, d = Math.sign(b - a), n = Math.min(BITES, Math.floor(u / step)), f = u < BITES * step ? (u - n * step) / step : 0, go = clamp((f - .62) / .38);
-  return { x: mix(a, b, (n + ease(go)) / BITES), up: 0, w: 1.3, h: .7, gape: go ? 1 - ease(go * 1.4) : ease(f / .5), vx: go ? (b - a) / BITES / (step * .38) : 0, turn: u < BITES * step ? d : mix(d, -d, ease((u - BITES * step) / TURN)) };
+  const x = mix(a, b, (n + ease(go)) / BITES), gape = go ? 1 - ease(go * 1.4) : ease(f / .5), turn = u < BITES * step ? d : mix(d, -d, ease((u - BITES * step) / TURN)), wide = Math.abs(turn);
+  const jaw = (k) => [x + turn * (-.05 + k * Math.cos(.75 * gape) - .09 * Math.sin(.75 * gape)), .26 + k * Math.sin(.75 * gape) + .09 * Math.cos(.75 * gape)]; // k tiles along the upper jaw from its hinge
+  return { x, up: 0, gape, turn, vx: go ? (b - a) / BITES / (step * .38) : 0, parts: [{ x: x - turn * .26, up: 0, w: .8 * wide, h: .7 }, { x: x + turn * .46, up: .06, w: .66 * wide, h: .22 }, ...ballRow(jaw(.2), jaw(.74), .1)] };
 };
 export function tongs(g, h, t) {
   const go = h.vx !== 0, flip = Math.abs(h.turn) < .12 ? .12 * (Math.sign(h.turn) || 1) : h.turn, w = Math.sin(t * 9) * .1;
@@ -150,8 +152,8 @@ const UP = .75;
 const DOWN = .65;
 export const bottleAt = (high, wait) => (t) => {
   const s = t % (wait + SWELL + UP + DOWN), v = s - wait - SWELL, near = clamp((s - wait) / SWELL), f = v / UP, k = (v - UP) / DOWN, fly = v > 0;
-  const up = COUNTER.h + (!fly ? 0 : v < UP ? high * (1 - (1 - f) ** 2) : high * (1 - k * k)), jet = fly && v < UP * .8 ? Math.min(1.1, up - COUNTER.h) : 0, parts = [{ x: PLACE, up: up + .02, w: .85, h: 1.1 }];
-  if (jet > .1) parts.push({ x: PLACE, up: up - jet, w: .4, h: jet });
+  const up = COUNTER.h + (!fly ? 0 : v < UP ? high * (1 - (1 - f) ** 2) : high * (1 - k * k)), jet = fly && v < UP * .8 ? Math.min(1.1, up - COUNTER.h) : 0, parts = [{ x: PLACE, up, w: .92, h: .95 }, { x: PLACE, up: up + .9, w: .4, h: .36 }];
+  if (jet > .1) parts.push({ x: PLACE, up: up - jet, w: .42, h: jet });
   return { x: PLACE, up, near, fly, jet, land: s < .3 ? 1 - s / .3 : 0, vy: !fly ? 0 : v < UP ? -high * 2 * (1 - f) / UP : high * 2 * k / DOWN, parts, safe: !fly };
 };
 export function bottle(g, h, t) {

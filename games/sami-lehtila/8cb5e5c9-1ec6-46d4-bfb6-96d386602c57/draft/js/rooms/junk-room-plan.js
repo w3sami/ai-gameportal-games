@@ -19,6 +19,7 @@ export const blowing = (t, round) => { const s = (t / round) % 1; return s < .5 
 
 export const WASHER = { x: 2.9, w: 1.75, up: 2 };
 export const FRIDGE = { x: 7.2, w: 1.5, up: HEAP.brow, h: 2.6 };
-export const MATTRESS = { x: 14.75, w: 2.7, up: 1.1 };
+/** `up` is the mattress at rest and `sunk` how low his feet press it before it throws him. */
+export const MATTRESS = { x: 14.75, w: 2.7, up: 1.1, sunk: .75, bounce: 6.95 };
 export const BOAT = { x: 1, w: 3.3, up: 7 };
 export const SHELF = { x: 16.8, w: 2.6, up: 5.6 };

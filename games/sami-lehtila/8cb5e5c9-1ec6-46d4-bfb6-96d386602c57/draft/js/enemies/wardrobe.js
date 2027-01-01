@@ -1,6 +1,6 @@
 // wardrobe: what moves there, when and where, and how it looks
 import { along, pendulum } from '../motion.js';
-import { eyes, greyed, line, place, poly, rect, ring, shade, THINGS_GREY } from '../props.js';
+import { ballRow, eyes, greyed, line, place, poly, rect, ring, shade, THINGS_GREY } from '../props.js';
 import { AROUND, BASKET, HIGH, RIBBONS, clamp, edgeAt, smooth } from '../rooms/wardrobe-plan.js';
 
 const TAU = Math.PI * 2;
@@ -30,11 +30,13 @@ export const dummyAt = (d, shiver, wind, down) => (t, mind) => {
   // it trembles harder and harder until it swings
   const tremble = s < wind ? .35 + .65 * clamp(since / shiver) : 0;
   lean += Math.sin(t * 52) * .055 * tremble;
-  const awake = mind ? clamp((t - mind.seen) * 6) : 0;
+  const awake = mind ? clamp((t - mind.seen) * 6) : 0, fat = d.stout ? .43 : .46;
+  const at = (u, v) => [d.x + u * Math.cos(lean) + v * Math.sin(lean), .15 + v * Math.cos(lean) - u * Math.sin(lean)], ball = (u, v, r) => { const [x, up] = at(u, v); return { x, up, r }; };
   return {
     ...d, x: d.x, up: 0, lean, side, swing, awake, tremble, wind: s < wind ? clamp(s / wind) : 0, hurt: s - land, lying: s > land && rise < 0, safe: !(s > wind && s < land + .08), look: awake * side,
     vx: swing ? side * 14 : 0, vy: swing ? 9 : 0,
-    parts: [[1.25, .4], [1.7, .45], [d.tall, .48]].map(([far, r]) => ({ x: d.x + Math.sin(lean) * far, up: .15 + Math.cos(lean) * far, r })),
+    // the body, the two shoulders, of which the one that strikes is swollen, and the knob of the neck
+    parts: [...(d.stout ? [-.2, .2] : [0]).flatMap((u) => ballRow(at(u, .85 + fat), at(u, d.tall + .16 - fat), fat)), ...(d.stout ? [] : [ball(-.27, .98, .28), ball(.27, .98, .28)]), ...[-1, 1].map((k) => ball(k * ((d.stout ? .62 : .5) + .02), d.tall - .1, swing && k === side ? .29 : .21)), ball(0, d.tall + .42, .14)],
   };
 };
 export function dummy(g, h, t) {
@@ -70,12 +72,12 @@ export function dummy(g, h, t) {
   if (h.hurt > 0 && h.hurt < .45) for (let i = 0; i < 8; i++) { const k = h.hurt / .45, d = (i % 2 ? 1 : -1) * (.3 + k * (.5 + i * .1)); place(g, side * 2.1 + d, -.1 - Math.sin(k * Math.PI) * (.2 + (i % 3) * .2), 1 - k, () => poly(g, '#efe0d0', ...ring(6, .16))); }
 }
 
-// ---- the tape measure swings over the mirror. In the middle it passes too low to stand under
-const HOOK = { x: 10, up: 11.4, long: 5.3 };
+// ---- the tape measure swings over the mirror. In the middle it passes too low to stand under, and over the head of one who crouches
+const HOOK = { x: 10, up: 11.4, long: 4.83 };
 export const tapeAt = (period, reach) => (t) => {
   const q = pendulum(t, { ...HOOK, reach, period }), v = Math.cos(t / period * TAU) * reach * TAU / period * HOOK.long;
   // only the case hurts, out to its drawn edge; the tape is soft
-  return { ...q, vx: v * Math.cos(q.a), vy: -v * Math.sin(q.a), r: .63 };
+  return { ...q, vx: v * Math.cos(q.a), vy: -v * Math.sin(q.a), r: .55 };
 };
 export function tape(g, { a }, t) {
   place(g, 0, 0, 1, () => {
@@ -96,7 +98,8 @@ const SNIP = .5;
 export const scissorsAt = (round) => (t) => {
   const pace = AROUND / round, k = t / SNIP % 1, far = (t - SNIP * k + SNIP * smooth((k - .35) / .5)) * pace, open = k < .35 ? smooth(k / .35) : 1 - smooth((k - .35) / .5);
   const [x, up] = edgeAt(far), [ax, aup] = edgeAt(far + .45), [bx, bup] = edgeAt(far - .45), long = Math.hypot(ax - bx, aup - bup) || 1, cx = (ax - bx) / long, cup = (aup - bup) / long;
-  return { x, up, open, turn: Math.atan2(-cup, cx), far, vx: cx * pace, vy: -cup * pace, parts: [{ x, up, r: .4 }, { x: x + cx * .55, up: up + cup * .55, r: .34 }, { x: x - cx * .6, up: up - cup * .6, r: .42 }] };
+  const turn = Math.atan2(-cup, cx), half = (d) => { const a = turn + d * (.06 + open * .5), at = (u, v) => [x + u * Math.cos(a) - v * Math.sin(a), up - u * Math.sin(a) - v * Math.cos(a)], [rx, rup] = at(-.68, .28); return [...ballRow(at(.2, -.05), at(.88, -.03), .09), { x: rx, up: rup, r: .31 }]; };
+  return { x, up, open, turn, far, vx: cx * pace, vy: -cup * pace, parts: [{ x, up, r: .3 }, ...half(1), ...half(-1)] };
 };
 export function scissors(g, { open, turn, far, x, up }) {
   // the cut it has just made gapes behind it

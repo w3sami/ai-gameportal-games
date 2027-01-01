@@ -1,11 +1,11 @@
 // the upstairs lobby: a grand piano whose keys throw one up, the higher the note the
-// higher, and whose lid bites. The hatch down is at 14, and the floor around it is clear
+// higher, and whose lid bites. The floor around 14 is clear
 import { cymbals, cymbalsAt, jaw, lid, lidAt, note, noteAt, weight, weightAt } from '../enemies/upstairs-lobby.js';
 import { WALL, cabinet, harp, horns, keys, metronome, operabox, pane, piano, played, prop, shelf } from '../furniture/upstairs-lobby.js';
 import { BOX, CABINET, CLASH, HORNS, KEYS, METRONOME, PIANO, SHELF, THROWS } from './upstairs-lobby-plan.js';
 
 export default {
-  name: 'Yläaula', wall: WALL,
+  wall: WALL,
   build(room) {
     room.furniture(pane, 14, 0, 0, [], { up: 4 });
     room.furniture('rug', 2.4, 10, 0, []);

@@ -6,7 +6,7 @@ import { COUNTER, MIXER, SHELF, SHOWER, TUB, flow } from './east-bathroom-plan.j
 
 const nothing = () => {};
 export default {
-  name: 'Itäkylpyhuone', wall, items: {},
+  wall, items: {},
   build(room) {
     flow.pour = room.knob('kuuma suihku', 'suihkuaa sekuntia', [2.7, 1, 6]);
     const blow = room.knob('ärhäkkä hiustenkuivaaja', 'puhaltaa sekuntia', [1.5, .5, 4]), rest = room.knob('ärhäkkä hiustenkuivaaja', 'lepo puhallusten välissä', [1.1, .3, 4]);

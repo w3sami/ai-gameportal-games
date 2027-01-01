@@ -1,6 +1,6 @@
 // lift-second: what moves there, when and where, and how it looks
 import { along } from '../motion.js';
-import { eyes, greyed, line, place, poly, rect, rnd, shade } from '../props.js';
+import { eyes, greyed, line, place, poly, rect, rnd, ballRow, shade } from '../props.js';
 import { BIG, BRASS, DARK, HUB, RUNNER, SPANNER, TAU, WEIGHTS, cog, disc, facet, moving, smooth } from '../rooms/lift-second-plan.js';
 
 const turned = (t, period) => ((t % period) + period) % period;
@@ -59,7 +59,7 @@ export function runner(g, s, t) {
 // ---- the torn cable: hangs limp from its hub, twitches, and whirls round three times.
 // Every joint follows the one above it a little later. Who crouches on the wheel under
 // it is let be
-const JOINTS = 7, LINK = 1.62 / JOINTS, LAG = .012, TWITCH = .8, TURNS = 3;
+const JOINTS = 7, CABLE = 1.43, LINK = CABLE / JOINTS, LAG = .012, TWITCH = .8, TURNS = 3;
 const angleAt = (t, rest, whirl) => {
   const s = turned(t, rest + whirl), f = (s - rest) / whirl;
   if (f < 0) return Math.sin(t * 2) * .07 * Math.min(1, s * 2) + (s > rest - TWITCH ? Math.sin((s - rest) * 15.7) * .4 * (1 - (rest - s) / TWITCH) : 0);
@@ -72,10 +72,10 @@ export const cableAt = (rest, whirl) => (t) => {
   let a = 0;
   for (let i = 1; i <= JOINTS; i++) { a = angleAt(t - i * LAG, rest, whirl); const [x, y] = pts[i - 1]; pts.push([x + Math.sin(a) * LINK, y - Math.cos(a) * LINK]); }
   const [x, y] = pts[JOINTS], out = f > .05 && f < .94;
-  return { x: HUB.x, up: HUB.up, pts, a, f, whirls: out, warn: f < 0 ? smooth((s - rest + TWITCH) / .4) : 1 - smooth((f - .9) * 10), parts: pts.slice(1).map(([u, v], i) => ({ x: u, up: v, r: i === JOINTS - 1 ? .27 : .19 })), safe: !out, vx: out ? -(y - HUB.up) * 7 : 0, vy: out ? -(x - HUB.x) * 7 : 0 };
+  return { x: HUB.x, up: HUB.up, pts, a, f, whirls: out, warn: f < 0 ? smooth((s - rest + TWITCH) / .4) : 1 - smooth((f - .9) * 10), parts: [...pts.slice(1).flatMap((q, i) => ballRow(pts[i], q, .11).slice(1)), { x, up: y, r: .24 }], safe: !out, vx: out ? -(y - HUB.up) * 7 : 0, vy: out ? -(x - HUB.x) * 7 : 0 };
 };
 export function cable(g, s, t) {
-  if (s.whirls) for (const [r, o] of [[1.55, 'aa'], [1.2, '70'], [.85, '48']]) { g.strokeStyle = '#eaf4ff' + o; g.lineWidth = .06; g.beginPath(); g.arc(0, 0, r, TAU / 4 - s.a + .12, TAU / 4 - s.a + 1.15); g.stroke(); }
+  if (s.whirls) for (const [r, o] of [[.96, 'aa'], [.74, '70'], [.52, '48']]) { g.strokeStyle = '#eaf4ff' + o; g.lineWidth = .06; g.beginPath(); g.arc(0, 0, r * CABLE, TAU / 4 - s.a + .12, TAU / 4 - s.a + 1.15); g.stroke(); }
   const p = s.pts.map(([x, up]) => [x - HUB.x, HUB.up - up]).flat();
   g.lineJoin = 'round'; line(g, '#22303c', .2, ...p); line(g, '#4fc3d8', .13, ...p); line(g, '#c8f4ff', .04, ...p.map((v) => v - .025));
   for (let i = 0; i < JOINTS; i++) for (const k of [.2, .7]) { const x = p[i * 2] + (p[i * 2 + 2] - p[i * 2]) * k, y = p[i * 2 + 1] + (p[i * 2 + 3] - p[i * 2 + 1]) * k; place(g, x, y, 1, () => line(g, '#22303c', .03, -.07, -.05, .07, .05), -s.a); }
@@ -95,11 +95,13 @@ export const spannerAt = (rest) => (t) => {
   // it goes over the end that is ahead
   const start = way > 0 ? from : from + (turns + 1) * long, pivot = start + way * (i + 1) * long, turn = k * Math.PI;
   const tip = [pivot - way * Math.cos(turn) * long, THICK + Math.sin(turn) * long];
-  const at = (q) => ({ x: pivot + (tip[0] - pivot) * q, up: THICK + (tip[1] - THICK) * q, r: q === 0 || q === 1 ? .3 : .2 });
   const wide = way * Math.sin(turn) * Math.PI / FLIP * long;
   // which end is the head changes with every turn
   const done = n * turns + i, head = done % 2 === 0;
-  return { x: pivot, up: THICK, way, turn, tip: [tip[0] - pivot, THICK - tip[1]], head, flying: s > WAIT && f < 1, warn: s < WAIT ? smooth((s - WAIT + .6) / .5) : 1, thump: f === 1 ? (a - i * (FLIP + rest) - FLIP) : 9, parts: [0, .33, .66, 1].map(at), vx: s > WAIT && f < 1 ? wide : 0, vy: 0 };
+  // q: how far from the ring towards the jaws
+  const [from0, to0] = head ? [[pivot, THICK], tip] : [tip, [pivot, THICK]], at = (q) => from0.map((v, j) => v + (to0[j] - v) * q);
+  const parts = [{ x: from0[0], up: from0[1], r: .23 }, ...ballRow(at(.25), at(.7), .13), ...[[.88, .24], [1.08, .22]].map(([q, r]) => ({ x: at(q)[0], up: at(q)[1], r }))];
+  return { x: pivot, up: THICK, way, turn, tip: [tip[0] - pivot, THICK - tip[1]], head, flying: s > WAIT && f < 1, warn: s < WAIT ? smooth((s - WAIT + .6) / .5) : 1, thump: f === 1 ? (a - i * (FLIP + rest) - FLIP) : 9, parts, vx: s > WAIT && f < 1 ? wide : 0, vy: 0 };
 };
 export function spanner(g, s, t) {
   const [tx, ty] = s.tip, { long } = SPANNER, C = '#b45cff', L = '#e0b8ff', D = '#6d2bb0';
