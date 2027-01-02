@@ -28,7 +28,7 @@ import { asksWhy, dread, puzzle, stepRecall, stepThought, tell as thinkOf, wonde
 import { stepStorey } from './storey.js';
 import { rollBoard } from './board.js';
 import { createFollow, pullTo, roomX, stepFollow } from './camera.js';
-import { ROOF_FILE, cleanedAt, cleanedBy, cleared, isClean, placeOf, sideOf, spanOfPiece, tallyOf } from './clean.js';
+import { ROOF_FILE, cleanedAt, cleanedBy, cleared, isClean, placeOf, sideOf, spanOfPiece, cleanedWith, tallyOf } from './clean.js';
 import { GOING } from './trash.js';
 import { AS_BEFORE, USUAL, calmDown, reward, takeFace } from './difficulty.js';
 import { FACES } from './faces.js';
@@ -44,6 +44,7 @@ import { bestOf, countDeath, createWind, isUnlocked, keepRun, keepTally, loadRun
 import { createLogo, createTitle } from './logo.js';
 import { createResult } from './result.js';
 import { hasBoard, isFastest, loadFastest, nameBefore, sendAll } from './records.js';
+import { beginTrail, endTrail, markCleaned, markDeath, stepTrail } from './trail.js';
 import { asked as askedAwards, cleanedMore, died, finished, gained, joinAwards, noAwards, onAward, unasked, watch } from './awards.js';
 import { createBadges, showAwards } from './award-view.js';
 import { choreAt, createChore } from './chores.js';
@@ -129,7 +130,7 @@ function respawn(anew = false) {
 function knock(cause) { state.fall = createFall(player, hero.skeleton, t, cause, world); carry(state.fall, player); player.rope = player.dance = null; }
 function die(cause) {
   died(world); knock(cause); emit('die', { label: cause, x: player.x, y: player.y });
-  letGo(world, player); countDeath(state.tally); if (countDeath(state.run, state.run?.penalty || world.finale === 'race')) wind.add(state.run); if (world.finale === 'race') dieInRace(world); if (!state.run?.penalty && world.finale !== 'race') state.lives--; world.burn = 0; world.items.delete('flame');
+  letGo(world, player); countDeath(state.tally); markDeath(state.run); if (countDeath(state.run, state.run?.penalty || world.finale === 'race')) wind.add(state.run); if (world.finale === 'race') dieInRace(world); if (!state.run?.penalty && world.finale !== 'race') state.lives--; world.burn = 0; world.items.delete('flame');
   if (state.lives > 0) return;
   state.over = true; if (!PREVIEW) saveGame(null); emit('over');
 }
@@ -144,7 +145,7 @@ function newGame(atOnce = false, titled = false) {
   if (!state.overview) { state.overview = true; map.open(); if (atOnce) paper.turn(true, true); else turnPaper(true); }
   state.result = null; state.bare = { at: titled ? null : -99 };
   const title = (then) => { naming = {}; logo.large(TITLE); const wait = createTitle(then); state.choosing = (keys, now) => { if (logo.draw(now)) { state.bare.at = null; naming = {}; } wait(keys); }; };
-  const choose = () => { tracks.hush(); naming = null; const step = createChoice(loadLevel() ?? state.level, state.falls, isUnlocked() ? wished() : undefined, penaltyWished(), (level, falls, run, penalty) => { if (TITLE) { location.replace(location.pathname); return; } Object.assign(state, { level: penalty ? UNAIDED : level, falls, lives: LIVES, choosing: null, run: startRun(run, penalty, level, falls), tally: startTally() }); logo.hide(); saveLevel(level); saveFalls(falls); turnPaper(false); tell(); }, video.begin && !matchMedia('(pointer: coarse)').matches ? video : null, TITLE ? null : (back) => loadCode(false, back));
+  const choose = () => { tracks.hush(); naming = null; const step = createChoice(loadLevel() ?? state.level, state.falls, isUnlocked() ? wished() : undefined, penaltyWished(), (level, falls, run, penalty) => { if (TITLE) { location.replace(location.pathname); return; } Object.assign(state, { level: penalty ? UNAIDED : level, falls, lives: LIVES, choosing: null, run: startRun(run, penalty, level, falls), tally: startTally() }); beginTrail(state.run); logo.hide(); saveLevel(level); saveFalls(falls); turnPaper(false); tell(); }, video.begin && !matchMedia('(pointer: coarse)').matches ? video : null, TITLE ? null : (back) => loadCode(false, back));
     logo.hide(); state.choosing = step; };
   if (titled) title(choose); else choose();
 }
@@ -516,12 +517,12 @@ function there() {
   if (world.timing) { const { ran } = world.race; import('../devtools/runs.js').then((m) => m.showRuns(ran)); }
   world.finale = 'home'; world.race = undefined; player.shouts = false; state.checkpoint = checkpointBy(player); emit('clean');
   if (state.run && !state.run.done) { state.before = bestOf(state.run.penalty ? null : state.run.level); state.run.best = state.before === null || state.run.time < state.before; }
-  if (!PREVIEW) { playedThrough(state.run); finished(state.run); } if (state.tally) state.tally.done = true;
+  if (!PREVIEW) { endTrail(state.run); playedThrough(state.run); finished(state.run); } if (state.tally) state.tally.done = true;
 }
 const placeNow = () => roomOf(player)?.file ?? sideOf(player.x);
 /** Takes a piece of trash, and does what follows from it if it was the last of its room, or of the house. */
 function collect(q) {
-  const clean = tallyOf(world.trash).places[0]; world.trash.add(q.id); cleanedMore(world, clean); emit('trash', q); (world.taken = (world.taken ?? []).filter((o) => t - o.at < GOING)).push({ q, at: t }); // they rise and fade (trash.js)
+  const clean = tallyOf(world.trash).places[0]; world.trash.add(q.id); cleanedMore(world, clean); markCleaned(state.run, cleanedWith(q, world.trash)); emit('trash', q); (world.taken = (world.taken ?? []).filter((o) => t - o.at < GOING)).push({ q, at: t }); // they rise and fade (trash.js)
   const file = q.file && cleanedBy(q); calmDown(state, world, file, t);
   const life = reward(state, world, file), last = cleared(world, q, t); if (life) { gift = q; emit('life', { x: q.x, y: q.y }); }
   const all = allTaken(world.trash); if (last && !all) emit('room-clean', { x: q.x, y: q.y, wait: life ? .55 : .12 });
@@ -651,7 +652,7 @@ function frame(now) {
     if (input.pressed('rec')) video.turn();
     if (rest.open && !input.isOpen()) { const side = input.side(); if (side) rest.step(side, 0); for (const [id, dy] of [['up', -1], ['down', 1]]) if (input.pressed(id)) rest.step(0, dy); if (input.pressed('jump')) { rest.choose(); continue; } } // the jump that chose is not made
     if (state.choosing && !paper.moving && !input.isOpen()) state.choosing(input.read(), t + state.stood);
-    if (!paused && !input.isOpen()) { if (running()) { tick(state.run, DT); tick(state.tally, DT); wind.tick(DT); } update(DT); }
+    if (!paused && !input.isOpen()) { if (running()) { tick(state.run, DT); stepTrail(state.run); tick(state.tally, DT); wind.tick(DT); } update(DT); }
   }
   playMusic(state.scene?.tune !== undefined ? state.scene.tune : state.fall || state.over || notes?.room || state.intro || state.choosing ? null : world.items.has('power') && inCar(player, world.lift) ? 'lift' : tuneAt(player), state.scene?.music ? { ...state.scene.music, held: !!state.held } : undefined);
   hearScene();

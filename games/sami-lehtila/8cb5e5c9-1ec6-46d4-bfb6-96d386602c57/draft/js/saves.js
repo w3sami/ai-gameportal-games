@@ -1,6 +1,6 @@
 // Games kept on the portal under a code of five letters (packages/core/src/game-saves.ts): one saved here goes on from any device. The code is all there is to it,
 // so whoever has it can play the game on. It takes the way of the leaderboard (records.js), and so works in the portal, on itch.io and at serve.py.
-import { AWAY, GAME, HERE, TOKEN } from './records.js';
+import { ask } from './portal.js';
 import { CHECKPOINTS, GATES, ITEMS, TRASH } from './level.js';
 import { LIVES } from './danger.js';
 import { LEVELS } from './difficulty.js';
@@ -38,21 +38,16 @@ export function gameFrom(was, world, t) {
 
 // ---- the way to the portal and back
 
-const at = () => `${AWAY ? `https://${GAME}.game.bigbools.fi` : ''}/api/leaderboard/${HERE()}/~save`, WAIT = 12000; // milliseconds
-async function ask(url, more) {
-  const stop = new AbortController(), late = setTimeout(() => stop.abort(), WAIT);
-  try { const r = await fetch(url, { ...more, signal: stop.signal, cache: 'no-store', headers: { ...(more?.body ? { 'content-type': 'application/json' } : {}), ...(AWAY ? { 'x-leaderboard-token': TOKEN } : {}) } }); return { status: r.status, body: await r.json().catch(() => null) }; } catch { return { status: 0 }; } finally { clearTimeout(late); }
-}
 let last = {}; // a game that has not gone on since is not sent twice
 /** Resolves to the code of the game, or to null when it did not get there. */
 export async function sendGame(game) {
   const body = JSON.stringify({ data: game }); if (last.body === body) return last.code;
-  const { status, body: got } = await ask(at(), { method: 'POST', body }), code = status === 200 && typeof got?.code === 'string' ? got.code : null; if (code) last = { body, code }; return code;
+  const { status, body: got } = await ask('~save', body), code = status === 200 && typeof got?.code === 'string' ? got.code : null; if (code) last = { body, code }; return code;
 }
 /** Resolves to { game } of a code, or to { fault }: 'code' when there is none by it, and 'net' when it could not be asked. */
 export async function fetchGame(code) {
   const own = code.toUpperCase().replace(/[^0-9A-Z]/g, ''); if (own.length !== LENGTH) return { fault: 'code' };
-  const { status, body } = await ask(`${at()}/${own}`); return status === 200 && body?.data ? { game: body.data, code: own } : { fault: status === 404 && body?.error ? 'code' : 'net' };
+  const { status, body } = await ask(`~save/${own}`); return status === 200 && body?.data ? { game: body.data, code: own } : { fault: status === 404 && body?.error ? 'code' : 'net' };
 }
 export const LENGTH = 5; // letters in a code
 const LOADS = 'hangover.loads', CODES = 60; // as many are remembered

@@ -38,9 +38,12 @@ export function isClean(file, taken) {
 }
 // The trash of a side of the house lies on its lawn and its balconies, and each of these shows by itself that nothing is left on it
 const LEDGES = { [WEST]: [[0, LAWN_W, 0], [FLOORS.first, -5, 0], [FLOORS.second, -5, 0]], [EAST]: [[0, HOUSE_W, X_MAX], [FLOORS.first, HOUSE_W, HOUSE_W + 5], [FLOORS.second, HOUSE_W, HOUSE_W + 5], [FLOORS.attic + .5, HOUSE_W + 2, HOUSE_W + 5]] };
+const placeIn = (q) => cleanedBy(q).replace(ROOF_FILE + '/', 'attic/');
+/** The place of tallyOf that became clean as q was taken, in a list, or an empty one. */
+export const cleanedWith = (q, taken) => { const place = placeIn(q); return TRASH.every((o) => placeIn(o) !== place || taken.has(o.id)) ? [place] : []; };
 /** How much is clean: { places: [clean, all], trash: [taken, all] }. Each room that has trash is a place, as is each side of the house, and each piece of the attic with the roof over it. */
 export function tallyOf(taken) {
-  const left = new Map(); let got = 0; for (const q of TRASH) { const has = taken.has(q.id), place = cleanedBy(q).replace(ROOF_FILE + '/', 'attic/'); got += has; left.set(place, (left.get(place) ?? 0) + !has); }
+  const left = new Map(); let got = 0; for (const q of TRASH) { const has = taken.has(q.id), place = placeIn(q); got += has; left.set(place, (left.get(place) ?? 0) + !has); }
   return { places: [[...left.values()].filter((n) => !n).length, left.size], trash: [got, TRASH.length] };
 }
 /** The lawn and balconies of a side that are clean, or those that still have trash: [floor, from, to]. */

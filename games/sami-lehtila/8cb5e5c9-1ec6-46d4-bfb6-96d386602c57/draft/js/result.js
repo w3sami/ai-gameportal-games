@@ -3,7 +3,8 @@
 import { nameOf } from './award-view.js';
 import { emit } from './events.js';
 import { iconOf } from './icons.js';
-import { LOCAL, LONGEST } from './records.js';
+import { LOCAL } from './portal.js';
+import { LONGEST } from './records.js';
 import { timeText } from './speedrun.js';
 import { L } from './words.js';
 

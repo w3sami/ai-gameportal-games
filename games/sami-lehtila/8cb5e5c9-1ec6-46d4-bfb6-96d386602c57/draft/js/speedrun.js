@@ -14,13 +14,13 @@ export const unlock = (on) => write(DONE, on ? '1' : null);
 export const wished = () => read(WISH) === '1';
 export const penaltyWished = () => read(PENAL) === '1';
 
-/** A new game: with a clock from nought, or without one. Returns it, or null: { time, done, penalty, level, falls, deaths }, `level` null with a penalty. */
+/** A new game: with a clock from nought, or without one. Returns it, or null: { time, done, penalty, level, falls, deaths }, `level` null with a penalty. It gets `fines`, how many times PENALTY was added, and `trail` (trail.js). */
 export function startRun(on, penalty, level, falls) {
   if (isUnlocked()) { write(WISH, on ? '1' : '0'); write(PENAL, penalty ? '1' : '0'); }
   const run = on ? { time: 0, done: false, penalty, level: penalty ? null : level, falls, deaths: 0 } : null; keepRun(run); return run;
 }
 /** He died. `costs`: this death adds PENALTY whatever the run is, as in the race at the end, where it takes no life. Returns whether it did. */
-export function countDeath(run, costs = run?.penalty) { if (!run || run.done) return false; run.deaths = (run.deaths ?? 0) + 1; if (costs) run.time += PENALTY; keep(run); return !!costs; }
+export function countDeath(run, costs = run?.penalty) { if (!run || run.done) return false; run.deaths = (run.deaths ?? 0) + 1; if (costs) { run.time += PENALTY; run.fines = (run.fines ?? 0) + 1; } keep(run); return !!costs; }
 /** The penalty as the clock shows it: the hands race through it in WIND seconds, and the time goes on meanwhile, so they gain PENALTY + WIND. */
 const WIND = 1.5;
 export function createWind() {
@@ -55,11 +55,11 @@ export const bestOf = (level) => results().reduce((best, q) => ((q.penalty ? nul
 /** Time goes on. It is kept once a second. */
 export function tick(run, dt) { if (!run || run.done) return; const was = Math.floor(run.time); run.time += dt; if (Math.floor(run.time) !== was) keep(run); }
 /** The game has been played through: the clock stops, and the speedrun can be chosen from now on. The time of a run that was saved under a code (`saves`) is no result. */
-export function playedThrough(run) { unlock(true); if (run && !run.done) { run.done = true; keepRun(run); if (run.saves) return; const { done, ...result } = run; write(RESULTS, JSON.stringify([...results(), { ...result, at: Date.now() }].slice(-KEPT))); } }
+export function playedThrough(run) { unlock(true); if (run && !run.done) { run.done = true; keepRun(run); if (run.saves) return; const { done, trail, ...result } = run; write(RESULTS, JSON.stringify([...results(), { ...result, at: Date.now() }].slice(-KEPT))); } }
 
 /** Which save under a code (saves.js) the next one of the run is. One of the same moment again is no new one. */
 export const savesOf = (run) => (run.savedAt === run.time ? run.saves : (run.saves ?? 0) + 1);
-export function markSaved(run) { run.saves = savesOf(run); run.savedAt = run.time; keepRun(run); }
+export function markSaved(run) { run.saves = savesOf(run); run.savedAt = run.time; delete run.trail; keepRun(run); }
 /** What stands by the disk under the clock and at the end: the saves by an arrow up and the loads by one down, [icon, number] each. */
 export const savesTold = (run) => (run?.saves ? [['saved', run.saves], ...(run.loads ? [['loaded', run.loads]] : [])] : []);
 /** 1:02:03.4, or 2:03.4 */
